@@ -8,54 +8,73 @@ import {
   isValidInternalUrl,
 } from '../redirects';
 
+// getSuggestedUrls / getRedirectUrl call fetch() against the menu + packages
+// APIs. In jsdom there is no server, so stub fetch with representative data.
+const apiItems = [
+  { name: 'Jollof Rice', slug: 'jollof-rice' },
+  { name: 'Egusi Soup', slug: 'egusi-soup' },
+  { name: 'Suya Platter', slug: 'suya-platter' },
+];
+
+beforeEach(() => {
+  global.fetch = jest.fn(() =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ success: true, data: apiItems }),
+      text: () => Promise.resolve(''),
+    })
+  ) as unknown as typeof fetch;
+});
+
 describe('Redirect utilities', () => {
   describe('getRedirectUrl', () => {
-    it('should redirect legacy item URLs', () => {
-      expect(getRedirectUrl('/item/jollof-rice')).toBe(
+    it('should redirect legacy item URLs', async () => {
+      expect(await getRedirectUrl('/item/jollof-rice')).toBe(
         '/menu/items/jollof-rice'
       );
-      expect(getRedirectUrl('/product/jollof-rice')).toBe(
+      expect(await getRedirectUrl('/product/jollof-rice')).toBe(
         '/menu/items/jollof-rice'
       );
-      expect(getRedirectUrl('/meal/jollof-rice')).toBe(
+      expect(await getRedirectUrl('/meal/jollof-rice')).toBe(
         '/menu/items/jollof-rice'
       );
     });
 
-    it('should redirect legacy package URLs', () => {
-      expect(getRedirectUrl('/package/family-feast')).toBe(
+    it('should redirect legacy package URLs', async () => {
+      expect(await getRedirectUrl('/package/family-feast')).toBe(
         '/packages/family-feast'
       );
-      expect(getRedirectUrl('/bundle/family-feast')).toBe(
+      expect(await getRedirectUrl('/bundle/family-feast')).toBe(
         '/packages/family-feast'
       );
-      expect(getRedirectUrl('/deal/family-feast')).toBe(
+      expect(await getRedirectUrl('/deal/family-feast')).toBe(
         '/packages/family-feast'
       );
     });
 
-    it('should redirect common typos', () => {
-      expect(getRedirectUrl('/manu/')).toBe('/menu/');
-      expect(getRedirectUrl('/packges/')).toBe('/packages/');
-      expect(getRedirectUrl('/pakages/')).toBe('/packages/');
+    it('should redirect common typos', async () => {
+      expect(await getRedirectUrl('/manu/')).toBe('/menu/');
+      expect(await getRedirectUrl('/packges/')).toBe('/packages/');
+      expect(await getRedirectUrl('/pakages/')).toBe('/packages/');
     });
 
-    it('should return null for valid URLs', () => {
-      expect(getRedirectUrl('/menu/items/jollof-rice')).toBe(null);
-      expect(getRedirectUrl('/packages/family-feast')).toBe(null);
-      expect(getRedirectUrl('/menu')).toBe(null);
+    it('should return null for valid URLs', async () => {
+      expect(await getRedirectUrl('/menu/items/jollof-rice')).toBe(null);
+      expect(await getRedirectUrl('/packages/family-feast')).toBe(null);
+      expect(await getRedirectUrl('/menu')).toBe(null);
     });
 
-    it('should handle URLs with query parameters', () => {
-      expect(getRedirectUrl('/item/jollof-rice?variant=spicy')).toBe(
+    it('should handle URLs with query parameters', async () => {
+      expect(await getRedirectUrl('/item/jollof-rice?variant=spicy')).toBe(
         '/menu/items/jollof-rice?variant=spicy'
       );
     });
   });
 
   describe('getSuggestedUrls', () => {
-    it('should always include main pages', () => {
-      const suggestions = getSuggestedUrls('/invalid-path');
+    it('should always include main pages', async () => {
+      const suggestions = await getSuggestedUrls('/invalid-path');
 
       expect(suggestions).toEqual(
         expect.arrayContaining([
@@ -66,15 +85,15 @@ describe('Redirect utilities', () => {
       );
     });
 
-    it('should suggest menu items for menu-related paths', () => {
-      const suggestions = getSuggestedUrls('/menu/invalid-item');
+    it('should suggest menu items for menu-related paths', async () => {
+      const suggestions = await getSuggestedUrls('/menu/invalid-item');
 
       expect(suggestions.length).toBeGreaterThan(3);
       expect(suggestions.some(s => s.href.includes('/menu/items/'))).toBe(true);
     });
 
-    it('should suggest packages for package-related paths', () => {
-      const suggestions = getSuggestedUrls('/package/invalid-package');
+    it('should suggest packages for package-related paths', async () => {
+      const suggestions = await getSuggestedUrls('/package/invalid-package');
 
       expect(suggestions.length).toBeGreaterThan(3);
       expect(suggestions.some(s => s.href.includes('/packages/'))).toBe(true);

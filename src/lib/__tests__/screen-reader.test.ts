@@ -1,5 +1,8 @@
 /**
  * Screen Reader Utilities Tests
+ *
+ * These exercise the real jsdom DOM (the utilities append a live region to
+ * document.body) rather than a hand-rolled document mock.
  */
 
 import {
@@ -15,351 +18,232 @@ import {
   initializeScreenReaderSupport,
 } from '../screen-reader';
 
-// Mock DOM methods
-const mockElement = {
-  setAttribute: jest.fn(),
-  appendChild: jest.fn(),
-  textContent: '',
-  className: '',
-  id: '',
-};
+const REGION_ID = 'screen-reader-announcements';
 
-const mockDocument = {
-  getElementById: jest.fn(),
-  createElement: jest.fn(() => mockElement),
-  body: {
-    appendChild: jest.fn(),
-    insertBefore: jest.fn(),
-    firstChild: null,
-  },
-  querySelector: jest.fn(),
-};
+function region(): HTMLElement | null {
+  return document.getElementById(REGION_ID);
+}
 
-// Mock global document
-(global as unknown as Record<string, unknown>).document = mockDocument;
-
-// Mock setTimeout
 jest.useFakeTimers();
 
+beforeEach(() => {
+  document.body.innerHTML = '';
+});
+
+afterEach(() => {
+  jest.clearAllTimers();
+});
+
 describe('Screen Reader Utilities', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.clearAllTimers();
-    mockDocument.getElementById.mockReturnValue(null);
-  });
-
-  afterEach(() => {
-    jest.runOnlyPendingTimers();
-  });
-
   describe('announceToScreenReader', () => {
-    it('should create live region if it does not exist', () => {
-      mockDocument.getElementById.mockReturnValue(null);
+    it('creates the live region if it does not exist', () => {
+      expect(region()).toBeNull();
 
       announceToScreenReader('Test message');
 
-      expect(mockDocument.createElement).toHaveBeenCalledWith('div');
-      expect(mockElement.setAttribute).toHaveBeenCalledWith(
-        'aria-live',
-        'polite'
-      );
-      expect(mockElement.setAttribute).toHaveBeenCalledWith(
-        'aria-atomic',
-        'true'
-      );
-      expect(mockDocument.body.appendChild).toHaveBeenCalledWith(mockElement);
+      const el = region();
+      expect(el).not.toBeNull();
+      expect(el?.getAttribute('aria-live')).toBe('polite');
+      expect(el?.getAttribute('aria-atomic')).toBe('true');
+      expect(el?.parentElement).toBe(document.body);
     });
 
-    it('should use existing live region if it exists', () => {
-      const existingElement = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(existingElement);
+    it('reuses an existing live region', () => {
+      announceToScreenReader('First');
+      const first = region();
 
-      announceToScreenReader('Test message');
-
-      expect(mockDocument.createElement).not.toHaveBeenCalled();
-      expect(existingElement.setAttribute).toHaveBeenCalledWith(
-        'aria-live',
-        'polite'
-      );
+      announceToScreenReader('Second');
+      expect(region()).toBe(first);
+      expect(document.querySelectorAll(`#${REGION_ID}`)).toHaveLength(1);
     });
 
-    it('should set message with delay', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
+    it('updates aria-live when the priority changes', () => {
+      announceToScreenReader('Polite message');
+      expect(region()?.getAttribute('aria-live')).toBe('polite');
 
+      announceToScreenReader('Urgent message', 'assertive');
+      expect(region()?.getAttribute('aria-live')).toBe('assertive');
+    });
+
+    it('sets the message after the requested delay', () => {
       announceToScreenReader('Test message', 'assertive', 100);
-
-      expect(liveRegion.textContent).toBe('');
+      expect(region()?.textContent).toBe('');
 
       jest.advanceTimersByTime(100);
-
-      expect(liveRegion.textContent).toBe('Test message');
-      expect(liveRegion.setAttribute).toHaveBeenCalledWith(
-        'aria-live',
-        'assertive'
-      );
+      expect(region()?.textContent).toBe('Test message');
     });
 
-    it('should clear message after announcement', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('clears the message after the announcement', () => {
       announceToScreenReader('Test message');
 
-      jest.advanceTimersByTime(0); // Trigger immediate announcement
-      expect(liveRegion.textContent).toBe('Test message');
+      jest.advanceTimersByTime(0);
+      expect(region()?.textContent).toBe('Test message');
 
-      jest.advanceTimersByTime(1000); // Trigger clear
-      expect(liveRegion.textContent).toBe('');
+      jest.advanceTimersByTime(1000);
+      expect(region()?.textContent).toBe('');
     });
   });
 
   describe('announceNavigation', () => {
-    it('should announce navigation with page name only', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces navigation with the page name only', () => {
       announceNavigation('Product Page');
-
       jest.advanceTimersByTime(500);
-
-      expect(liveRegion.textContent).toBe('Navigated to Product Page.');
+      expect(region()?.textContent).toBe('Navigated to Product Page.');
     });
 
-    it('should announce navigation with breadcrumb path', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces navigation with a breadcrumb path', () => {
       announceNavigation('Product Page', ['Home', 'Menu', 'Items']);
-
       jest.advanceTimersByTime(500);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Navigated to Product Page. Navigation path: Home > Menu > Items'
       );
     });
   });
 
   describe('announceCartOperation', () => {
-    it('should announce item added to cart', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces an item added to the cart', () => {
       announceCartOperation('added', 'Jollof Rice', 2, 5);
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Jollof Rice (2 items) added to cart. Cart now has 5 items.'
       );
     });
 
-    it('should announce item removed from cart', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces an item removed from the cart', () => {
       announceCartOperation('removed', 'Jollof Rice', undefined, 3);
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Jollof Rice removed from cart. Cart now has 3 items.'
       );
     });
 
-    it('should announce quantity update', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a quantity update', () => {
       announceCartOperation('updated', 'Jollof Rice', 3);
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe('Jollof Rice quantity updated to 3.');
+      expect(region()?.textContent).toBe('Jollof Rice quantity updated to 3.');
     });
   });
 
   describe('announceCustomizationChange', () => {
-    it('should announce customization with price increase', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a customization with a price increase', () => {
       announceCustomizationChange('Spice Level', 'Extra Hot', 2.5);
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Spice Level changed to Extra Hot. This adds $2.50 to the total price.'
       );
     });
 
-    it('should announce customization with price decrease', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a customization with a price decrease', () => {
       announceCustomizationChange('Size', 'Small', -1.0);
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Size changed to Small. This saves $1.00 to the total price.'
       );
     });
 
-    it('should announce customization without price change', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a customization without a price change', () => {
       announceCustomizationChange('Preparation', 'Well Done');
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe('Preparation changed to Well Done.');
+      expect(region()?.textContent).toBe('Preparation changed to Well Done.');
     });
   });
 
   describe('announcePriceUpdate', () => {
-    it('should announce price update with context', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a price update with context', () => {
       announcePriceUpdate(15.99, 'with customizations');
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Price updated with customizations: $15.99'
       );
     });
 
-    it('should announce price update without context', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a price update without context', () => {
       announcePriceUpdate(12.5);
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe('Price updated: $12.50');
+      expect(region()?.textContent).toBe('Price updated: $12.50');
     });
   });
 
   describe('announceValidationError', () => {
-    it('should announce validation error with assertive priority', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a validation error with assertive priority', () => {
       announceValidationError('Spice Level', 'This field is required');
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Error in Spice Level: This field is required'
       );
-      expect(liveRegion.setAttribute).toHaveBeenCalledWith(
-        'aria-live',
-        'assertive'
-      );
+      expect(region()?.getAttribute('aria-live')).toBe('assertive');
     });
   });
 
   describe('announceFormSuccess', () => {
-    it('should announce form success', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces a form success', () => {
       announceFormSuccess('Add to cart', 'Item added successfully');
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe(
+      expect(region()?.textContent).toBe(
         'Add to cart successful. Item added successfully'
       );
     });
   });
 
   describe('announceGalleryNavigation', () => {
-    it('should announce gallery navigation with image name', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces gallery navigation with an image name', () => {
       announceGalleryNavigation(2, 5, 'Jollof Rice');
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe('Image 3 of 5 Jollof Rice');
+      expect(region()?.textContent).toBe('Image 3 of 5 Jollof Rice');
     });
 
-    it('should announce gallery navigation without image name', () => {
-      const liveRegion = { ...mockElement };
-      mockDocument.getElementById.mockReturnValue(liveRegion);
-
+    it('announces gallery navigation without an image name', () => {
       announceGalleryNavigation(0, 3);
-
       jest.advanceTimersByTime(0);
-
-      expect(liveRegion.textContent).toBe('Image 1 of 3');
+      expect(region()?.textContent).toBe('Image 1 of 3');
     });
   });
 
   describe('getKeyboardInstructions', () => {
-    it('should return instructions for gallery', () => {
-      const instructions = getKeyboardInstructions('gallery');
-      expect(instructions).toBe(
+    it('returns instructions for a gallery', () => {
+      expect(getKeyboardInstructions('gallery')).toBe(
         'Use arrow keys to navigate between images, or click on thumbnails below.'
       );
     });
 
-    it('should return instructions for carousel', () => {
-      const instructions = getKeyboardInstructions('carousel');
-      expect(instructions).toBe(
+    it('returns instructions for a carousel', () => {
+      expect(getKeyboardInstructions('carousel')).toBe(
         'Use arrow keys or scroll horizontally to view more items.'
       );
     });
 
-    it('should return default instructions for unknown component', () => {
-      const instructions = getKeyboardInstructions('unknown');
-      expect(instructions).toBe('Use tab to navigate, enter to activate.');
+    it('returns default instructions for an unknown component', () => {
+      expect(getKeyboardInstructions('unknown')).toBe(
+        'Use tab to navigate, enter to activate.'
+      );
     });
   });
 
   describe('initializeScreenReaderSupport', () => {
-    it('should create live region if it does not exist', () => {
-      mockDocument.getElementById.mockReturnValue(null);
-      mockDocument.querySelector.mockReturnValue(null);
-
+    it('creates the live region if it does not exist', () => {
       initializeScreenReaderSupport();
 
-      expect(mockDocument.createElement).toHaveBeenCalledWith('div');
-      expect(mockElement.setAttribute).toHaveBeenCalledWith(
-        'aria-live',
-        'polite'
-      );
-      expect(mockElement.setAttribute).toHaveBeenCalledWith(
-        'aria-atomic',
-        'true'
-      );
-      expect(mockDocument.body.appendChild).toHaveBeenCalledWith(mockElement);
+      const el = region();
+      expect(el).not.toBeNull();
+      expect(el?.getAttribute('aria-live')).toBe('polite');
+      expect(el?.getAttribute('aria-atomic')).toBe('true');
     });
 
-    it('should create skip link if it does not exist', () => {
-      mockDocument.getElementById.mockReturnValue(null);
-      mockDocument.querySelector.mockReturnValue(null);
-
+    it('creates the skip link if it does not exist', () => {
       initializeScreenReaderSupport();
 
-      // Should create two elements: live region and skip link
-      expect(mockDocument.createElement).toHaveBeenCalledTimes(2);
-      expect(mockDocument.body.insertBefore).toHaveBeenCalled();
+      const skipLink = document.querySelector('.skip-link');
+      expect(skipLink).not.toBeNull();
+      expect(skipLink?.getAttribute('href')).toBe('#main-content');
+      expect(document.body.firstChild).toBe(skipLink);
     });
 
-    it('should not create elements if they already exist', () => {
-      mockDocument.getElementById.mockReturnValue(mockElement);
-      mockDocument.querySelector.mockReturnValue(mockElement);
-
+    it('does not create elements if they already exist', () => {
+      initializeScreenReaderSupport();
       initializeScreenReaderSupport();
 
-      expect(mockDocument.createElement).not.toHaveBeenCalled();
+      expect(document.querySelectorAll(`#${REGION_ID}`)).toHaveLength(1);
+      expect(document.querySelectorAll('.skip-link')).toHaveLength(1);
     });
   });
 });

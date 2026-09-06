@@ -79,10 +79,8 @@ describe('CustomizationInterface Validation', () => {
     // Should show validation error for required field
     expect(screen.getAllByText('Spice Level is required')).toHaveLength(2); // One in field error, one in summary
 
-    // Button should be disabled and show appropriate text
-    const button = screen.getByRole('button', {
-      name: /please complete required fields/i,
-    });
+    // Add-to-cart button should be disabled while required fields are missing
+    const button = screen.getByRole('button', { name: /to cart/i });
     expect(button).toBeDisabled();
   });
 
@@ -93,8 +91,8 @@ describe('CustomizationInterface Validation', () => {
     const mildRadio = screen.getByRole('radio', { name: /mild/i });
     fireEvent.click(mildRadio);
 
-    // Button should now be enabled with correct price
-    const button = screen.getByRole('button', { name: /add to cart.*10\.99/i });
+    // Button should now be enabled and reflect the price
+    const button = screen.getByRole('button', { name: /to cart.*10\.99/i });
     expect(button).not.toBeDisabled();
   });
 
