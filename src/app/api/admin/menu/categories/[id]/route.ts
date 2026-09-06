@@ -10,13 +10,15 @@ const updateCategorySchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+function idFromRequest(request: NextRequest): string | null {
+  const pathSegments = new URL(request.url).pathname.split('/');
+  return pathSegments[pathSegments.length - 1] || null;
+}
+
 // GET /api/admin/menu/categories/[id] - Get single category
-export const GET = requireAdmin(async (request: NextRequest) => {
+export const GET = requireAdmin(async (request: NextRequest, user) => {
   try {
-    // Extract ID from URL pathname
-    const url = new URL(request.url);
-    const pathSegments = url.pathname.split('/');
-    const id = pathSegments[pathSegments.length - 1];
+    const id = idFromRequest(request);
 
     if (!id) {
       return NextResponse.json(
@@ -25,8 +27,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       );
     }
 
-    const category = await db.menuCategory.findUnique({
-      where: { id: id },
+    const category = await db.menuCategory.findFirst({
+      where: { id, tenantId: user.tenantId },
       include: {
         _count: {
           select: {
@@ -57,12 +59,9 @@ export const GET = requireAdmin(async (request: NextRequest) => {
 });
 
 // PATCH /api/admin/menu/categories/[id] - Update category
-export const PATCH = requireAdmin(async (request: NextRequest) => {
+export const PATCH = requireAdmin(async (request: NextRequest, user) => {
   try {
-    // Extract ID from URL pathname
-    const url = new URL(request.url);
-    const pathSegments = url.pathname.split('/');
-    const id = pathSegments[pathSegments.length - 1];
+    const id = idFromRequest(request);
 
     if (!id) {
       return NextResponse.json(
@@ -74,9 +73,9 @@ export const PATCH = requireAdmin(async (request: NextRequest) => {
     const body = await request.json();
     const validatedData = updateCategorySchema.parse(body);
 
-    // Check if category exists
-    const existingCategory = await db.menuCategory.findUnique({
-      where: { id: id },
+    // Check if category exists within this tenant
+    const existingCategory = await db.menuCategory.findFirst({
+      where: { id, tenantId: user.tenantId },
     });
 
     if (!existingCategory) {
@@ -86,10 +85,11 @@ export const PATCH = requireAdmin(async (request: NextRequest) => {
       );
     }
 
-    // Check if name already exists (if name is being updated)
+    // Check if name already exists within this tenant (if name is being updated)
     if (validatedData.name && validatedData.name !== existingCategory.name) {
       const nameExists = await db.menuCategory.findFirst({
         where: {
+          tenantId: user.tenantId,
           name: {
             equals: validatedData.name,
             mode: 'insensitive',
@@ -145,12 +145,9 @@ export const PATCH = requireAdmin(async (request: NextRequest) => {
 });
 
 // DELETE /api/admin/menu/categories/[id] - Delete category
-export const DELETE = requireAdmin(async (request: NextRequest) => {
+export const DELETE = requireAdmin(async (request: NextRequest, user) => {
   try {
-    // Extract ID from URL pathname
-    const url = new URL(request.url);
-    const pathSegments = url.pathname.split('/');
-    const id = pathSegments[pathSegments.length - 1];
+    const id = idFromRequest(request);
 
     if (!id) {
       return NextResponse.json(
@@ -159,9 +156,9 @@ export const DELETE = requireAdmin(async (request: NextRequest) => {
       );
     }
 
-    // Check if category exists
-    const existingCategory = await db.menuCategory.findUnique({
-      where: { id: id },
+    // Check if category exists within this tenant
+    const existingCategory = await db.menuCategory.findFirst({
+      where: { id, tenantId: user.tenantId },
       include: {
         _count: {
           select: {

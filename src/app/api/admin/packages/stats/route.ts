@@ -2,15 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 
-// GET /api/admin/packages/stats - Get package statistics
-export const GET = requireAdmin(async (_request: NextRequest) => {
+// GET /api/admin/packages/stats - Get package statistics for the admin's tenant
+export const GET = requireAdmin(async (_request: NextRequest, user) => {
   try {
+    const tenantId = user.tenantId;
     const [totalPackages, activePackages, packagePrices] = await Promise.all([
-      db.package.count(),
-      db.package.count({ where: { isActive: true } }),
+      db.package.count({ where: { tenantId } }),
+      db.package.count({ where: { tenantId, isActive: true } }),
       db.package.findMany({
         select: { price: true },
-        where: { isActive: true },
+        where: { tenantId, isActive: true },
       }),
     ]);
 

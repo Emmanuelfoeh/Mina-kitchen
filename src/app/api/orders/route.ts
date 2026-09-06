@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { NotificationService } from '@/lib/notifications';
 import { orderSchema, orderItemSchema } from '@/lib/validations';
 import {
@@ -182,6 +183,7 @@ export async function POST(request: NextRequest) {
       where: {
         id: { in: menuItemIds },
         status: 'ACTIVE',
+        tenantId: customer.tenantId,
       },
     });
 
@@ -268,6 +270,7 @@ export async function POST(request: NextRequest) {
     const order = await db.order.create({
       data: {
         orderNumber,
+        tenantId: customer.tenantId,
         customerId: validatedData.customerId,
         subtotal: validatedData.subtotal,
         tax: validatedData.tax,
@@ -398,6 +401,16 @@ export async function GET(request: NextRequest) {
       return SecurityHeaders.applyHeaders(response);
     }
 
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          { success: false, error: 'Tenant not found' },
+          { status: 404 }
+        )
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const customerId = searchParams.get('customerId');
     const orderId = searchParams.get('orderId');
@@ -414,9 +427,9 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      // Get specific order
-      const order = await db.order.findUnique({
-        where: { id: orderId },
+      // Get specific order (scoped to tenant)
+      const order = await db.order.findFirst({
+        where: { id: orderId, tenantId },
         include: {
           items: {
             include: {
@@ -479,7 +492,7 @@ export async function GET(request: NextRequest) {
 
       const [orders, totalCount] = await Promise.all([
         db.order.findMany({
-          where: { customerId },
+          where: { customerId, tenantId },
           include: {
             items: {
               include: {
@@ -499,7 +512,7 @@ export async function GET(request: NextRequest) {
           take: limit,
         }),
         db.order.count({
-          where: { customerId },
+          where: { customerId, tenantId },
         }),
       ]);
 

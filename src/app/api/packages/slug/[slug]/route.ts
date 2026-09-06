@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { generateSlug } from '@/lib/utils';
 
 export async function GET(
@@ -9,9 +10,18 @@ export async function GET(
   try {
     const { slug } = await params;
 
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json(
+        { success: false, error: 'Tenant not found' },
+        { status: 404 }
+      );
+    }
+
     // First, try to find package by slug
     let pkg = await db.package.findFirst({
       where: {
+        tenantId,
         slug: slug,
         isActive: true,
       },
@@ -36,7 +46,7 @@ export async function GET(
     // If not found by slug, try to find by generated slug from name
     if (!pkg) {
       const packages = await db.package.findMany({
-        where: { isActive: true },
+        where: { tenantId, isActive: true },
         include: {
           includedItems: {
             include: {

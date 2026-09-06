@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin, AuthUser } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 import { generateSlug } from '@/lib/utils';
 
-// Helper function to generate unique slug (excluding current package)
+// Helper function to generate a slug that is unique within the tenant
 async function generateUniqueSlug(
   name: string,
+  tenantId: string,
   excludeId?: string
 ): Promise<string> {
   const baseSlug = generateSlug(name);
@@ -15,8 +17,8 @@ async function generateUniqueSlug(
 
   // Ensure slug is unique
   while (true) {
-    const existingPackage = await db.package.findUnique({
-      where: { slug },
+    const existingPackage = await db.package.findFirst({
+      where: { slug, tenantId },
     });
 
     if (!existingPackage || (excludeId && existingPackage.id === excludeId)) {
@@ -71,10 +73,15 @@ export const GET = requireAdmin(
         );
       }
 
+      const tenantId = await getCurrentTenantId();
+      if (!tenantId) {
+        return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      }
+
       const { id } = await context.params;
 
-      const packageData = await db.package.findUnique({
-        where: { id },
+      const packageData = await db.package.findFirst({
+        where: { id, tenantId },
         include: {
           includedItems: {
             include: {
@@ -144,13 +151,18 @@ export const PUT = requireAdmin(
         );
       }
 
+      const tenantId = await getCurrentTenantId();
+      if (!tenantId) {
+        return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      }
+
       const { id } = await context.params;
       const body = await request.json();
       const validatedData = packageUpdateSchema.parse(body);
 
-      // Check if package exists
-      const existingPackage = await db.package.findUnique({
-        where: { id },
+      // Check if package exists within this tenant
+      const existingPackage = await db.package.findFirst({
+        where: { id, tenantId },
         include: { includedItems: true },
       });
 
@@ -182,7 +194,7 @@ export const PUT = requireAdmin(
             validatedData.name &&
             validatedData.name !== existingPackage.name
           ) {
-            newSlug = await generateUniqueSlug(validatedData.name, id);
+            newSlug = await generateUniqueSlug(validatedData.name, tenantId, id);
           }
 
           // Update package
@@ -304,8 +316,28 @@ export const PATCH = requireAdmin(
         );
       }
 
+      const tenantId = await getCurrentTenantId();
+      if (!tenantId) {
+        return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      }
+
       const { id } = await context.params;
       const body = await request.json();
+      // Never allow re-assigning a package to another tenant via the body.
+      delete body.tenantId;
+      delete body.tenant;
+
+      // Verify the package belongs to this tenant before updating.
+      const owned = await db.package.findFirst({
+        where: { id, tenantId },
+        select: { id: true },
+      });
+      if (!owned) {
+        return NextResponse.json(
+          { error: 'Package not found' },
+          { status: 404 }
+        );
+      }
 
       const updatedPackage = await db.package.update({
         where: { id },
@@ -376,11 +408,16 @@ export const DELETE = requireAdmin(
         );
       }
 
+      const tenantId = await getCurrentTenantId();
+      if (!tenantId) {
+        return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      }
+
       const { id } = await context.params;
 
-      // Check if package exists
-      const existingPackage = await db.package.findUnique({
-        where: { id },
+      // Check if package exists within this tenant
+      const existingPackage = await db.package.findFirst({
+        where: { id, tenantId },
       });
 
       if (!existingPackage) {

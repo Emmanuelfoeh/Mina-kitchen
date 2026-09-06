@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { userSchema, passwordSchema } from '@/lib/validations';
 import {
   SecurityMiddleware,
@@ -47,9 +48,17 @@ export async function POST(request: NextRequest) {
     const validatedData = registerSchema.parse(body);
     const { email, password, name, phone } = validatedData;
 
-    // Check if user already exists
+    // Resolve the tenant from the request host (set by the proxy).
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json({ error: 'Tenant not found' }, { status: 404 })
+      );
+    }
+
+    // Check if user already exists within this tenant
     const existingUser = await db.user.findUnique({
-      where: { email },
+      where: { tenantId_email: { tenantId, email } },
     });
 
     if (existingUser) {
@@ -71,6 +80,7 @@ export async function POST(request: NextRequest) {
         name,
         phone,
         passwordHash: hashedPassword,
+        tenantId,
       },
       include: {
         addresses: true,

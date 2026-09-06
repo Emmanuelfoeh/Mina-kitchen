@@ -76,7 +76,7 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
 
     if (!cart) {
       cart = await db.cart.create({
-        data: { userId: user.id },
+        data: { userId: user.id, tenantId: user.tenantId },
       });
     }
 

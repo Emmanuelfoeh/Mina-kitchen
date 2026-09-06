@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 
-export const GET = requireAdmin(async (request: NextRequest) => {
+export const GET = requireAdmin(async (request: NextRequest, user) => {
   try {
     // Extract order ID from URL path
     const url = new URL(request.url);
@@ -11,8 +11,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
 
     // For now, we'll return a basic timeline based on order creation and updates
     // In the future, you can implement a proper audit log table
-    const order = await db.order.findUnique({
-      where: { id: orderId },
+    const order = await db.order.findFirst({
+      where: { id: orderId, tenantId: user.tenantId },
       select: {
         id: true,
         status: true,

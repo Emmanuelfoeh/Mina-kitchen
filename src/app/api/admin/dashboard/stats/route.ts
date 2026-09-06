@@ -2,8 +2,18 @@ import { NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 
-export const GET = requireAdmin(async (request: NextRequest) => {
+const REVENUE_STATUSES = [
+  'CONFIRMED',
+  'PREPARING',
+  'READY',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+] as const;
+
+export const GET = requireAdmin(async (request: NextRequest, user) => {
   try {
+    const tenantId = user.tenantId;
+
     // Get current date for calculations
     const now = new Date();
     const startOfDay = new Date(
@@ -21,15 +31,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
         total: true,
       },
       where: {
-        status: {
-          in: [
-            'CONFIRMED',
-            'PREPARING',
-            'READY',
-            'OUT_FOR_DELIVERY',
-            'DELIVERED',
-          ],
-        },
+        tenantId,
+        status: { in: [...REVENUE_STATUSES] },
       },
     });
 
@@ -42,15 +45,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
         total: true,
       },
       where: {
-        status: {
-          in: [
-            'CONFIRMED',
-            'PREPARING',
-            'READY',
-            'OUT_FOR_DELIVERY',
-            'DELIVERED',
-          ],
-        },
+        tenantId,
+        status: { in: [...REVENUE_STATUSES] },
         createdAt: {
           gte: previousMonth,
           lte: endOfPreviousMonth,
@@ -61,6 +57,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     // Calculate total orders
     const totalOrders = await db.order.count({
       where: {
+        tenantId,
         status: {
           not: 'CANCELLED',
         },
@@ -70,6 +67,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     // Calculate previous month orders for comparison
     const previousMonthOrders = await db.order.count({
       where: {
+        tenantId,
         status: {
           not: 'CANCELLED',
         },
@@ -95,6 +93,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     // Count pending deliveries
     const pendingDeliveries = await db.order.count({
       where: {
+        tenantId,
         status: {
           in: ['CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'],
         },
@@ -127,15 +126,8 @@ export const GET = requireAdmin(async (request: NextRequest) => {
         total: true,
       },
       where: {
-        status: {
-          in: [
-            'CONFIRMED',
-            'PREPARING',
-            'READY',
-            'OUT_FOR_DELIVERY',
-            'DELIVERED',
-          ],
-        },
+        tenantId,
+        status: { in: [...REVENUE_STATUSES] },
         createdAt: {
           gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // Last 7 days
         },
@@ -145,9 +137,12 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       },
     });
 
-    // Get popular dishes (top 5 by order count)
+    // Get popular dishes (top 5 by order count) - scoped via the parent order
     const popularDishes = await db.orderItem.groupBy({
       by: ['menuItemId'],
+      where: {
+        order: { tenantId },
+      },
       _count: {
         menuItemId: true,
       },
@@ -168,6 +163,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     );
     const menuItems = await db.menuItem.findMany({
       where: {
+        tenantId,
         id: {
           in: menuItemIds,
         },
@@ -197,6 +193,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
 
     // Get recent orders (last 10)
     const recentOrders = await db.order.findMany({
+      where: { tenantId },
       take: 10,
       orderBy: {
         createdAt: 'desc',

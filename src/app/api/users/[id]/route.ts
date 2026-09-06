@@ -18,8 +18,23 @@ export const PATCH = requireAuth(async (request: NextRequest, authUser) => {
       );
     }
 
-    // Users can only update their own profile (unless admin)
-    if (authUser.id !== userId && authUser.role !== 'ADMIN') {
+    // Load the target user to enforce same-tenant access.
+    const targetUser = await db.user.findUnique({
+      where: { id: userId },
+      select: { id: true, tenantId: true },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Users can only update their own profile; admins only within their tenant.
+    const isSelf = authUser.id === userId;
+    const isTenantAdmin =
+      (authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN') &&
+      authUser.tenantId === targetUser.tenantId;
+
+    if (!isSelf && !isTenantAdmin) {
       return NextResponse.json(
         { error: 'Unauthorized to update this profile' },
         { status: 403 }
@@ -29,10 +44,11 @@ export const PATCH = requireAuth(async (request: NextRequest, authUser) => {
     const body = await request.json();
     const validatedData = updateUserSchema.parse(body);
 
-    // Check if email is being changed and if it's already taken
+    // Check if email is being changed and if it's already taken within the tenant
     if (validatedData.email) {
       const existingUser = await db.user.findFirst({
         where: {
+          tenantId: targetUser.tenantId,
           email: validatedData.email.toLowerCase(),
           NOT: { id: userId },
         },
@@ -95,14 +111,6 @@ export const GET = requireAuth(async (request: NextRequest, authUser) => {
       );
     }
 
-    // Users can only view their own profile (unless admin)
-    if (authUser.id !== userId && authUser.role !== 'ADMIN') {
-      return NextResponse.json(
-        { error: 'Unauthorized to view this profile' },
-        { status: 403 }
-      );
-    }
-
     const user = await db.user.findUnique({
       where: { id: userId },
       include: {
@@ -112,6 +120,19 @@ export const GET = requireAuth(async (request: NextRequest, authUser) => {
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Users can only view their own profile; admins only within their tenant.
+    const isSelf = authUser.id === userId;
+    const isTenantAdmin =
+      (authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN') &&
+      authUser.tenantId === user.tenantId;
+
+    if (!isSelf && !isTenantAdmin) {
+      return NextResponse.json(
+        { error: 'Unauthorized to view this profile' },
+        { status: 403 }
+      );
     }
 
     // Remove sensitive data

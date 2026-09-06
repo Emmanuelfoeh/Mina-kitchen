@@ -8,7 +8,8 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: 'CUSTOMER' | 'ADMIN';
+  role: 'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN';
+  tenantId: string;
 }
 
 export async function getAuthUser(
@@ -36,6 +37,7 @@ export async function getAuthUser(
         email: true,
         name: true,
         role: true,
+        tenantId: true,
       },
     });
 
@@ -44,6 +46,13 @@ export async function getAuthUser(
     console.error('Auth error:', error);
     return null;
   }
+}
+
+function jsonError(message: string, status: number): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
 }
 
 export function requireAuth<T = any>(
@@ -57,13 +66,7 @@ export function requireAuth<T = any>(
     const user = await getAuthUser(request);
 
     if (!user) {
-      return new Response(
-        JSON.stringify({ error: 'Authentication required' }),
-        {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
+      return jsonError('Authentication required', 401);
     }
 
     return handler(request, user, context);
@@ -81,20 +84,33 @@ export function requireAdmin<T = any>(
     const user = await getAuthUser(request);
 
     if (!user) {
-      return new Response(
-        JSON.stringify({ error: 'Authentication required' }),
-        {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
+      return jsonError('Authentication required', 401);
     }
 
-    if (user.role !== 'ADMIN') {
-      return new Response(JSON.stringify({ error: 'Admin access required' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+      return jsonError('Admin access required', 403);
+    }
+
+    return handler(request, user, context);
+  };
+}
+
+export function requireSuperAdmin<T = any>(
+  handler: (
+    request: NextRequest,
+    user: AuthUser,
+    context?: T
+  ) => Promise<Response>
+) {
+  return async (request: NextRequest, context?: T) => {
+    const user = await getAuthUser(request);
+
+    if (!user) {
+      return jsonError('Authentication required', 401);
+    }
+
+    if (user.role !== 'SUPER_ADMIN') {
+      return jsonError('Forbidden: Super admin access required', 403);
     }
 
     return handler(request, user, context);

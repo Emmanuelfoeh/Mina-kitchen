@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
 import { z } from 'zod';
 
@@ -46,6 +47,14 @@ export async function POST(request: NextRequest) {
     const { email, password } = loginSchema.parse(body);
     const normalizedEmail = email.toLowerCase();
 
+    // Resolve the tenant from the request host (set by the proxy).
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json({ error: 'Tenant not found' }, { status: 404 })
+      );
+    }
+
     // Check for account lockout
     const clientId = request.headers.get('x-forwarded-for') || 'unknown';
     const attempts = failedAttempts.get(clientId);
@@ -65,9 +74,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Find user
+    // Find user within this tenant
     const user = await db.user.findUnique({
-      where: { email: normalizedEmail },
+      where: {
+        tenantId_email: { tenantId, email: normalizedEmail },
+      },
       include: {
         addresses: true,
       },
@@ -123,6 +134,7 @@ export async function POST(request: NextRequest) {
       userId: user.id,
       email: user.email,
       role: user.role,
+      tenantId: user.tenantId,
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()

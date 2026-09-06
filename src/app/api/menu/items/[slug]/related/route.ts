@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { generateSlug } from '@/lib/utils';
 
 export async function GET(request: NextRequest) {
   try {
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     // Extract slug from URL pathname
     const url = new URL(request.url);
     const pathSegments = url.pathname.split('/');
@@ -22,6 +28,7 @@ export async function GET(request: NextRequest) {
     // First, find the current menu item
     const currentItem = await db.menuItem.findFirst({
       where: {
+        tenantId,
         name: { equals: nameFromSlug, mode: 'insensitive' },
       },
       include: {
@@ -40,6 +47,7 @@ export async function GET(request: NextRequest) {
     const relatedItems = await db.menuItem.findMany({
       where: {
         AND: [
+          { tenantId },
           { categoryId: currentItem.categoryId },
           { id: { not: currentItem.id } },
           { status: 'ACTIVE' },
@@ -64,6 +72,7 @@ export async function GET(request: NextRequest) {
       const additionalItems = await db.menuItem.findMany({
         where: {
           AND: [
+            { tenantId },
             { categoryId: { not: currentItem.categoryId } },
             { id: { not: currentItem.id } },
             { status: 'ACTIVE' },
