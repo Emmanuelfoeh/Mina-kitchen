@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSuperAdmin } from '@/lib/auth';
+import { requireAuth, type AuthUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { z } from 'zod';
 
@@ -18,6 +18,26 @@ const tenantUpdateSchema = z.object({
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']).optional(),
   settings: z.record(z.string(), z.any()).optional(),
 });
+
+function requireSuperAdmin(
+  handler: (
+    request: NextRequest,
+    user: AuthUser,
+    context?: { params: Promise<{ id: string }> }
+  ) => Promise<NextResponse>
+) {
+  return requireAuth<{ params: Promise<{ id: string }> }>(
+    async (request: NextRequest, user, context) => {
+      if (user.role !== 'SUPER_ADMIN') {
+        return NextResponse.json(
+          { error: 'Forbidden: Super admin access required' },
+          { status: 403 }
+        );
+      }
+      return handler(request, user, context);
+    }
+  );
+}
 
 // GET /api/admin/tenants/[id] - Get single tenant
 export const GET = requireSuperAdmin(

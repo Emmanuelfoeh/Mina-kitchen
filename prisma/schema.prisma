@@ -46,6 +46,7 @@ model Tenant {
   packages       Package[]
   orders         Order[]
   carts          Cart[]
+  subscriptions  Subscription[]
 
   @@map("tenants")
 }
@@ -67,11 +68,13 @@ model User {
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   // Relations
-  addresses Address[]
-  orders    Order[]
-  cart      Cart?
+  addresses     Address[]
+  orders        Order[]
+  cart          Cart?
+  subscriptions Subscription[]
 
   @@unique([tenantId, email]) // Email unique per tenant
+  @@index([tenantId, createdAt]) // Admin user listing (filter tenant, sort recent)
   @@map("users")
 }
 
@@ -93,6 +96,7 @@ model Address {
   // Used for delivery addresses in orders
   deliveryOrders Order[]
 
+  @@index([userId])
   @@map("addresses")
 }
 
@@ -119,7 +123,7 @@ model MenuItem {
   id              String     @id @default(cuid())
   name            String
   description     String
-  basePrice       Float
+  basePrice       Decimal    @db.Decimal(10, 2)
   image           String
   status          ItemStatus @default(ACTIVE)
   tags            String // JSON array stored as string
@@ -145,6 +149,8 @@ model MenuItem {
   cartItems      CartItem[]
 
   @@unique([tenantId, categoryId, name]) // Menu item name unique per category per tenant
+  @@index([tenantId, createdAt]) // Admin menu listing (filter tenant, sort recent)
+  @@index([categoryId]) // FK lookup / category filtering
   @@map("menu_items")
 }
 
@@ -168,13 +174,14 @@ model Customization {
 model CustomizationOption {
   id            String  @id @default(cuid())
   name          String
-  priceModifier Float   @default(0)
+  priceModifier Decimal @default(0) @db.Decimal(10, 2)
   isAvailable   Boolean @default(true)
 
   // Relations
   customizationId String
   customization   Customization @relation(fields: [customizationId], references: [id], onDelete: Cascade)
 
+  @@index([customizationId])
   @@map("customization_options")
 }
 
@@ -187,7 +194,7 @@ model Package {
   slug           String?
   description    String
   type           PackageType
-  price          Float
+  price          Decimal     @db.Decimal(10, 2)
   image          String?
   isActive       Boolean     @default(true)
   features       String // JSON array stored as string
@@ -202,8 +209,10 @@ model Package {
 
   // Relations
   includedItems PackageItem[]
+  subscriptions Subscription[]
 
   @@unique([tenantId, slug]) // Slug unique per tenant
+  @@index([tenantId, createdAt]) // Admin package listing (filter tenant, sort recent)
   @@map("packages")
 }
 
@@ -218,6 +227,8 @@ model PackageItem {
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
 
+  @@index([packageId])
+  @@index([menuItemId])
   @@map("package_items")
 }
 
@@ -242,8 +253,8 @@ model Cart {
 model CartItem {
   id                     String   @id @default(cuid())
   quantity               Int
-  unitPrice              Float
-  totalPrice             Float
+  unitPrice              Decimal  @db.Decimal(10, 2)
+  totalPrice             Decimal  @db.Decimal(10, 2)
   selectedCustomizations String // JSON stored as string for SelectedCustomization[]
   specialInstructions    String?
   createdAt              DateTime @default(now())
@@ -255,6 +266,8 @@ model CartItem {
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
 
+  @@index([cartId])
+  @@index([menuItemId])
   @@map("cart_items")
 }
 
@@ -262,11 +275,11 @@ model CartItem {
 model Order {
   id                  String        @id @default(cuid())
   orderNumber         String
-  subtotal            Float
-  tax                 Float
-  deliveryFee         Float
-  tip                 Float         @default(0)
-  total               Float
+  subtotal            Decimal       @db.Decimal(10, 2)
+  tax                 Decimal       @db.Decimal(10, 2)
+  deliveryFee         Decimal       @db.Decimal(10, 2)
+  tip                 Decimal       @default(0) @db.Decimal(10, 2)
+  total               Decimal       @db.Decimal(10, 2)
   status              OrderStatus   @default(PENDING)
   deliveryType        DeliveryType
   scheduledFor        DateTime?
@@ -289,14 +302,17 @@ model Order {
   items OrderItem[]
 
   @@unique([tenantId, orderNumber]) // Order number unique per tenant
+  @@index([tenantId, createdAt]) // Admin order listing + stats (filter tenant, sort recent)
+  @@index([customerId]) // Customer order history
+  @@index([deliveryAddressId]) // FK lookup
   @@map("orders")
 }
 
 model OrderItem {
   id                  String  @id @default(cuid())
   quantity            Int
-  unitPrice           Float
-  totalPrice          Float
+  unitPrice           Decimal @db.Decimal(10, 2)
+  totalPrice          Decimal @db.Decimal(10, 2)
   customizations      String // JSON stored as string for SelectedCustomization[]
   specialInstructions String?
 
@@ -306,7 +322,41 @@ model OrderItem {
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
 
+  @@index([orderId])
+  @@index([menuItemId])
   @@map("order_items")
+}
+
+// Subscription Models
+model Subscription {
+  id           String                @id @default(cuid())
+  status       SubscriptionStatus    @default(ACTIVE)
+  frequency    SubscriptionFrequency
+  price        Decimal               @db.Decimal(10, 2)
+  startDate    DateTime              @default(now())
+  nextDelivery DateTime
+
+  // JSON snapshots (schedule, delivery address, per-item customizations)
+  deliverySchedule String
+  deliveryAddress  String
+  customizations   String @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Tenant relation
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  // Relations
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  packageId String
+  package   Package @relation(fields: [packageId], references: [id])
+
+  @@index([tenantId, userId])
+  @@index([packageId])
+  @@map("subscriptions")
 }
 
 // Enums
@@ -375,4 +425,16 @@ enum PaymentStatus {
 enum DeliveryType {
   DELIVERY
   PICKUP
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+enum SubscriptionFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
 }

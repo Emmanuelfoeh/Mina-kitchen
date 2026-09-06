@@ -1,22 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { generateSlug } from '@/lib/utils';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const { slug } = await params;
-
     const tenantId = await getCurrentTenantId();
     if (!tenantId) {
-      return NextResponse.json(
-        { success: false, error: 'Tenant not found' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
     }
+
+    const { slug } = await params;
 
     // First, try to find package by slug
     let pkg = await db.package.findFirst({
@@ -65,7 +62,7 @@ export async function GET(
         },
       });
 
-      pkg = packages.find((p: any) => generateSlug(p.name) === slug) || null;
+      pkg = packages.find(p => generateSlug(p.name) === slug) || null;
     }
 
     if (!pkg) {
@@ -87,7 +84,7 @@ export async function GET(
         typeof pkg.features === 'string'
           ? JSON.parse(pkg.features)
           : pkg.features,
-      includedItems: pkg.includedItems.map((item: any) => ({
+      includedItems: pkg.includedItems.map(item => ({
         menuItemId: item.menuItemId,
         quantity: item.quantity,
         includedCustomizations:
@@ -100,13 +97,13 @@ export async function GET(
           tags: item.menuItem.tags ? JSON.parse(item.menuItem.tags) : [],
           status: item.menuItem.status.toLowerCase(),
           slug: generateSlug(item.menuItem.name),
-          customizations: item.menuItem.customizations.map((customization: any) => ({
+          customizations: item.menuItem.customizations.map(customization => ({
             ...customization,
             type: customization.type.toLowerCase() as
               | 'radio'
               | 'checkbox'
               | 'text',
-            options: customization.options.map((option: any) => ({
+            options: customization.options.map(option => ({
               ...option,
               isAvailable: true,
             })),

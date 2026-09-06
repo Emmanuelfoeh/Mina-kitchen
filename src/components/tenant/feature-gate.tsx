@@ -4,6 +4,7 @@ import { ReactNode } from 'react';
 import { useTenantFeature } from './tenant-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Lock } from 'lucide-react';
+import Link from 'next/link';
 
 interface FeatureGateProps {
   feature: string;
@@ -37,8 +38,11 @@ export function FeatureGate({
         <Lock className="h-4 w-4" />
         <AlertTitle>Feature Locked</AlertTitle>
         <AlertDescription>
-          This feature is not available on your current plan ({plan}). Contact
-          your administrator to upgrade and unlock it.
+          This feature is not available on your current plan ({plan}).
+          <Link href="/admin/settings/billing" className="ml-2 underline">
+            Upgrade your plan
+          </Link>{' '}
+          to unlock this feature.
         </AlertDescription>
       </Alert>
     );

@@ -1,10 +1,16 @@
 import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 
 // GET /api/cart - Get user's cart
 export const GET = requireAuth(async (request: NextRequest, user) => {
   try {
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return Response.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const cart = await db.cart.findUnique({
       where: { userId: user.id },
       include: {
@@ -35,7 +41,7 @@ export const GET = requireAuth(async (request: NextRequest, user) => {
     }
 
     // Transform cart items to match frontend CartItem interface
-    const transformedItems = cart.items.map((item: any) => ({
+    const transformedItems = cart.items.map(item => ({
       id: item.id,
       menuItemId: item.menuItemId,
       name: item.menuItem.name,
@@ -49,8 +55,11 @@ export const GET = requireAuth(async (request: NextRequest, user) => {
       totalPrice: item.totalPrice,
     }));
 
-    const totalItems = cart.items.reduce((sum: any, item: any) => sum + item.quantity, 0);
-    const subtotal = cart.items.reduce((sum: any, item: any) => sum + item.totalPrice, 0);
+    const totalItems = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+    const subtotal = cart.items.reduce(
+      (sum, item) => sum + Number(item.totalPrice),
+      0
+    );
 
     return Response.json({
       success: true,
@@ -73,18 +82,24 @@ export const GET = requireAuth(async (request: NextRequest, user) => {
 // DELETE /api/cart - Clear user's cart
 export const DELETE = requireAuth(async (request: NextRequest, user) => {
   try {
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return Response.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     // Delete all cart items (cart will be deleted if empty)
     await db.cartItem.deleteMany({
       where: {
         cart: {
           userId: user.id,
+          tenantId,
         },
       },
     });
 
     // Delete the cart itself
     await db.cart.deleteMany({
-      where: { userId: user.id },
+      where: { userId: user.id, tenantId },
     });
 
     return Response.json({

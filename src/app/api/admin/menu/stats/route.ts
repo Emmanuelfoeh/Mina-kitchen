@@ -1,14 +1,20 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 
-// GET /api/admin/menu/stats - Get menu statistics for the admin's tenant
-export const GET = requireAdmin(async (request: NextRequest, user) => {
+// GET /api/admin/menu/stats - Get menu statistics
+export const GET = requireAdmin(async () => {
   try {
-    const tenantId = user.tenantId;
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
 
     // Get total menu items count
-    const totalItems = await db.menuItem.count({ where: { tenantId } });
+    const totalItems = await db.menuItem.count({
+      where: { tenantId },
+    });
 
     // Get active items count
     const activeItems = await db.menuItem.count({
@@ -31,7 +37,9 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
     });
 
     // Get total categories count
-    const totalCategories = await db.menuCategory.count({ where: { tenantId } });
+    const totalCategories = await db.menuCategory.count({
+      where: { tenantId },
+    });
 
     // Get active categories count
     const activeCategories = await db.menuCategory.count({

@@ -7,15 +7,12 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
-
     const tenantId = await getCurrentTenantId();
     if (!tenantId) {
-      return NextResponse.json(
-        { success: false, error: 'Tenant not found' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
     }
+
+    const { id } = await params;
 
     const packageData = await db.package.findFirst({
       where: { id, tenantId },
@@ -60,7 +57,7 @@ export async function GET(
         typeof packageData.features === 'string'
           ? JSON.parse(packageData.features)
           : packageData.features,
-      includedItems: packageData.includedItems.map((item: any) => ({
+      includedItems: packageData.includedItems.map(item => ({
         menuItemId: item.menuItemId,
         quantity: item.quantity,
         includedCustomizations:

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const syncCartSchema = z.object({
@@ -19,6 +20,11 @@ const syncCartSchema = z.object({
 // POST /api/cart/sync - Sync local cart with server (for guest -> user conversion)
 export const POST = requireAuth(async (request: NextRequest, user) => {
   try {
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return Response.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const body = await request.json();
     const validatedData = syncCartSchema.parse(body);
 
@@ -32,7 +38,7 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
 
     if (!cart) {
       cart = await db.cart.create({
-        data: { userId: user.id, tenantId: user.tenantId },
+        data: { userId: user.id, tenantId },
         include: {
           items: true,
         },
@@ -46,8 +52,8 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
 
     for (const localItem of validatedData.items) {
       // Validate menu item exists and is active
-      const menuItem = await db.menuItem.findUnique({
-        where: { id: localItem.menuItemId },
+      const menuItem = await db.menuItem.findFirst({
+        where: { id: localItem.menuItemId, tenantId },
       });
 
       if (!menuItem || menuItem.status !== 'ACTIVE') {
@@ -55,7 +61,7 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
       }
 
       // Check if item with same customizations exists
-      const existingItem = existingItems.find((item: any) => {
+      const existingItem = existingItems.find(item => {
         const itemCustomizations = item.selectedCustomizations
           ? JSON.parse(item.selectedCustomizations)
           : [];
@@ -121,8 +127,10 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
       );
     }
 
-    // Execute all operations
-    await Promise.all(operations);
+    // Execute all operations atomically so a partial merge can't corrupt the cart
+    if (operations.length > 0) {
+      await db.$transaction(operations);
+    }
 
     // Fetch updated cart
     const updatedCart = await db.cart.findUnique({
@@ -146,7 +154,7 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
     }
 
     // Transform cart items
-    const transformedItems = updatedCart.items.map((item: any) => ({
+    const transformedItems = updatedCart.items.map(item => ({
       id: item.id,
       menuItemId: item.menuItemId,
       name: item.menuItem.name,
@@ -161,11 +169,11 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
     }));
 
     const totalItems = updatedCart.items.reduce(
-      (sum: any, item: any) => sum + item.quantity,
+      (sum, item) => sum + item.quantity,
       0
     );
     const subtotal = updatedCart.items.reduce(
-      (sum: any, item: any) => sum + item.totalPrice,
+      (sum, item) => sum + Number(item.totalPrice),
       0
     );
 

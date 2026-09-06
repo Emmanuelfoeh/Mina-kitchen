@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const updateItemSchema = z.object({
@@ -24,6 +25,11 @@ export const PATCH = requireAuth(
         );
       }
 
+      const tenantId = await getCurrentTenantId();
+      if (!tenantId) {
+        return Response.json({ error: 'Tenant not found' }, { status: 404 });
+      }
+
       const { id } = await context.params;
       const body = await request.json();
       const validatedData = updateItemSchema.parse(body);
@@ -34,6 +40,7 @@ export const PATCH = requireAuth(
           id,
           cart: {
             userId: user.id,
+            tenantId,
           },
         },
         include: {
@@ -57,27 +64,28 @@ export const PATCH = requireAuth(
         );
       }
 
-      // Calculate new price if customizations changed
-      let unitPrice = cartItem.unitPrice;
+      // Calculate new price if customizations changed. unitPrice/basePrice/
+      // priceModifier are Prisma Decimal — convert to number before arithmetic.
+      let unitPrice = Number(cartItem.unitPrice);
 
       if (validatedData.selectedCustomizations !== undefined) {
         // Recalculate price based on new customizations
-        unitPrice = cartItem.menuItem.basePrice;
+        unitPrice = Number(cartItem.menuItem.basePrice);
 
         if (validatedData.selectedCustomizations.length > 0) {
           for (const customization of validatedData.selectedCustomizations) {
             if (customization.optionIds && customization.optionIds.length > 0) {
               const menuCustomization = cartItem.menuItem.customizations.find(
-                (c: any) => c.id === customization.customizationId
+                c => c.id === customization.customizationId
               );
 
               if (menuCustomization) {
                 for (const optionId of customization.optionIds) {
                   const option = menuCustomization.options.find(
-                    (o: any) => o.id === optionId
+                    o => o.id === optionId
                   );
                   if (option) {
-                    unitPrice += option.priceModifier;
+                    unitPrice += Number(option.priceModifier);
                   }
                 }
               }
@@ -170,6 +178,11 @@ export const DELETE = requireAuth(
         );
       }
 
+      const tenantId = await getCurrentTenantId();
+      if (!tenantId) {
+        return Response.json({ error: 'Tenant not found' }, { status: 404 });
+      }
+
       const { id } = await context.params;
 
       // Verify ownership and delete
@@ -178,6 +191,7 @@ export const DELETE = requireAuth(
           id,
           cart: {
             userId: user.id,
+            tenantId,
           },
         },
       });

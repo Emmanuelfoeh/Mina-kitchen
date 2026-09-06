@@ -6,15 +6,13 @@ export async function GET() {
   try {
     const tenantId = await getCurrentTenantId();
     if (!tenantId) {
-      return NextResponse.json(
-        { success: false, error: 'Tenant not found' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
     }
 
-    // Fetch active packages for this tenant
+    // Fetch active packages from database
     const packages = await db.package.findMany({
       where: { tenantId, isActive: true },
+      take: 100,
       include: {
         includedItems: {
           include: {
@@ -32,14 +30,14 @@ export async function GET() {
     });
 
     // Transform packages to match frontend expectations
-    const transformedPackages = packages.map((pkg: any) => ({
+    const transformedPackages = packages.map(pkg => ({
       ...pkg,
       type: pkg.type.toLowerCase() as 'daily' | 'weekly' | 'monthly',
       features:
         typeof pkg.features === 'string'
           ? JSON.parse(pkg.features)
           : pkg.features,
-      includedItems: pkg.includedItems.map((item: any) => ({
+      includedItems: pkg.includedItems.map(item => ({
         menuItemId: item.menuItemId,
         quantity: item.quantity,
         includedCustomizations:

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAdmin } from '@/lib/auth';
+import { requireAuth } from '@/lib/auth';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { userSchema } from '@/lib/validations';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
@@ -16,9 +17,22 @@ const bulkUpdateSchema = z.object({
   bulkAction: z.boolean(),
 });
 
-// GET /api/admin/users - List this tenant's users with pagination and filtering
-export const GET = requireAdmin(async (request: NextRequest, authUser) => {
+// GET /api/admin/users - List all users with pagination and filtering
+export const GET = requireAuth(async (request: NextRequest, authUser) => {
   try {
+    // Check if user is admin
+    if (authUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Unauthorized - Admin access required' },
+        { status: 403 }
+      );
+    }
+
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '20');
@@ -30,9 +44,8 @@ export const GET = requireAdmin(async (request: NextRequest, authUser) => {
 
     const skip = (page - 1) * limit;
 
-    // Build where clause, always scoped to the admin's tenant
+    // Build where clause
     const where: {
-      tenantId: string;
       OR?: Array<{
         name?: { contains: string; mode: 'insensitive' };
         email?: { contains: string; mode: 'insensitive' };
@@ -40,9 +53,8 @@ export const GET = requireAdmin(async (request: NextRequest, authUser) => {
       }>;
       role?: 'CUSTOMER' | 'ADMIN';
       isVerified?: boolean;
-    } = {
-      tenantId: authUser.tenantId,
-    };
+      tenantId?: string;
+    } = { tenantId };
 
     // Search filter
     if (search) {
@@ -117,18 +129,28 @@ export const GET = requireAdmin(async (request: NextRequest, authUser) => {
   }
 });
 
-// POST /api/admin/users - Create new user within the admin's tenant
-export const POST = requireAdmin(async (request: NextRequest, authUser) => {
+// POST /api/admin/users - Create new user
+export const POST = requireAuth(async (request: NextRequest, authUser) => {
   try {
+    // Check if user is admin
+    if (authUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Unauthorized - Admin access required' },
+        { status: 403 }
+      );
+    }
+
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const body = await request.json();
     const validatedData = createUserSchema.parse(body);
-    const email = validatedData.email.toLowerCase();
 
     // Check if email already exists within this tenant
-    const existingUser = await db.user.findUnique({
-      where: {
-        tenantId_email: { tenantId: authUser.tenantId, email },
-      },
+    const existingUser = await db.user.findFirst({
+      where: { email: validatedData.email.toLowerCase(), tenantId },
     });
 
     if (existingUser) {
@@ -145,12 +167,12 @@ export const POST = requireAdmin(async (request: NextRequest, authUser) => {
     const newUser = await db.user.create({
       data: {
         name: validatedData.name,
-        email,
+        email: validatedData.email.toLowerCase(),
         phone: validatedData.phone,
         role: validatedData.role,
         isVerified: validatedData.isVerified ?? true,
         passwordHash,
-        tenantId: authUser.tenantId,
+        tenantId,
       },
       select: {
         id: true,
@@ -188,9 +210,22 @@ export const POST = requireAdmin(async (request: NextRequest, authUser) => {
   }
 });
 
-// PATCH /api/admin/users - Bulk update users within the admin's tenant
-export const PATCH = requireAdmin(async (request: NextRequest, authUser) => {
+// PATCH /api/admin/users - Bulk update users
+export const PATCH = requireAuth(async (request: NextRequest, authUser) => {
   try {
+    // Check if user is admin
+    if (authUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Unauthorized - Admin access required' },
+        { status: 403 }
+      );
+    }
+
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const body = await request.json();
     const validatedData = bulkUpdateSchema.parse(body);
 
@@ -224,11 +259,11 @@ export const PATCH = requireAdmin(async (request: NextRequest, authUser) => {
       );
     }
 
-    // Update users (scoped to this tenant)
+    // Update users
     const updatedUsers = await db.user.updateMany({
       where: {
         id: { in: validatedData.userIds },
-        tenantId: authUser.tenantId,
+        tenantId,
       },
       data: updateData,
     });

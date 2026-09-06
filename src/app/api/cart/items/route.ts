@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const addItemSchema = z.object({
@@ -13,12 +14,17 @@ const addItemSchema = z.object({
 // POST /api/cart/items - Add item to cart
 export const POST = requireAuth(async (request: NextRequest, user) => {
   try {
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return Response.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const body = await request.json();
     const validatedData = addItemSchema.parse(body);
 
     // Get menu item to validate and get current price
-    const menuItem = await db.menuItem.findUnique({
-      where: { id: validatedData.menuItemId },
+    const menuItem = await db.menuItem.findFirst({
+      where: { id: validatedData.menuItemId, tenantId },
       include: {
         customizations: {
           include: {
@@ -42,24 +48,25 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
       );
     }
 
-    // Calculate price including customizations
-    let unitPrice = menuItem.basePrice;
+    // Calculate price including customizations. basePrice/priceModifier are
+    // Prisma Decimal — convert to number before arithmetic.
+    let unitPrice = Number(menuItem.basePrice);
 
     if (validatedData.selectedCustomizations.length > 0) {
       for (const customization of validatedData.selectedCustomizations) {
         if (customization.optionIds && customization.optionIds.length > 0) {
           // Find the customization and its options to calculate price modifiers
           const menuCustomization = menuItem.customizations.find(
-            (c: any) => c.id === customization.customizationId
+            c => c.id === customization.customizationId
           );
 
           if (menuCustomization) {
             for (const optionId of customization.optionIds) {
               const option = menuCustomization.options.find(
-                (o: any) => o.id === optionId
+                o => o.id === optionId
               );
               if (option) {
-                unitPrice += option.priceModifier;
+                unitPrice += Number(option.priceModifier);
               }
             }
           }
@@ -76,7 +83,7 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
 
     if (!cart) {
       cart = await db.cart.create({
-        data: { userId: user.id, tenantId: user.tenantId },
+        data: { userId: user.id, tenantId },
       });
     }
 
@@ -91,7 +98,7 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
     let existingItem = null;
     if (existingItems.length > 0) {
       // Find item with matching customizations
-      existingItem = existingItems.find((item: any) => {
+      existingItem = existingItems.find(item => {
         const itemCustomizations = item.selectedCustomizations
           ? JSON.parse(item.selectedCustomizations)
           : [];

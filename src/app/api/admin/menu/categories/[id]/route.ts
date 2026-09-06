@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const updateCategorySchema = z.object({
@@ -10,15 +11,13 @@ const updateCategorySchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-function idFromRequest(request: NextRequest): string | null {
-  const pathSegments = new URL(request.url).pathname.split('/');
-  return pathSegments[pathSegments.length - 1] || null;
-}
-
 // GET /api/admin/menu/categories/[id] - Get single category
-export const GET = requireAdmin(async (request: NextRequest, user) => {
+export const GET = requireAdmin(async (request: NextRequest) => {
   try {
-    const id = idFromRequest(request);
+    // Extract ID from URL pathname
+    const url = new URL(request.url);
+    const pathSegments = url.pathname.split('/');
+    const id = pathSegments[pathSegments.length - 1];
 
     if (!id) {
       return NextResponse.json(
@@ -27,8 +26,13 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
       );
     }
 
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const category = await db.menuCategory.findFirst({
-      where: { id, tenantId: user.tenantId },
+      where: { id: id, tenantId },
       include: {
         _count: {
           select: {
@@ -59,9 +63,12 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
 });
 
 // PATCH /api/admin/menu/categories/[id] - Update category
-export const PATCH = requireAdmin(async (request: NextRequest, user) => {
+export const PATCH = requireAdmin(async (request: NextRequest) => {
   try {
-    const id = idFromRequest(request);
+    // Extract ID from URL pathname
+    const url = new URL(request.url);
+    const pathSegments = url.pathname.split('/');
+    const id = pathSegments[pathSegments.length - 1];
 
     if (!id) {
       return NextResponse.json(
@@ -70,12 +77,17 @@ export const PATCH = requireAdmin(async (request: NextRequest, user) => {
       );
     }
 
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
     const body = await request.json();
     const validatedData = updateCategorySchema.parse(body);
 
-    // Check if category exists within this tenant
+    // Check if category exists
     const existingCategory = await db.menuCategory.findFirst({
-      where: { id, tenantId: user.tenantId },
+      where: { id: id, tenantId },
     });
 
     if (!existingCategory) {
@@ -85,11 +97,11 @@ export const PATCH = requireAdmin(async (request: NextRequest, user) => {
       );
     }
 
-    // Check if name already exists within this tenant (if name is being updated)
+    // Check if name already exists (if name is being updated)
     if (validatedData.name && validatedData.name !== existingCategory.name) {
       const nameExists = await db.menuCategory.findFirst({
         where: {
-          tenantId: user.tenantId,
+          tenantId,
           name: {
             equals: validatedData.name,
             mode: 'insensitive',
@@ -145,9 +157,12 @@ export const PATCH = requireAdmin(async (request: NextRequest, user) => {
 });
 
 // DELETE /api/admin/menu/categories/[id] - Delete category
-export const DELETE = requireAdmin(async (request: NextRequest, user) => {
+export const DELETE = requireAdmin(async (request: NextRequest) => {
   try {
-    const id = idFromRequest(request);
+    // Extract ID from URL pathname
+    const url = new URL(request.url);
+    const pathSegments = url.pathname.split('/');
+    const id = pathSegments[pathSegments.length - 1];
 
     if (!id) {
       return NextResponse.json(
@@ -156,9 +171,14 @@ export const DELETE = requireAdmin(async (request: NextRequest, user) => {
       );
     }
 
-    // Check if category exists within this tenant
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
+    // Check if category exists
     const existingCategory = await db.menuCategory.findFirst({
-      where: { id, tenantId: user.tenantId },
+      where: { id: id, tenantId },
       include: {
         _count: {
           select: {

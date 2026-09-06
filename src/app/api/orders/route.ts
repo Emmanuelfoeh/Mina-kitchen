@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { NotificationService } from '@/lib/notifications';
-import { orderSchema, orderItemSchema } from '@/lib/validations';
 import {
   SecurityMiddleware,
   SecurityHeaders,
   InputSanitizer,
 } from '@/lib/security';
-import { requireAuth } from '@/lib/auth';
+import { getAuthUser } from '@/lib/auth';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
-import type { Order, OrderItem, OrderStatus, PaymentStatus } from '@/types';
 
 const createOrderSchema = z.object({
   customerId: z.string().min(1, 'Customer ID is required'),
@@ -121,23 +119,53 @@ export async function POST(request: NextRequest) {
       return SecurityHeaders.applyHeaders(response);
     }
 
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json({ error: 'Tenant not found' }, { status: 404 })
+      );
+    }
+
     const body = await request.json();
-    console.log('Order creation request body:', JSON.stringify(body, null, 2));
 
     // Validate and sanitize input
     const validatedData = createOrderSchema.parse(body);
 
-    // Verify customer exists and matches authenticated user
-    const customer = await db.user.findUnique({
-      where: { id: validatedData.customerId },
+    // Order creation requires authentication (fail closed). Checkout is an
+    // authenticated flow — the cart routes already require a logged-in user.
+    const authUser = await getAuthUser(request);
+    if (!authUser) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          { success: false, error: 'Authentication required' },
+          { status: 401 }
+        )
+      );
+    }
+
+    // Non-admin users may only create orders for themselves.
+    const isAdmin =
+      authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN';
+    if (!isAdmin && authUser.id !== validatedData.customerId) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          { success: false, error: 'Forbidden' },
+          { status: 403 }
+        )
+      );
+    }
+
+    // Verify customer exists, belongs to tenant, and matches authenticated user
+    const customer = await db.user.findFirst({
+      where: { id: validatedData.customerId, tenantId },
       include: { addresses: true },
     });
 
     if (!customer) {
       return SecurityHeaders.applyHeaders(
         NextResponse.json(
-          { success: false, error: 'Customer not found' },
-          { status: 404 }
+          { success: false, error: 'Invalid customer' },
+          { status: 400 }
         )
       );
     }
@@ -146,7 +174,7 @@ export async function POST(request: NextRequest) {
     let deliveryAddress = null;
     if (validatedData.deliveryAddressId) {
       deliveryAddress = customer.addresses.find(
-        (addr: any) => addr.id === validatedData.deliveryAddressId
+        addr => addr.id === validatedData.deliveryAddressId
       );
 
       if (!deliveryAddress) {
@@ -176,30 +204,19 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify menu items exist and calculate prices
-    const menuItemIds = validatedData.items.map((item: any) => item.menuItemId);
-    console.log('Looking for menu items with IDs:', menuItemIds);
+    const menuItemIds = validatedData.items.map(item => item.menuItemId);
 
     const menuItems = await db.menuItem.findMany({
       where: {
         id: { in: menuItemIds },
         status: 'ACTIVE',
-        tenantId: customer.tenantId,
+        tenantId,
       },
     });
 
-    console.log(
-      'Found menu items:',
-      menuItems.map((item: any) => ({
-        id: item.id,
-        name: item.name,
-        status: item.status,
-      }))
-    );
-
     if (menuItems.length !== menuItemIds.length) {
-      const foundIds = menuItems.map((item: any) => item.id);
+      const foundIds = menuItems.map(item => item.id);
       const missingIds = menuItemIds.filter(id => !foundIds.includes(id));
-      console.log('Missing menu item IDs:', missingIds);
 
       return SecurityHeaders.applyHeaders(
         NextResponse.json(
@@ -215,7 +232,7 @@ export async function POST(request: NextRequest) {
     // Validate pricing (prevent price manipulation)
     let calculatedSubtotal = 0;
     for (const item of validatedData.items) {
-      const menuItem = menuItems.find((mi: any) => mi.id === item.menuItemId);
+      const menuItem = menuItems.find(mi => mi.id === item.menuItemId);
       if (!menuItem) continue;
 
       const expectedTotal = item.quantity * item.unitPrice;
@@ -270,7 +287,7 @@ export async function POST(request: NextRequest) {
     const order = await db.order.create({
       data: {
         orderNumber,
-        tenantId: customer.tenantId,
+        tenantId,
         customerId: validatedData.customerId,
         subtotal: validatedData.subtotal,
         tax: validatedData.tax,
@@ -284,10 +301,13 @@ export async function POST(request: NextRequest) {
         estimatedDelivery: scheduledFor
           ? new Date(scheduledFor.getTime() + 45 * 60000)
           : null, // 45 min after scheduled time
+        // Manual payment model: payment is arranged out-of-band after the
+        // order is placed, so it starts PENDING. Seam for a payment provider:
+        // advance this to COMPLETED from a provider webhook when integrated.
         paymentStatus: 'PENDING',
         specialInstructions: validatedData.specialInstructions,
         items: {
-          create: validatedData.items.map((item: any) => ({
+          create: validatedData.items.map(item => ({
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             customizations: JSON.stringify(item.customizations || []),
@@ -404,10 +424,7 @@ export async function GET(request: NextRequest) {
     const tenantId = await getCurrentTenantId();
     if (!tenantId) {
       return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          { success: false, error: 'Tenant not found' },
-          { status: 404 }
-        )
+        NextResponse.json({ error: 'Tenant not found' }, { status: 404 })
       );
     }
 
@@ -427,7 +444,7 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      // Get specific order (scoped to tenant)
+      // Get specific order
       const order = await db.order.findFirst({
         where: { id: orderId, tenantId },
         include: {
@@ -478,6 +495,28 @@ export async function GET(request: NextRequest) {
           NextResponse.json(
             { success: false, error: 'Invalid customer ID format' },
             { status: 400 }
+          )
+        );
+      }
+
+      // Prevent enumerating arbitrary customers: require authenticated user
+      // who either owns the customer record or is an admin.
+      const authUser = await getAuthUser(request);
+      if (!authUser) {
+        return SecurityHeaders.applyHeaders(
+          NextResponse.json(
+            { success: false, error: 'Unauthorized' },
+            { status: 401 }
+          )
+        );
+      }
+      const isAdmin =
+        authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN';
+      if (!isAdmin && authUser.id !== customerId) {
+        return SecurityHeaders.applyHeaders(
+          NextResponse.json(
+            { success: false, error: 'Forbidden' },
+            { status: 403 }
           )
         );
       }

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, ReactNode } from 'react';
+import { createContext, useContext, ReactNode } from 'react';
 import { useTenant } from '@/hooks/use-tenant';
 import type { Tenant } from '@/types';
 
@@ -39,17 +39,13 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       }
     : null;
 
-  // Inject CSS variables for tenant colors once branding is available.
-  const primaryColor = branding?.primaryColor;
-  const secondaryColor = branding?.secondaryColor;
-  const accentColor = branding?.accentColor;
-  useEffect(() => {
-    if (!primaryColor || !secondaryColor || !accentColor) return;
+  // Inject CSS variables for tenant colors
+  if (typeof window !== 'undefined' && branding) {
     const root = document.documentElement;
-    root.style.setProperty('--tenant-primary', primaryColor);
-    root.style.setProperty('--tenant-secondary', secondaryColor);
-    root.style.setProperty('--tenant-accent', accentColor);
-  }, [primaryColor, secondaryColor, accentColor]);
+    root.style.setProperty('--tenant-primary', branding.primaryColor);
+    root.style.setProperty('--tenant-secondary', branding.secondaryColor);
+    root.style.setProperty('--tenant-accent', branding.accentColor);
+  }
 
   return (
     <TenantContext.Provider

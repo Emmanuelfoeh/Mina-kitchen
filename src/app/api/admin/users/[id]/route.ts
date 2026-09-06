@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAdmin } from '@/lib/auth';
+import { requireAuth } from '@/lib/auth';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const updateUserSchema = z.object({
@@ -11,14 +12,24 @@ const updateUserSchema = z.object({
   isVerified: z.boolean().optional(),
 });
 
-function userIdFromRequest(request: NextRequest): string | undefined {
-  return new URL(request.url).pathname.split('/').pop();
-}
-
-// GET /api/admin/users/[id] - Get user details (within the admin's tenant)
-export const GET = requireAdmin(async (request: NextRequest, authUser) => {
+// GET /api/admin/users/[id] - Get user details
+export const GET = requireAuth(async (request: NextRequest, authUser) => {
   try {
-    const userId = userIdFromRequest(request);
+    // Check if user is admin
+    if (authUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Unauthorized - Admin access required' },
+        { status: 403 }
+      );
+    }
+
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
+    const url = new URL(request.url);
+    const userId = url.pathname.split('/').pop();
 
     if (!userId) {
       return NextResponse.json(
@@ -28,7 +39,7 @@ export const GET = requireAdmin(async (request: NextRequest, authUser) => {
     }
 
     const user = await db.user.findFirst({
-      where: { id: userId, tenantId: authUser.tenantId },
+      where: { id: userId, tenantId },
       include: {
         addresses: true,
         orders: {
@@ -56,7 +67,8 @@ export const GET = requireAdmin(async (request: NextRequest, authUser) => {
     }
 
     // Remove sensitive data
-    const { passwordHash, ...userResponse } = user;
+    const userResponse = { ...user };
+    delete (userResponse as { passwordHash?: string }).passwordHash;
 
     return NextResponse.json({
       success: true,
@@ -71,10 +83,24 @@ export const GET = requireAdmin(async (request: NextRequest, authUser) => {
   }
 });
 
-// PATCH /api/admin/users/[id] - Update user (within the admin's tenant)
-export const PATCH = requireAdmin(async (request: NextRequest, authUser) => {
+// PATCH /api/admin/users/[id] - Update user
+export const PATCH = requireAuth(async (request: NextRequest, authUser) => {
   try {
-    const userId = userIdFromRequest(request);
+    // Check if user is admin
+    if (authUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Unauthorized - Admin access required' },
+        { status: 403 }
+      );
+    }
+
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
+    const url = new URL(request.url);
+    const userId = url.pathname.split('/').pop();
 
     if (!userId) {
       return NextResponse.json(
@@ -88,7 +114,7 @@ export const PATCH = requireAdmin(async (request: NextRequest, authUser) => {
 
     // Check if user exists within this tenant
     const existingUser = await db.user.findFirst({
-      where: { id: userId, tenantId: authUser.tenantId },
+      where: { id: userId, tenantId },
     });
 
     if (!existingUser) {
@@ -111,12 +137,12 @@ export const PATCH = requireAdmin(async (request: NextRequest, authUser) => {
       );
     }
 
-    // Check if email is being changed and if it's already taken within this tenant
+    // Check if email is being changed and if it's already taken
     if (validatedData.email && validatedData.email !== existingUser.email) {
       const emailExists = await db.user.findFirst({
         where: {
-          tenantId: authUser.tenantId,
           email: validatedData.email.toLowerCase(),
+          tenantId,
           NOT: { id: userId },
         },
       });
@@ -148,7 +174,8 @@ export const PATCH = requireAdmin(async (request: NextRequest, authUser) => {
     });
 
     // Remove sensitive data
-    const { passwordHash, ...userResponse } = updatedUser;
+    const userResponse = { ...updatedUser };
+    delete (userResponse as { passwordHash?: string }).passwordHash;
 
     return NextResponse.json({
       success: true,
@@ -174,10 +201,24 @@ export const PATCH = requireAdmin(async (request: NextRequest, authUser) => {
   }
 });
 
-// DELETE /api/admin/users/[id] - Deactivate user (within the admin's tenant)
-export const DELETE = requireAdmin(async (request: NextRequest, authUser) => {
+// DELETE /api/admin/users/[id] - Delete user (soft delete by deactivating)
+export const DELETE = requireAuth(async (request: NextRequest, authUser) => {
   try {
-    const userId = userIdFromRequest(request);
+    // Check if user is admin
+    if (authUser.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Unauthorized - Admin access required' },
+        { status: 403 }
+      );
+    }
+
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
+    const url = new URL(request.url);
+    const userId = url.pathname.split('/').pop();
 
     if (!userId) {
       return NextResponse.json(
@@ -196,7 +237,7 @@ export const DELETE = requireAdmin(async (request: NextRequest, authUser) => {
 
     // Check if user exists within this tenant
     const existingUser = await db.user.findFirst({
-      where: { id: userId, tenantId: authUser.tenantId },
+      where: { id: userId, tenantId },
     });
 
     if (!existingUser) {

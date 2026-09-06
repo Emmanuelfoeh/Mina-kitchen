@@ -1,18 +1,13 @@
-import { NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { db } from '@/lib/db';
 
-const REVENUE_STATUSES = [
-  'CONFIRMED',
-  'PREPARING',
-  'READY',
-  'OUT_FOR_DELIVERY',
-  'DELIVERED',
-] as const;
-
-export const GET = requireAdmin(async (request: NextRequest, user) => {
+export const GET = requireAdmin(async () => {
   try {
-    const tenantId = user.tenantId;
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return Response.json({ error: 'Tenant not found' }, { status: 404 });
+    }
 
     // Get current date for calculations
     const now = new Date();
@@ -23,7 +18,6 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
     );
     const startOfWeek = new Date(startOfDay);
     startOfWeek.setDate(startOfDay.getDate() - startOfDay.getDay());
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     // Calculate total revenue
     const totalRevenue = await db.order.aggregate({
@@ -32,7 +26,15 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
       },
       where: {
         tenantId,
-        status: { in: [...REVENUE_STATUSES] },
+        status: {
+          in: [
+            'CONFIRMED',
+            'PREPARING',
+            'READY',
+            'OUT_FOR_DELIVERY',
+            'DELIVERED',
+          ],
+        },
       },
     });
 
@@ -46,7 +48,15 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
       },
       where: {
         tenantId,
-        status: { in: [...REVENUE_STATUSES] },
+        status: {
+          in: [
+            'CONFIRMED',
+            'PREPARING',
+            'READY',
+            'OUT_FOR_DELIVERY',
+            'DELIVERED',
+          ],
+        },
         createdAt: {
           gte: previousMonth,
           lte: endOfPreviousMonth,
@@ -78,17 +88,16 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
       },
     });
 
+    // _sum.total is a Prisma Decimal | null — convert to number for arithmetic.
+    const totalRevenueNum = Number(totalRevenue._sum.total ?? 0);
+    const prevRevenueNum = Number(previousMonthRevenue._sum.total ?? 0);
+
     // Calculate average order value
-    const avgOrderValue =
-      totalRevenue._sum.total && totalOrders > 0
-        ? totalRevenue._sum.total / totalOrders
-        : 0;
+    const avgOrderValue = totalOrders > 0 ? totalRevenueNum / totalOrders : 0;
 
     // Calculate previous month average for comparison
     const prevMonthAvg =
-      previousMonthRevenue._sum.total && previousMonthOrders > 0
-        ? previousMonthRevenue._sum.total / previousMonthOrders
-        : 0;
+      previousMonthOrders > 0 ? prevRevenueNum / previousMonthOrders : 0;
 
     // Count pending deliveries
     const pendingDeliveries = await db.order.count({
@@ -102,12 +111,10 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
     });
 
     // Calculate percentage changes
-    const revenueChange = previousMonthRevenue._sum.total
-      ? (((totalRevenue._sum.total || 0) -
-          (previousMonthRevenue._sum.total || 0)) /
-          (previousMonthRevenue._sum.total || 1)) *
-        100
-      : 0;
+    const revenueChange =
+      prevRevenueNum > 0
+        ? ((totalRevenueNum - prevRevenueNum) / prevRevenueNum) * 100
+        : 0;
 
     const ordersChange =
       previousMonthOrders > 0
@@ -127,7 +134,15 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
       },
       where: {
         tenantId,
-        status: { in: [...REVENUE_STATUSES] },
+        status: {
+          in: [
+            'CONFIRMED',
+            'PREPARING',
+            'READY',
+            'OUT_FOR_DELIVERY',
+            'DELIVERED',
+          ],
+        },
         createdAt: {
           gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // Last 7 days
         },
@@ -137,11 +152,13 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
       },
     });
 
-    // Get popular dishes (top 5 by order count) - scoped via the parent order
+    // Get popular dishes (top 5 by order count)
     const popularDishes = await db.orderItem.groupBy({
       by: ['menuItemId'],
       where: {
-        order: { tenantId },
+        order: {
+          tenantId,
+        },
       },
       _count: {
         menuItemId: true,
@@ -163,10 +180,10 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
     );
     const menuItems = await db.menuItem.findMany({
       where: {
-        tenantId,
         id: {
           in: menuItemIds,
         },
+        tenantId,
       },
       include: {
         category: true,
@@ -193,7 +210,9 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
 
     // Get recent orders (last 10)
     const recentOrders = await db.order.findMany({
-      where: { tenantId },
+      where: {
+        tenantId,
+      },
       take: 10,
       orderBy: {
         createdAt: 'desc',
@@ -221,7 +240,7 @@ export const GET = requireAdmin(async (request: NextRequest, user) => {
     return Response.json({
       metrics: {
         totalRevenue: {
-          value: totalRevenue._sum.total || 0,
+          value: totalRevenueNum,
           change: Math.round(revenueChange * 100) / 100,
         },
         totalOrders: {
