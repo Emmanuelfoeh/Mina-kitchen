@@ -1,11 +1,16 @@
 packages:
   - .
 
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
-
-onlyBuiltDependencies:
-  - '@prisma/engines'
-  - esbuild
-  - prisma
+# Dependency install/build scripts pnpm is allowed to run (pnpm >= 11.24).
+# @prisma/engines/prisma download the query-engine binaries and esbuild fetches
+# its platform binary - all required for build. sentry-cli only downloads a
+# binary for source-map upload (withSentryConfig skips that unless
+# SENTRY_AUTH_TOKEN/ORG/PROJECT are set); sharp and unrs-resolver ship working
+# prebuilt binaries, so their post-install scripts are not needed here.
+allowBuilds:
+  '@prisma/engines': true
+  '@sentry/cli': false
+  esbuild: true
+  prisma: true
+  sharp: false
+  unrs-resolver: false
