@@ -26,6 +26,7 @@ if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'production') {
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClientType | undefined;
+  prismaPool: Pool | undefined;
 };
 
 let db: PrismaClientType;
@@ -48,7 +49,21 @@ if (globalForPrisma.prisma) {
 
   if (process.env.NODE_ENV !== 'production') {
     globalForPrisma.prisma = db;
+    globalForPrisma.prismaPool = pool;
   }
+}
+
+/**
+ * Release the client and the underlying connection pool.
+ *
+ * Only for short-lived processes that must exit cleanly — test runs and
+ * one-off scripts. `$disconnect()` alone leaves the pg pool's sockets open,
+ * which holds the process alive. Never call this from a request handler.
+ */
+export async function closeDb(): Promise<void> {
+  await db.$disconnect();
+  await globalForPrisma.prismaPool?.end();
+  globalForPrisma.prismaPool = undefined;
 }
 
 export { db };

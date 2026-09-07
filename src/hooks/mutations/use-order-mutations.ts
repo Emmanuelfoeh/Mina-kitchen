@@ -5,22 +5,21 @@ import { apiPost, apiPatch } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import type { APIResponse, SelectedCustomization } from '@/types';
 
+/**
+ * Mirrors `createOrderSchema` in /api/orders. Prices, totals and the customer
+ * are resolved server-side and must not be sent.
+ */
 interface CreateOrderData {
   items: Array<{
     menuItemId: string;
     quantity: number;
     customizations?: SelectedCustomization[];
+    specialInstructions?: string | null;
   }>;
   deliveryType: 'DELIVERY' | 'PICKUP';
+  deliveryAddressId?: string;
   scheduledFor?: string;
-  notes?: string;
-  deliveryAddress?: {
-    street: string;
-    city: string;
-    province: string;
-    postalCode: string;
-    instructions?: string;
-  };
+  specialInstructions?: string;
 }
 
 interface Order {

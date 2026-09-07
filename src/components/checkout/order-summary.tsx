@@ -42,21 +42,31 @@ export function OrderSummary({
       return;
     }
 
+    const deliveryType = checkoutData.deliveryType.toUpperCase() as
+      | 'DELIVERY'
+      | 'PICKUP';
+
+    if (deliveryType === 'DELIVERY' && !checkoutData.deliveryAddress?.id) {
+      toast.error('Please choose a delivery address');
+      return;
+    }
+
     const orderData = {
       items: items.map(item => ({
         menuItemId: item.menuItemId,
         quantity: item.quantity,
         customizations: item.selectedCustomizations,
+        specialInstructions: item.specialInstructions,
       })),
-      deliveryType: checkoutData.deliveryType.toUpperCase() as
-        | 'DELIVERY'
-        | 'PICKUP',
-      scheduledFor: checkoutData.scheduledFor?.toISOString(),
-      notes: checkoutData.specialInstructions,
-      deliveryAddress:
-        checkoutData.deliveryType === 'delivery'
-          ? checkoutData.deliveryAddress
+      deliveryType,
+      // The server resolves the address against the customer's own saved
+      // addresses, so it takes the id rather than the whole object.
+      deliveryAddressId:
+        deliveryType === 'DELIVERY'
+          ? checkoutData.deliveryAddress?.id
           : undefined,
+      scheduledFor: checkoutData.scheduledFor?.toISOString(),
+      specialInstructions: checkoutData.specialInstructions,
     };
 
     createOrderMutation.mutate(orderData, {

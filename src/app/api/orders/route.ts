@@ -8,10 +8,24 @@ import {
 } from '@/lib/security';
 import { getAuthUser } from '@/lib/auth';
 import { getCurrentTenantId } from '@/lib/tenant-context';
+import {
+  priceOrderLines,
+  computeTotals,
+  PricingError,
+  fromCents,
+  MAX_LINE_QUANTITY,
+} from '@/lib/pricing';
+import { generateOrderNumber } from '@/lib/validations';
 import { z } from 'zod';
 
+/**
+ * The order input surface: only what the client legitimately knows.
+ *
+ * Deliberately absent: `customerId` (taken from the session), every price, and
+ * the order totals. Those are resolved server-side by `@/lib/pricing`, so a
+ * tampered body can change what is ordered but never what it costs.
+ */
 const createOrderSchema = z.object({
-  customerId: z.string().min(1, 'Customer ID is required'),
   items: z
     .array(
       z.object({
@@ -20,18 +34,18 @@ const createOrderSchema = z.object({
           .number()
           .int()
           .positive('Quantity must be a positive integer')
-          .max(50, 'Quantity too high'),
+          .max(MAX_LINE_QUANTITY, 'Quantity too high'),
         customizations: z
           .array(
             z.object({
               customizationId: z
                 .string()
                 .min(1, 'Customization ID is required'),
-              customizationName: z.string().optional(), // Optional display name
               optionIds: z
                 .array(z.string().min(1, 'Option ID is required'))
-                .max(10, 'Too many options'),
-              optionNames: z.array(z.string()).optional(), // Optional display names
+                .max(20, 'Too many options')
+                .optional()
+                .default([]),
               textValue: z
                 .string()
                 .max(200, 'Text value too long')
@@ -57,11 +71,6 @@ const createOrderSchema = z.object({
               ? InputSanitizer.sanitizeString(val)
               : val
           ),
-        unitPrice: z.number().positive('Unit price must be positive').max(1000),
-        totalPrice: z
-          .number()
-          .positive('Total price must be positive')
-          .max(50000),
       })
     )
     .min(1, 'At least one item is required')
@@ -81,19 +90,22 @@ const createOrderSchema = z.object({
     .transform(val =>
       val && typeof val === 'string' ? InputSanitizer.sanitizeString(val) : val
     ),
-  subtotal: z.number().positive('Subtotal must be positive').max(50000),
-  tax: z.number().min(0, 'Tax cannot be negative').max(10000),
-  deliveryFee: z.number().min(0, 'Delivery fee cannot be negative').max(100),
-  total: z.number().positive('Total must be positive').max(50000),
 });
 
-// Generate order number
-function generateOrderNumber(): string {
-  const timestamp = Date.now().toString().slice(-6);
-  const random = Math.floor(Math.random() * 1000)
-    .toString()
-    .padStart(3, '0');
-  return `ORD${timestamp}${random}`;
+/** How many times to retry a colliding order number before giving up. */
+const ORDER_NUMBER_ATTEMPTS = 5;
+
+/**
+ * True when a write failed because the generated order number was already
+ * taken for this tenant (`@@unique([tenantId, orderNumber])`).
+ */
+function isUniqueOrderNumberConflict(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  if (code !== 'P2002') return false;
+
+  const target = (error as { meta?: { target?: unknown } }).meta?.target;
+  const fields = Array.isArray(target) ? target.map(String) : [String(target)];
+  return fields.some(field => field.toLowerCase().includes('ordernumber'));
 }
 
 export async function POST(request: NextRequest) {
@@ -143,21 +155,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Non-admin users may only create orders for themselves.
-    const isAdmin =
-      authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN';
-    if (!isAdmin && authUser.id !== validatedData.customerId) {
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          { success: false, error: 'Forbidden' },
-          { status: 403 }
-        )
-      );
-    }
+    // The order is always placed for the authenticated user. Taking the
+    // customer from the session rather than the body removes the possibility
+    // of ordering on someone else's account entirely.
+    const customerId = authUser.id;
 
-    // Verify customer exists, belongs to tenant, and matches authenticated user
     const customer = await db.user.findFirst({
-      where: { id: validatedData.customerId, tenantId },
+      where: { id: customerId, tenantId },
       include: { addresses: true },
     });
 
@@ -203,73 +207,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify menu items exist and calculate prices
-    const menuItemIds = validatedData.items.map(item => item.menuItemId);
-
-    const menuItems = await db.menuItem.findMany({
-      where: {
-        id: { in: menuItemIds },
-        status: 'ACTIVE',
-        tenantId,
-      },
-    });
-
-    if (menuItems.length !== menuItemIds.length) {
-      const foundIds = menuItems.map(item => item.id);
-      const missingIds = menuItemIds.filter(id => !foundIds.includes(id));
-
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          {
-            success: false,
-            error: `Menu items not found: ${missingIds.join(', ')}`,
-          },
-          { status: 400 }
-        )
-      );
-    }
-
-    // Validate pricing (prevent price manipulation)
-    let calculatedSubtotal = 0;
-    for (const item of validatedData.items) {
-      const menuItem = menuItems.find(mi => mi.id === item.menuItemId);
-      if (!menuItem) continue;
-
-      const expectedTotal = item.quantity * item.unitPrice;
-      if (Math.abs(item.totalPrice - expectedTotal) > 0.01) {
-        return SecurityHeaders.applyHeaders(
-          NextResponse.json(
-            { success: false, error: 'Invalid item pricing detected' },
-            { status: 400 }
-          )
-        );
-      }
-      calculatedSubtotal += item.totalPrice;
-    }
-
-    // Validate order totals
-    if (Math.abs(validatedData.subtotal - calculatedSubtotal) > 0.01) {
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          { success: false, error: 'Invalid order subtotal' },
-          { status: 400 }
-        )
-      );
-    }
-
-    const expectedTotal =
-      validatedData.subtotal + validatedData.tax + validatedData.deliveryFee;
-    if (Math.abs(validatedData.total - expectedTotal) > 0.01) {
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          { success: false, error: 'Invalid order total' },
-          { status: 400 }
-        )
-      );
-    }
-
-    // Create order with items
-    const orderNumber = generateOrderNumber();
     const scheduledFor = validatedData.scheduledFor
       ? new Date(validatedData.scheduledFor)
       : null;
@@ -284,64 +221,110 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const order = await db.order.create({
-      data: {
-        orderNumber,
-        tenantId,
-        customerId: validatedData.customerId,
-        subtotal: validatedData.subtotal,
-        tax: validatedData.tax,
-        deliveryFee: validatedData.deliveryFee,
-        tip: 0, // TODO: Add tip functionality
-        total: validatedData.total,
-        status: 'PENDING',
-        deliveryType: validatedData.deliveryType as 'DELIVERY' | 'PICKUP',
-        deliveryAddressId: validatedData.deliveryAddressId || null,
-        scheduledFor,
-        estimatedDelivery: scheduledFor
-          ? new Date(scheduledFor.getTime() + 45 * 60000)
-          : null, // 45 min after scheduled time
-        // Manual payment model: payment is arranged out-of-band after the
-        // order is placed, so it starts PENDING. Seam for a payment provider:
-        // advance this to COMPLETED from a provider webhook when integrated.
-        paymentStatus: 'PENDING',
-        specialInstructions: validatedData.specialInstructions,
-        items: {
-          create: validatedData.items.map(item => ({
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            customizations: JSON.stringify(item.customizations || []),
-            specialInstructions: item.specialInstructions,
-            totalPrice: item.totalPrice,
-            menuItem: {
-              connect: { id: item.menuItemId },
-            },
-          })),
-        },
-      },
-      include: {
-        items: {
-          include: {
-            menuItem: {
-              select: {
-                id: true,
-                name: true,
-                image: true,
-              },
-            },
-          },
-        },
-        customer: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
-        },
-        deliveryAddress: true,
-      },
+    // Resolve every price from the database. This also validates the items and
+    // their customizations — an unpriceable line throws PricingError, which the
+    // catch below turns into a 400 naming what was wrong.
+    const lines = await priceOrderLines({
+      tenantId,
+      items: validatedData.items.map(item => ({
+        menuItemId: item.menuItemId,
+        quantity: item.quantity,
+        customizations: item.customizations,
+      })),
     });
+
+    const totals = computeTotals({
+      lines,
+      deliveryType: validatedData.deliveryType,
+    });
+
+    const orderData = {
+      tenantId,
+      customerId,
+      subtotal: fromCents(totals.subtotalCents),
+      tax: fromCents(totals.taxCents),
+      deliveryFee: fromCents(totals.deliveryFeeCents),
+      tip: 0, // TODO: Add tip functionality
+      total: fromCents(totals.totalCents),
+      status: 'PENDING' as const,
+      deliveryType: validatedData.deliveryType,
+      deliveryAddressId: validatedData.deliveryAddressId || null,
+      scheduledFor,
+      estimatedDelivery: scheduledFor
+        ? new Date(scheduledFor.getTime() + 45 * 60000)
+        : null, // 45 min after scheduled time
+      // Manual payment model: payment is arranged out-of-band after the
+      // order is placed, so it starts PENDING. Seam for a payment provider:
+      // advance this to COMPLETED from a provider webhook when integrated.
+      paymentStatus: 'PENDING' as const,
+      specialInstructions: validatedData.specialInstructions,
+      items: {
+        create: lines.map((line, index) => ({
+          quantity: line.quantity,
+          unitPrice: fromCents(line.unitPriceCents),
+          totalPrice: fromCents(line.totalPriceCents),
+          customizations: JSON.stringify(line.customizations),
+          specialInstructions: validatedData.items[index].specialInstructions,
+          menuItem: { connect: { id: line.menuItemId } },
+        })),
+      },
+    };
+
+    const orderInclude = {
+      items: {
+        include: {
+          menuItem: { select: { id: true, name: true, image: true } },
+        },
+      },
+      customer: {
+        select: { id: true, name: true, email: true, phone: true },
+      },
+      deliveryAddress: true,
+    };
+
+    // Creating the order and emptying the cart is one transaction: a failed
+    // order must never leave the customer with an empty cart.
+    const placeOrder = () =>
+      db.$transaction(async tx => {
+        const created = await tx.order.create({
+          data: { ...orderData, orderNumber: generateOrderNumber() },
+          include: orderInclude,
+        });
+
+        await tx.cartItem.deleteMany({
+          where: { cart: { userId: customerId, tenantId } },
+        });
+
+        return created;
+      });
+
+    // Order numbers are unique per tenant and the generator can collide, so
+    // retry on P2002 rather than failing a checkout the customer confirmed.
+    let order: Awaited<ReturnType<typeof placeOrder>> | null = null;
+
+    for (let attempt = 0; attempt < ORDER_NUMBER_ATTEMPTS; attempt++) {
+      try {
+        order = await placeOrder();
+        break;
+      } catch (error) {
+        if (isUniqueOrderNumberConflict(error)) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    if (!order) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          {
+            success: false,
+            error: 'Could not allocate an order number. Please try again.',
+          },
+          { status: 503 }
+        )
+      );
+    }
 
     // Log order creation for security monitoring
     console.log('Order created:', {
@@ -369,6 +352,18 @@ export async function POST(request: NextRequest) {
       })
     );
   } catch (error) {
+    // The request described something the menu doesn't allow — an item that is
+    // gone, a sold-out option, a missing required choice. That's the caller's
+    // to fix, and the message names what was wrong.
+    if (error instanceof PricingError) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          { success: false, error: error.message, code: error.code },
+          { status: 400 }
+        )
+      );
+    }
+
     console.error('Order creation error:', error);
 
     if (error instanceof z.ZodError) {
