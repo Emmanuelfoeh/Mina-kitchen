@@ -59,10 +59,9 @@ export async function GET(request: NextRequest) {
       customizations: menuItem.customizations.map(customization => ({
         ...customization,
         type: customization.type.toLowerCase() as 'radio' | 'checkbox' | 'text',
-        options: customization.options.map(option => ({
-          ...option,
-          isAvailable: true, // Default to available
-        })),
+        // isAvailable comes from the row — an admin marking an option sold out
+        // has to reach the storefront.
+        options: customization.options,
       })),
     };
 

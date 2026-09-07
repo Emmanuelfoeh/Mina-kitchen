@@ -444,6 +444,18 @@ export async function GET(request: NextRequest) {
         );
       }
 
+      // An order carries the customer's name, email, phone and delivery
+      // address, so reading one requires being that customer or an admin.
+      const authUser = await getAuthUser(request);
+      if (!authUser) {
+        return SecurityHeaders.applyHeaders(
+          NextResponse.json(
+            { success: false, error: 'Unauthorized' },
+            { status: 401 }
+          )
+        );
+      }
+
       // Get specific order
       const order = await db.order.findFirst({
         where: { id: orderId, tenantId },
@@ -471,7 +483,11 @@ export async function GET(request: NextRequest) {
         },
       });
 
-      if (!order) {
+      // Answer 404 rather than 403 for someone else's order, so the endpoint
+      // can't be used to confirm which order ids exist.
+      const isOrderAdmin =
+        authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN';
+      if (!order || (!isOrderAdmin && order.customerId !== authUser.id)) {
         return SecurityHeaders.applyHeaders(
           NextResponse.json(
             { success: false, error: 'Order not found' },

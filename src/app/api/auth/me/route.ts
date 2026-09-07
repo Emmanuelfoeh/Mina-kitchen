@@ -1,9 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
+import { db } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthUser(request);
+    const authUser = await getAuthUser(request);
+
+    if (!authUser) {
+      return NextResponse.json(
+        { success: false, error: 'Not authenticated' },
+        { status: 401 }
+      );
+    }
+
+    // getAuthUser returns a narrow projection for authorization decisions. The
+    // client store rehydrates the full profile from this endpoint, so re-read
+    // the user with its addresses — without them the checkout address picker
+    // comes up empty for a returning customer.
+    const user = await db.user.findUnique({
+      where: { id: authUser.id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        phone: true,
+        role: true,
+        tenantId: true,
+        createdAt: true,
+        updatedAt: true,
+        addresses: true,
+      },
+    });
 
     if (!user) {
       return NextResponse.json(
@@ -12,10 +39,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      data: { user },
-    });
+    // `data` is the user itself — the client store reads `result.data` directly.
+    return NextResponse.json({ success: true, data: user });
   } catch (error) {
     console.error('Auth me error:', error);
     return NextResponse.json(

@@ -14,12 +14,13 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
     const search = searchParams.get('search');
-    const status = searchParams.get('status') || 'ACTIVE';
 
-    // Build where clause
+    // This is the public storefront: it only ever serves ACTIVE items. Status
+    // filtering is an admin concern and lives on /api/admin/menu/items — taking
+    // it from the query string here let anyone read deactivated items.
     const where: Prisma.MenuItemWhereInput = {
       tenantId,
-      status: status as Prisma.MenuItemWhereInput['status'],
+      status: 'ACTIVE',
     };
 
     // Filter by category if specified
@@ -75,10 +76,9 @@ export async function GET(request: NextRequest) {
       customizations: item.customizations.map(customization => ({
         ...customization,
         type: customization.type.toLowerCase() as 'radio' | 'checkbox' | 'text',
-        options: customization.options.map(option => ({
-          ...option,
-          isAvailable: true, // Default to available
-        })),
+        // isAvailable comes from the row — an admin marking an option sold out
+        // has to reach the storefront.
+        options: customization.options,
       })),
     }));
 
