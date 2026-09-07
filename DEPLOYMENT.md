@@ -40,6 +40,53 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+type-check (app and tests), lint, the full test suite, and a production build.
+
+### Required repository secrets
+
+| Secret              | Purpose                                                                                                                                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEST_DATABASE_URL` | Postgres connection string for the **hosted test database**. Its name must contain `test` — `src/test/db.ts` refuses to run otherwise, which is what stops CI ever pointing at production or a developer's database. |
+| `TEST_JWT_SECRET`   | Any value of 32+ characters. Auth fails closed without it.                                                                                                                                                           |
+
+Create the test database once, then apply migrations to it:
+
+```bash
+DATABASE_URL="<TEST_DATABASE_URL>" npx prisma migrate deploy
+```
+
+CI applies pending migrations itself on each run, so this is only needed to
+create the schema the first time.
+
+### Why the workflow is serialised
+
+Route tests truncate every table between tests. Two CI runs sharing one hosted
+database would wipe each other's fixtures mid-run, so the workflow declares a
+`concurrency` group — only one run touches the database at a time. Queued runs
+wait rather than cancel.
+
+If that queueing becomes a bottleneck, the alternatives are a Postgres service
+container per run, or a schema per worker.
+
+### Migrations in the release
+
+`package.json` defines two build scripts:
+
+- `build` — `prisma generate && next build`. Used locally and in CI; touches no
+  database.
+- `vercel-build` — `prisma generate && prisma migrate deploy && next build`.
+  Vercel prefers this script when it exists, so deploys apply pending
+  migrations before the new build takes traffic.
+
+Previously nothing ran `prisma migrate deploy`, so schema changes reached
+production only if someone remembered to migrate by hand.
+
+**Preview deployments run `vercel-build` too.** Give preview environments their
+own `DATABASE_URL`, or a preview deploy will migrate the production database.
+
 ## Database Setup Options
 
 ### Option 1: Vercel Postgres (Recommended)

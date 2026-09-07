@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Route tests truncate the database between tests, so two runs sharing the
+# hosted test database would wipe each other's fixtures mid-run. Serialise
+# them: only one CI run touches the database at a time.
+concurrency:
+  group: ci-test-database
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Type-check, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # Hosted test database. The tests refuse to run unless this names a test
+      # database (see assertTestDatabase in src/test/db.ts), which is the guard
+      # against ever pointing CI at production or a developer's database.
+      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+      # Auth fails closed without this; any 32+ character value works for tests.
+      JWT_SECRET: ${{ secrets.TEST_JWT_SECRET }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations to the test database
+        run: pnpm exec prisma migrate deploy
+
+      - name: Check for schema changes without a migration
+        # Compares the just-migrated database against schema.prisma. A non-empty
+        # diff means schema.prisma describes something the migrations don't
+        # produce — a model change shipping without the table change. Runs after
+        # deploy so the comparison is against what migrations actually build.
+        # `--exit-code` makes an empty diff 0 and a non-empty diff 2.
+        run: |
+          pnpm exec prisma migrate diff \
+            --from-config-datasource \
+            --to-schema prisma/schema.prisma \
+            --exit-code
+
+      - name: Type-check application
+        run: pnpm type-check
+
+      - name: Type-check tests
+        run: pnpm type-check:test
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # The build runs `prisma generate`, which needs a URL present but never
+      # connects. Auth code reads JWT_SECRET at module scope in some paths.
+      DATABASE_URL: postgresql://build:build@localhost:5432/build
+      JWT_SECRET: build-time-placeholder-not-used-for-signing-anything
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build

@@ -1,0 +1,47 @@
+{
+  // Type-checks the files the app's tsconfig deliberately excludes: tests, the
+  // test harness, and the seed script.
+  //
+  // The base config excludes them so `next build` doesn't type-check test code
+  // — but that left them with no type coverage at all, and errors accumulated
+  // unseen. `tsc --noEmit` reported clean while `calculateDeliveryFee(3)` sat
+  // in a suite as a genuine type error.
+  //
+  // Run via `pnpm type-check:test`; CI runs it alongside `type-check`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["jest", "node"],
+    "incremental": false
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", "**/*.mts"],
+  "exclude": [
+    "node_modules",
+    ".next",
+
+    // ---------------------------------------------------------------------
+    // Known type rot, excluded so CI can protect everything else today.
+    //
+    // These suites drifted from the types they assert against — they reference
+    // `Package.items` and `MenuItem.nutritionalInfo`, which no longer exist
+    // (nutritionalInfo was dropped by the remove_nutritional_info migration).
+    // Five of them are already `describe.skip`ped.
+    //
+    // Fix or delete them, removing each line here as you go, until this list
+    // is empty and the block can go with it.
+    // ---------------------------------------------------------------------
+    "src/__tests__/basic-integration.test.tsx",
+    "src/__tests__/cross-browser-compatibility.test.ts",
+    "src/__tests__/e2e-integration.test.tsx",
+    "src/__tests__/performance-metrics.test.ts",
+    "src/__tests__/performance.test.tsx",
+    "src/app/menu/items/__tests__/integration.test.tsx",
+    "src/app/packages/__tests__/integration.test.tsx",
+    "src/components/cart/__tests__/cart-persistence.test.ts",
+    "src/components/cart/__tests__/cart-totals.test.ts",
+    "src/components/ui/__tests__/customization-interface.test.tsx",
+    "src/components/ui/__tests__/customization-validation.test.tsx",
+    "src/components/ui/__tests__/screen-reader-support.test.tsx",
+    "src/lib/__tests__/navigation.test.ts",
+    "src/stores/__tests__/stores.test.ts"
+  ]
+}

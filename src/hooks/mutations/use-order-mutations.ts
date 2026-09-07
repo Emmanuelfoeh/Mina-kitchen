@@ -63,42 +63,6 @@ export function useCreateOrder() {
 }
 
 /**
- * Mutation hook for canceling orders (customer side)
- * Automatically updates cache and refetches
- */
-export function useCancelOrder() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (orderId: string) => {
-      return apiPatch<APIResponse<Order>>(`/api/orders/${orderId}`, {
-        status: 'CANCELLED',
-      });
-    },
-    onSuccess: (response, orderId) => {
-      // Invalidate specific order query
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.orders.detail(orderId),
-      });
-
-      // Invalidate orders list
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.orders.list(),
-      });
-
-      toast.success('Order cancelled', {
-        description: 'Your order has been cancelled successfully.',
-      });
-    },
-    onError: (error: Error) => {
-      toast.error('Failed to cancel order', {
-        description: error.message || 'Please try again.',
-      });
-    },
-  });
-}
-
-/**
  * Mutation hook for updating order status (admin side)
  * With optimistic update for instant UI feedback
  */

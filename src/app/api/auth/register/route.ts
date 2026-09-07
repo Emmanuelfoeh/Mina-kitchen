@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
+import { BCRYPT_COST } from '@/lib/auth';
 import { getTenantFromHostname } from '@/lib/tenant';
 import { userSchema, passwordSchema } from '@/lib/validations';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
@@ -72,8 +73,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Hash password with high cost factor
-    const hashedPassword = await bcrypt.hash(password, 14);
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_COST);
 
     // Create user scoped to the tenant. role/isVerified are server-controlled.
     const user = await db.user.create({

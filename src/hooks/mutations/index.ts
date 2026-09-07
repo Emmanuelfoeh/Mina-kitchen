@@ -1,7 +1,6 @@
 // Order mutations
 export {
   useCreateOrder,
-  useCancelOrder,
   useUpdateOrderStatus,
   useBulkUpdateOrderStatus,
 } from './use-order-mutations';
@@ -25,9 +24,6 @@ export {
   useUpdatePackageStatus,
   useDeletePackage,
 } from './use-package-mutations';
-
-// Profile mutations
-export { useUpdateProfile, useUpdatePassword } from './use-profile-mutations';
 
 // Cart mutations (optional - Zustand store handles most cart operations)
 export {

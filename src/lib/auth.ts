@@ -18,6 +18,15 @@ export function getJwtSecret(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
+/**
+ * bcrypt work factor for every password hash in the app.
+ *
+ * 12 is comfortably above the practical attack threshold while staying under
+ * ~250ms per hash. Higher factors block the event loop long enough that
+ * concurrent signups queue behind each other and become a cheap DoS lever.
+ */
+export const BCRYPT_COST = 12;
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -66,7 +75,7 @@ export async function getAuthUser(
     const { payload } = await jwtVerify(token, getJwtSecret());
 
     // Get user from database
-    const user = await db.user.findUnique({
+    const record = await db.user.findUnique({
       where: { id: payload.userId as string },
       select: {
         id: true,
@@ -74,11 +83,25 @@ export async function getAuthUser(
         name: true,
         role: true,
         tenantId: true,
+        passwordChangedAt: true,
       },
     });
 
-    if (!user) {
+    if (!record) {
       return null;
+    }
+
+    const { passwordChangedAt, ...user } = record;
+
+    // A token minted before the password changed is dead, so changing a
+    // password ends other sessions instead of leaving them valid until expiry.
+    // Both sides are compared at whole-second resolution because `iat` is in
+    // seconds — the token issued by the password change itself must survive.
+    if (passwordChangedAt && typeof payload.iat === 'number') {
+      const changedAtSeconds = Math.floor(passwordChangedAt.getTime() / 1000);
+      if (payload.iat < changedAtSeconds) {
+        return null;
+      }
     }
 
     // SUPER_ADMIN operates across all tenants and is not tenant-bound.

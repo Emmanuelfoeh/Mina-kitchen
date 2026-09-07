@@ -34,7 +34,10 @@ model Tenant {
   billingCycle BillingCycle @default(MONTHLY)
 
   // Settings
-  settings String // JSON object for tenant-specific settings
+  // JSON object for tenant-specific settings. The default is declared here to
+  // match what add_multi_tenant_support actually created; without it Prisma
+  // reads the live column as drift and would try to drop the default.
+  settings String @default("{}")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -62,6 +65,11 @@ model User {
   isVerified   Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  // Set whenever the password changes. Tokens issued before this instant are
+  // rejected by getAuthUser, so a password change ends existing sessions
+  // instead of leaving them valid until the 24h expiry.
+  passwordChangedAt DateTime?
 
   // Tenant relation
   tenantId String
