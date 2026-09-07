@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
-import { requireAuth, type AuthUser } from '@/lib/auth';
+import { requireSuperAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { z } from 'zod';
 
@@ -30,21 +30,6 @@ const tenantSchema = z.object({
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']).default('MONTHLY'),
   settings: z.record(z.string(), z.any()).default({}),
 });
-
-// Require SUPER_ADMIN role
-function requireSuperAdmin(
-  handler: (request: NextRequest, user: AuthUser) => Promise<NextResponse>
-) {
-  return requireAuth(async (request: NextRequest, user) => {
-    if (user.role !== 'SUPER_ADMIN') {
-      return NextResponse.json(
-        { error: 'Forbidden: Super admin access required' },
-        { status: 403 }
-      );
-    }
-    return handler(request, user);
-  });
-}
 
 // GET /api/admin/tenants - List all tenants (Super Admin only)
 export const GET = requireSuperAdmin(async (request: NextRequest) => {

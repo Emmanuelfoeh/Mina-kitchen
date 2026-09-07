@@ -8,6 +8,7 @@ import { TenantFormDialog } from '@/components/admin/super-admin/tenant-form-dia
 import { DeleteTenantDialog } from '@/components/admin/super-admin/delete-tenant-dialog';
 import { ToggleStatusDialog } from '@/components/admin/super-admin/toggle-status-dialog';
 import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUserStore } from '@/stores/user-store';
 import { useRouter } from 'next/navigation';
@@ -44,7 +45,7 @@ export default function SuperAdminPage() {
   }
 
   const handleSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['tenants'] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
   };
 
   const handleCreateTenant = () => {

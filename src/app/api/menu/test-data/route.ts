@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/auth';
 
-export async function POST() {
+// Dev-only helper to populate the default tenant with sample menu data.
+// Prod-guarded and admin-gated; prefer `pnpm db:seed` for a full seed.
+export const POST = requireAdmin(async () => {
   if (process.env.NODE_ENV === 'production') {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
@@ -242,4 +245,4 @@ export async function POST() {
       { status: 500 }
     );
   }
-}
+});

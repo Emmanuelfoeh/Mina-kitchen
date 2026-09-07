@@ -1,23 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
+import { apiGet, ApiError } from '@/lib/api-client';
+import { queryKeys } from '@/lib/query-keys';
 import type { Tenant } from '@/types';
 
 /**
- * Hook to get current tenant information from server
- * This is primarily for displaying tenant branding in the UI
+ * Hook to get current tenant information from the server.
+ * Primarily used for displaying tenant branding in the UI.
  */
 export function useTenant() {
   return useQuery<Tenant | null>({
-    queryKey: ['tenant', 'current'],
-    queryFn: async () => {
-      const response = await fetch('/api/tenant/current');
-      if (!response.ok) {
-        if (response.status === 404) {
+    queryKey: queryKeys.tenant.current(),
+    queryFn: async ({ signal }) => {
+      try {
+        return await apiGet<Tenant>('/api/tenant/current', { signal });
+      } catch (error) {
+        // No tenant resolved for this host is an expected state, not an error.
+        if (error instanceof ApiError && error.status === 404) {
           return null;
         }
-        throw new Error('Failed to fetch tenant');
+        throw error;
       }
-      const data = await response.json();
-      return data.data;
     },
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
     gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
@@ -47,18 +49,16 @@ export function useTenantBranding() {
 }
 
 /**
- * Hook for super admins to manage all tenants
+ * Hook for super admins to list all tenants.
  */
 export function useTenants() {
   return useQuery<Tenant[]>({
-    queryKey: ['tenants'],
-    queryFn: async () => {
-      const response = await fetch('/api/admin/tenants');
-      if (!response.ok) {
-        throw new Error('Failed to fetch tenants');
-      }
-      const data = await response.json();
-      return data.data.tenants;
+    queryKey: queryKeys.tenant.list(),
+    queryFn: async ({ signal }) => {
+      const data = await apiGet<{ tenants: Tenant[] }>('/api/admin/tenants', {
+        signal,
+      });
+      return data.tenants;
     },
     staleTime: 2 * 60 * 1000, // Cache for 2 minutes
   });

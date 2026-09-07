@@ -73,7 +73,7 @@ export async function middleware(request: NextRequest) {
 
     if (pathname.startsWith('/admin/super-admin') && role !== 'SUPER_ADMIN') {
       const url = request.nextUrl.clone();
-      url.pathname = '/admin/dashboard';
+      url.pathname = '/admin';
       return NextResponse.redirect(url);
     }
   }
