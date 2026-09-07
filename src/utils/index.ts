@@ -1,5 +1,11 @@
 // Utility functions for the food ordering platform
 
+import {
+  TAX_RATE,
+  DELIVERY_FEE_CENTS,
+  PICKUP_FEE_CENTS,
+} from '@/lib/pricing-rates';
+
 /**
  * Format currency values
  */
@@ -39,20 +45,25 @@ export const generateId = (): string => {
 };
 
 /**
- * Calculate tax amount (13% HST for Ontario)
+ * Calculate tax amount. Mirrors the server's rate so the cart never displays a
+ * total the server won't charge — see `@/lib/pricing-rates`.
  */
 export const calculateTax = (subtotal: number): number => {
-  return subtotal * 0.13;
+  return subtotal * TAX_RATE;
 };
 
 /**
- * Calculate delivery fee based on distance/location
+ * Calculate the delivery fee. Pickup is free; delivery is a flat fee.
+ *
+ * The server is authoritative (`computeTotals` in `@/lib/pricing`); this exists
+ * so the cart can show the figure before an order is placed.
  */
-export const calculateDeliveryFee = (distance?: number): number => {
-  if (!distance) return 5.99; // Default delivery fee
-  if (distance <= 5) return 3.99;
-  if (distance <= 10) return 5.99;
-  return 7.99;
+export const calculateDeliveryFee = (
+  deliveryType: 'DELIVERY' | 'PICKUP' = 'DELIVERY'
+): number => {
+  return (
+    (deliveryType === 'PICKUP' ? PICKUP_FEE_CENTS : DELIVERY_FEE_CENTS) / 100
+  );
 };
 
 /**

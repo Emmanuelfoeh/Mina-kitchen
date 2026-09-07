@@ -2,19 +2,39 @@ import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentTenantId } from '@/lib/tenant-context';
+import {
+  priceOrderLines,
+  PricingError,
+  customizationKey,
+  fromCents,
+  MAX_LINE_QUANTITY,
+} from '@/lib/pricing';
 import { z } from 'zod';
 
+// A guest cart lives in localStorage, so everything in this payload is
+// attacker-controlled. It describes *what* the guest chose; the price is
+// resolved server-side. unitPrice/totalPrice used to be accepted here and
+// written straight to the row.
 const syncCartSchema = z.object({
-  items: z.array(
-    z.object({
-      menuItemId: z.string(),
-      quantity: z.number().int().min(1),
-      selectedCustomizations: z.array(z.any()).default([]),
-      specialInstructions: z.string().nullable().optional(),
-      unitPrice: z.number(),
-      totalPrice: z.number(),
-    })
-  ),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string().min(1),
+        quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY),
+        selectedCustomizations: z
+          .array(
+            z.object({
+              customizationId: z.string().min(1),
+              optionIds: z.array(z.string().min(1)).max(20).optional(),
+              textValue: z.string().max(200).optional(),
+            })
+          )
+          .max(20)
+          .default([]),
+        specialInstructions: z.string().max(200).nullable().optional(),
+      })
+    )
+    .max(50),
 });
 
 // POST /api/cart/sync - Sync local cart with server (for guest -> user conversion)
@@ -45,20 +65,43 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
       });
     }
 
+    // Price every incoming line from the database in one pass. A guest cart
+    // can legitimately go stale — an item sold out or was withdrawn while they
+    // browsed — so an unpriceable line is dropped rather than failing the whole
+    // sync and stranding the customer at login.
+    const priced = await Promise.all(
+      validatedData.items.map(async localItem => {
+        try {
+          const [line] = await priceOrderLines({
+            tenantId,
+            items: [
+              {
+                menuItemId: localItem.menuItemId,
+                quantity: localItem.quantity,
+                customizations: localItem.selectedCustomizations,
+              },
+            ],
+          });
+          return { localItem, line };
+        } catch (error) {
+          if (error instanceof PricingError) {
+            return null;
+          }
+          throw error;
+        }
+      })
+    );
+
     // If user already has items in cart, we need to merge
     const existingItems = cart.items;
     const itemsToAdd = [];
     const itemsToUpdate = [];
+    const droppedCount = priced.filter(p => p === null).length;
 
-    for (const localItem of validatedData.items) {
-      // Validate menu item exists and is active
-      const menuItem = await db.menuItem.findFirst({
-        where: { id: localItem.menuItemId, tenantId },
-      });
-
-      if (!menuItem || menuItem.status !== 'ACTIVE') {
-        continue; // Skip invalid items
-      }
+    for (const entry of priced) {
+      if (!entry) continue;
+      const { localItem, line } = entry;
+      const selectionKey = customizationKey(line.customizations);
 
       // Check if item with same customizations exists
       const existingItem = existingItems.find(item => {
@@ -68,19 +111,21 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
 
         return (
           item.menuItemId === localItem.menuItemId &&
-          JSON.stringify(itemCustomizations) ===
-            JSON.stringify(localItem.selectedCustomizations)
+          customizationKey(itemCustomizations) === selectionKey
         );
       });
 
       if (existingItem) {
-        // Merge quantities
+        // Merge quantities, without exceeding the per-line ceiling
+        const mergedQuantity = Math.min(
+          existingItem.quantity + localItem.quantity,
+          MAX_LINE_QUANTITY
+        );
         itemsToUpdate.push({
           id: existingItem.id,
-          quantity: existingItem.quantity + localItem.quantity,
-          unitPrice: localItem.unitPrice,
-          totalPrice:
-            (existingItem.quantity + localItem.quantity) * localItem.unitPrice,
+          quantity: mergedQuantity,
+          unitPrice: fromCents(line.unitPriceCents),
+          totalPrice: fromCents(line.unitPriceCents * mergedQuantity),
           specialInstructions:
             localItem.specialInstructions || existingItem.specialInstructions,
         });
@@ -89,12 +134,10 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
         itemsToAdd.push({
           cartId: cart.id,
           menuItemId: localItem.menuItemId,
-          quantity: localItem.quantity,
-          unitPrice: localItem.unitPrice,
-          totalPrice: localItem.totalPrice,
-          selectedCustomizations: JSON.stringify(
-            localItem.selectedCustomizations
-          ),
+          quantity: line.quantity,
+          unitPrice: fromCents(line.unitPriceCents),
+          totalPrice: fromCents(line.totalPriceCents),
+          selectedCustomizations: JSON.stringify(line.customizations),
           specialInstructions: localItem.specialInstructions,
         });
       }
@@ -184,8 +227,12 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
         items: transformedItems,
         totalItems,
         subtotal,
+        droppedCount,
       },
-      message: 'Cart synced successfully',
+      message:
+        droppedCount > 0
+          ? `Cart synced. ${droppedCount} item${droppedCount === 1 ? '' : 's'} ${droppedCount === 1 ? 'is' : 'are'} no longer available and ${droppedCount === 1 ? 'was' : 'were'} removed.`
+          : 'Cart synced successfully',
     });
   } catch (error) {
     console.error('Error syncing cart:', error);

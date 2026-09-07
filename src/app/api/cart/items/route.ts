@@ -2,13 +2,30 @@ import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentTenantId } from '@/lib/tenant-context';
+import {
+  priceOrderLines,
+  PricingError,
+  customizationKey,
+  fromCents,
+  MAX_LINE_QUANTITY,
+} from '@/lib/pricing';
 import { z } from 'zod';
+
+const customizationSelectionSchema = z.object({
+  customizationId: z.string().min(1),
+  optionIds: z.array(z.string().min(1)).max(20).optional().default([]),
+  textValue: z.string().max(200).optional(),
+});
 
 const addItemSchema = z.object({
   menuItemId: z.string().min(1),
-  quantity: z.number().int().min(1),
-  selectedCustomizations: z.array(z.any()).optional().default([]),
-  specialInstructions: z.string().nullable().optional(),
+  quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY),
+  selectedCustomizations: z
+    .array(customizationSelectionSchema)
+    .max(20)
+    .optional()
+    .default([]),
+  specialInstructions: z.string().max(200).nullable().optional(),
 });
 
 // POST /api/cart/items - Add item to cart
@@ -22,59 +39,22 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
     const body = await request.json();
     const validatedData = addItemSchema.parse(body);
 
-    // Get menu item to validate and get current price
-    const menuItem = await db.menuItem.findFirst({
-      where: { id: validatedData.menuItemId, tenantId },
-      include: {
-        customizations: {
-          include: {
-            options: true,
-          },
+    // Price the line from the database. This validates the item and every
+    // selected option as a side effect — a price is only produced for a
+    // selection the menu actually allows.
+    const [line] = await priceOrderLines({
+      tenantId,
+      items: [
+        {
+          menuItemId: validatedData.menuItemId,
+          quantity: validatedData.quantity,
+          customizations: validatedData.selectedCustomizations,
         },
-      },
+      ],
     });
 
-    if (!menuItem) {
-      return Response.json(
-        { success: false, error: 'Menu item not found' },
-        { status: 404 }
-      );
-    }
-
-    if (menuItem.status !== 'ACTIVE') {
-      return Response.json(
-        { success: false, error: 'Menu item is not available' },
-        { status: 400 }
-      );
-    }
-
-    // Calculate price including customizations. basePrice/priceModifier are
-    // Prisma Decimal — convert to number before arithmetic.
-    let unitPrice = Number(menuItem.basePrice);
-
-    if (validatedData.selectedCustomizations.length > 0) {
-      for (const customization of validatedData.selectedCustomizations) {
-        if (customization.optionIds && customization.optionIds.length > 0) {
-          // Find the customization and its options to calculate price modifiers
-          const menuCustomization = menuItem.customizations.find(
-            c => c.id === customization.customizationId
-          );
-
-          if (menuCustomization) {
-            for (const optionId of customization.optionIds) {
-              const option = menuCustomization.options.find(
-                o => o.id === optionId
-              );
-              if (option) {
-                unitPrice += Number(option.priceModifier);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    const totalPrice = unitPrice * validatedData.quantity;
+    const unitPrice = fromCents(line.unitPriceCents);
+    const totalPrice = fromCents(line.totalPriceCents);
 
     // Get or create user's cart
     let cart = await db.cart.findUnique({
@@ -95,6 +75,10 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
       },
     });
 
+    // Both sides of this comparison are server-normalized (the stored value was
+    // written from a priced line too), so matching is order-independent.
+    const selectionKey = customizationKey(line.customizations);
+
     let existingItem = null;
     if (existingItems.length > 0) {
       // Find item with matching customizations
@@ -103,18 +87,18 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
           ? JSON.parse(item.selectedCustomizations)
           : [];
 
-        return (
-          JSON.stringify(itemCustomizations) ===
-          JSON.stringify(validatedData.selectedCustomizations)
-        );
+        return customizationKey(itemCustomizations) === selectionKey;
       });
     }
 
     let cartItem;
     if (existingItem) {
-      // Update existing item quantity
-      const newQuantity = existingItem.quantity + validatedData.quantity;
-      const newTotalPrice = unitPrice * newQuantity;
+      // Merging must not push the line past the per-line ceiling.
+      const newQuantity = Math.min(
+        existingItem.quantity + validatedData.quantity,
+        MAX_LINE_QUANTITY
+      );
+      const newTotalPrice = fromCents(line.unitPriceCents * newQuantity);
 
       cartItem = await db.cartItem.update({
         where: { id: existingItem.id },
@@ -141,9 +125,9 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
           quantity: validatedData.quantity,
           unitPrice,
           totalPrice,
-          selectedCustomizations: JSON.stringify(
-            validatedData.selectedCustomizations
-          ),
+          // Persist the resolved selections — server-verified ids plus the
+          // display names the cart and order summary render.
+          selectedCustomizations: JSON.stringify(line.customizations),
           specialInstructions: validatedData.specialInstructions,
         },
         include: {
@@ -177,6 +161,15 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
       message: existingItem ? 'Item quantity updated' : 'Item added to cart',
     });
   } catch (error) {
+    // A pricing failure means the request described something the menu doesn't
+    // allow — that's the caller's to fix, not a server fault.
+    if (error instanceof PricingError) {
+      return Response.json(
+        { success: false, error: error.message, code: error.code },
+        { status: 400 }
+      );
+    }
+
     console.error('Error adding item to cart:', error);
 
     if (error instanceof z.ZodError) {

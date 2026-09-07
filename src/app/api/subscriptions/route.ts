@@ -23,9 +23,10 @@ const deliveryScheduleSchema = z.object({
   time: z.string(),
 });
 
+// `price` is deliberately absent: it is read from the package being subscribed
+// to, never accepted from the client.
 const createSubscriptionSchema = z.object({
   packageId: z.string().min(1),
-  price: z.number().min(0),
   startDate: z.coerce.date(),
   nextDelivery: z.coerce.date(),
   deliveryAddress: deliveryAddressSchema,
@@ -94,12 +95,13 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
     const body = await request.json();
     const data = createSubscriptionSchema.parse(body);
 
-    // The package must belong to this tenant.
+    // The package must belong to this tenant, be active, and it is the source
+    // of the subscription price.
     const pkg = await db.package.findFirst({
       where: { id: data.packageId, tenantId },
-      select: { id: true },
+      select: { id: true, price: true, isActive: true },
     });
-    if (!pkg) {
+    if (!pkg || !pkg.isActive) {
       return NextResponse.json({ error: 'Invalid package' }, { status: 400 });
     }
 
@@ -108,7 +110,7 @@ export const POST = requireAuth(async (request: NextRequest, user) => {
         tenantId,
         userId: user.id,
         packageId: data.packageId,
-        price: data.price,
+        price: pkg.price,
         frequency: data.deliverySchedule.frequency.toUpperCase() as
           | 'DAILY'
           | 'WEEKLY'

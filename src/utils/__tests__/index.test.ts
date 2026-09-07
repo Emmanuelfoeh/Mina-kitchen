@@ -1,4 +1,8 @@
 import {
+  DELIVERY_FEE_CENTS,
+  PICKUP_FEE_CENTS,
+} from '../../lib/pricing-rates';
+import {
   formatCurrency,
   formatDate,
   formatTime,
@@ -58,11 +62,15 @@ describe('Utility Functions', () => {
   });
 
   describe('calculateDeliveryFee', () => {
-    it('should return correct delivery fees based on distance', () => {
-      expect(calculateDeliveryFee()).toBe(5.99); // Default
-      expect(calculateDeliveryFee(3)).toBe(3.99); // <= 5km
-      expect(calculateDeliveryFee(8)).toBe(5.99); // <= 10km
-      expect(calculateDeliveryFee(15)).toBe(7.99); // > 10km
+    it('charges a flat fee for delivery and nothing for pickup', () => {
+      expect(calculateDeliveryFee()).toBe(5.99); // defaults to delivery
+      expect(calculateDeliveryFee('DELIVERY')).toBe(5.99);
+      expect(calculateDeliveryFee('PICKUP')).toBe(0);
+    });
+
+    it('matches the rate the server charges', () => {
+      expect(calculateDeliveryFee('DELIVERY')).toBe(DELIVERY_FEE_CENTS / 100);
+      expect(calculateDeliveryFee('PICKUP')).toBe(PICKUP_FEE_CENTS / 100);
     });
   });
 
