@@ -17,6 +17,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { calculateTax, calculateDeliveryFee } from '@/utils';
 import type { Address } from '@/types';
 
 type CheckoutStep = 'delivery' | 'address' | 'scheduling' | 'summary';
@@ -63,8 +64,36 @@ export function CheckoutFlow() {
     initializeCheckout();
   }, [isAuthenticated, cartIsAuthenticated, syncCart]);
 
-  // Show loading state during initialization
-  if (isInitializing) {
+  const cartIsEmpty = items.length === 0;
+  const shouldLeave = !isInitializing && (cartIsEmpty || !isAuthenticated);
+
+  // Derived from subscribed state rather than useCartStore.getState(), which
+  // reads once at render and never updates when the cart changes. The delivery
+  // fee follows the chosen fulfilment method, so this panel and OrderSummary
+  // agree — they previously disagreed on pickup, where the sidebar still
+  // charged for delivery.
+  const subtotal = items.reduce((sum, item) => sum + item.totalPrice, 0);
+  const tax = calculateTax(subtotal);
+  const deliveryFee = calculateDeliveryFee(
+    checkoutData.deliveryType === 'pickup' ? 'PICKUP' : 'DELIVERY'
+  );
+  const total = subtotal + tax + deliveryFee;
+
+  // Navigation belongs in an effect. Calling router.push() during render makes
+  // React warn about updating another component while rendering this one, and
+  // can loop.
+  useEffect(() => {
+    if (isInitializing) return;
+    if (!isAuthenticated) {
+      router.replace('/auth/login?redirect=/checkout');
+    } else if (cartIsEmpty) {
+      router.replace('/menu');
+    }
+  }, [isInitializing, isAuthenticated, cartIsEmpty, router]);
+
+  // Show loading state during initialization, and while the redirect above is
+  // in flight, so the empty checkout never flashes.
+  if (isInitializing || shouldLeave) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <div className="text-center">
@@ -73,18 +102,6 @@ export function CheckoutFlow() {
         </div>
       </div>
     );
-  }
-
-  // Redirect if cart is empty
-  if (!hasItems()) {
-    router.push('/menu');
-    return null;
-  }
-
-  // Redirect if not authenticated
-  if (!isAuthenticated) {
-    router.push('/auth/login?redirect=/checkout');
-    return null;
   }
 
   // Show sync error if there's an issue
@@ -281,23 +298,25 @@ export function CheckoutFlow() {
               <div className="space-y-2 border-t pt-4">
                 <div className="flex justify-between text-sm">
                   <span>Subtotal</span>
-                  <span>
-                    ${useCartStore.getState().getSubtotal().toFixed(2)}
-                  </span>
+                  <span>${subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span>Tax</span>
-                  <span>${useCartStore.getState().getTax().toFixed(2)}</span>
+                  <span>${tax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span>Delivery Fee</span>
                   <span>
-                    ${useCartStore.getState().getDeliveryFee().toFixed(2)}
+                    {checkoutData.deliveryType === 'delivery'
+                      ? 'Delivery Fee'
+                      : 'Service Fee'}
+                  </span>
+                  <span>
+                    {deliveryFee > 0 ? `$${deliveryFee.toFixed(2)}` : 'Free'}
                   </span>
                 </div>
                 <div className="flex justify-between border-t pt-2 text-lg font-bold">
                   <span>Total</span>
-                  <span>${useCartStore.getState().getTotal().toFixed(2)}</span>
+                  <span>${total.toFixed(2)}</span>
                 </div>
               </div>
             </div>

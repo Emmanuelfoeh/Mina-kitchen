@@ -1,7 +1,6 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
-import dotenv from 'dotenv';
 
 type PrismaClientType = InstanceType<typeof PrismaClient>;
 
@@ -19,10 +18,14 @@ if (decimalProto && !decimalProto.__toJSONPatched) {
   decimalProto.__toJSONPatched = true;
 }
 
-// Load environment variables
-if (typeof process !== 'undefined' && process.env.NODE_ENV !== 'production') {
-  dotenv.config();
-}
+// Environment variables are deliberately NOT loaded here.
+//
+// Next loads .env files itself for every runtime, and the standalone scripts
+// that import this module (`prisma/seed.ts`, `scripts/*`) load dotenv at their
+// own entry point. Calling `dotenv.config()` at import time meant any process
+// touching the database client silently re-read .env into its environment —
+// which, among other things, repopulated credentials that a test had
+// deliberately cleared, so the suite talked to real infrastructure.
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClientType | undefined;

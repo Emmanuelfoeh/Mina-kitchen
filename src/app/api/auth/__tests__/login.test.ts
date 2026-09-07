@@ -125,9 +125,9 @@ describe('per-account lockout', () => {
     }
 
     // Succeeding resets the budget…
-    expect((await attempt(f.customer.email, PASSWORD, '203.0.113.50')).status).toBe(
-      200
-    );
+    expect(
+      (await attempt(f.customer.email, PASSWORD, '203.0.113.50')).status
+    ).toBe(200);
 
     // …so four more failures still do not lock the account.
     for (let i = 0; i < 4; i++) {

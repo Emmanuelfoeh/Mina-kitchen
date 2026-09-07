@@ -18,26 +18,78 @@ Create these environment variables in your Vercel project settings:
 # Database
 DATABASE_URL="postgresql://username:password@host:port/database"
 
-# Authentication
+# Authentication. Must be 32+ characters — auth fails closed without it.
 JWT_SECRET="your-secure-jwt-secret-here"
-NEXTAUTH_SECRET="your-nextauth-secret-here"
-NEXTAUTH_URL="https://your-domain.vercel.app"
 
-# File Upload (Optional)
-UPLOAD_DIR="/tmp/uploads"
-MAX_FILE_SIZE="5242880"
+# Image uploads (Vercel Blob; provided automatically on Vercel)
+BLOB_READ_WRITE_TOKEN=""
 ```
 
-### Generate Secure Secrets
-
-Generate secure secrets for JWT and NextAuth:
+### Strongly Recommended
 
 ```bash
-# For JWT_SECRET (64 bytes hex)
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+# Rate limiting. Without these, limits fall back to per-instance in-process
+# counters — on serverless each instance keeps its own, so a "10 per 15 min"
+# login limit is really 10 per instance and resets on every cold start.
+# /api/health reports "degraded" when unset in production.
+#
+# Vercel KV was sunset in Dec 2024. Provision Upstash Redis from the Vercel
+# Marketplace (Storage > Redis), which injects KV_REST_API_* automatically, or
+# set the UPSTASH_* pair directly. Either pair is accepted.
+UPSTASH_REDIS_REST_URL=""
+UPSTASH_REDIS_REST_TOKEN=""
 
-# For NEXTAUTH_SECRET (32 bytes hex)
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# Transactional email. Order confirmations and contact-form notifications are
+# skipped (and logged) when unset.
+RESEND_API_KEY=""
+RESEND_FROM_EMAIL="Mina's Kitchen <onboarding@resend.dev>"
+```
+
+### Optional
+
+```bash
+# Public site URL, used as the fallback when a request host does not resolve
+# to a known tenant.
+NEXT_PUBLIC_SITE_URL="https://minakitchen.ca"
+NEXT_PUBLIC_BASE_URL="https://minakitchen.ca"
+
+# Content-Security-Policy. The policy ships as Report-Only by default; set this
+# to "true" to enforce it once the reports are clean.
+CSP_ENFORCE="false"
+
+# Log level. Production defaults to "warn" (debug/info are dropped).
+LOG_LEVEL="warn"
+
+# Error monitoring
+SENTRY_DSN=""
+NEXT_PUBLIC_SENTRY_DSN=""
+# Only needed to upload source maps at build time (CI):
+SENTRY_ORG=""
+SENTRY_PROJECT=""
+SENTRY_AUTH_TOKEN=""
+
+# Analytics
+NEXT_PUBLIC_GA_TRACKING_ID=""
+ANALYTICS_WEBHOOK_URL=""
+ANALYTICS_WEBHOOK_TOKEN=""
+
+# Contact details shown in transactional email footers
+CONTACT_EMAIL="hello@minakitchen.ca"
+CONTACT_PHONE=""
+
+# Google Search Console verification
+GOOGLE_SITE_VERIFICATION=""
+```
+
+> **Removed:** earlier versions of this guide listed `NEXTAUTH_SECRET`,
+> `NEXTAUTH_URL`, `UPLOAD_DIR` and `MAX_FILE_SIZE`. None are read anywhere in
+> the codebase — authentication uses `JWT_SECRET` directly and uploads go to
+> Vercel Blob. Setting them has no effect.
+
+### Generate a secure JWT secret
+
+```bash
+openssl rand -hex 32
 ```
 
 ## Continuous Integration

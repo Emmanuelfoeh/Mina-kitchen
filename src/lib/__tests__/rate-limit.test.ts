@@ -16,6 +16,9 @@ import {
 // covered by the integration behaviour of @upstash/ratelimit rather than here.
 beforeEach(() => {
   resetMemoryRateLimits();
+  // jest.setup pins the whole suite to the in-process store; this file tests
+  // credential detection itself, so it controls the flag directly.
+  delete process.env.RATE_LIMIT_FORCE_MEMORY;
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
   delete process.env.KV_REST_API_URL;

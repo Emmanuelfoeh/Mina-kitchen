@@ -105,7 +105,6 @@ export const useCartStore = create<CartStore>()(
         },
 
         addItemLocally: (item: CartItem) => {
-          console.log('Cart store addItem called with:', item);
           set(state => {
             const existingItemIndex = state.items.findIndex(
               existingItem =>
@@ -122,14 +121,9 @@ export const useCartStore = create<CartStore>()(
               updatedItems[existingItemIndex].totalPrice =
                 updatedItems[existingItemIndex].unitPrice *
                 updatedItems[existingItemIndex].quantity;
-              console.log('Updated existing item quantity');
             } else {
               // Add new item
               updatedItems = [...state.items, item];
-              console.log(
-                'Added new item to cart, total items:',
-                updatedItems.length
-              );
             }
 
             return {
@@ -489,7 +483,6 @@ export const useCartStore = create<CartStore>()(
             get().loadServerCart();
           } else if (!authenticated && wasAuthenticated) {
             // User logged out - clear the cart to prevent data leakage
-            console.log('User logged out, clearing cart for security');
             set({
               items: [],
               syncError: null,
@@ -516,44 +509,30 @@ export const useCartStore = create<CartStore>()(
           set({ currentUserId: userId });
         },
 
+        /**
+         * Drop locally-stored items that are structurally unusable.
+         *
+         * Deliberately shape-only. This used to also require `menuItemId` to
+         * start with 'c' and exceed 10 characters — a guess at cuid format,
+         * written to purge old mock data. It ran on every rehydration, so the
+         * day ids changed format every customer's cart would silently empty
+         * itself with no error anyone would see.
+         *
+         * Whether an item still exists is the server's answer, not a guess
+         * from its id: the cart sync endpoint reprices every line and drops
+         * what it cannot resolve.
+         */
         validateCartItems: () => {
-          // Remove invalid items (items that no longer exist or are unavailable)
           set(state => {
-            console.log(
-              'Validating cart items, current count:',
-              state.items.length
-            );
-            const validItems = state.items.filter(item => {
-              // Check for required fields
-              const hasRequiredFields =
+            const validItems = state.items.filter(
+              item =>
                 item.id &&
                 item.menuItemId &&
                 item.name &&
                 item.quantity > 0 &&
                 item.unitPrice >= 0 &&
-                item.totalPrice >= 0;
-
-              // Check if menuItemId looks like a valid CUID (starts with 'c' and is longer than 10 chars)
-              // This will filter out mock data IDs like "6", "1", etc.
-              const hasValidMenuItemId =
-                item.menuItemId.startsWith('c') && item.menuItemId.length > 10;
-
-              const isValid = hasRequiredFields && hasValidMenuItemId;
-
-              if (!isValid) {
-                console.log('Filtering out invalid item:', {
-                  id: item.id,
-                  menuItemId: item.menuItemId,
-                  name: item.name,
-                  hasRequiredFields,
-                  hasValidMenuItemId,
-                  menuItemIdLength: item.menuItemId?.length,
-                  menuItemIdStartsWithC: item.menuItemId?.startsWith('c'),
-                });
-              }
-
-              return isValid;
-            });
+                item.totalPrice >= 0
+            );
 
             // Also clean up any customizations that might have invalid data
             const cleanedItems = validItems.map(item => ({
@@ -573,13 +552,6 @@ export const useCartStore = create<CartStore>()(
                   item.selectedCustomizations.length !==
                   validItems[index].selectedCustomizations.length
               );
-
-            if (itemsChanged) {
-              console.log(
-                'Cart validation removed items, new count:',
-                cleanedItems.length
-              );
-            }
 
             return itemsChanged
               ? {
@@ -638,9 +610,7 @@ export const useCartStore = create<CartStore>()(
                     currentUserId = userData.state.user.id;
                   }
                 }
-              } catch (error) {
-                console.log('Could not get user ID from storage:', error);
-              }
+              } catch (error) {}
 
               // Use user-specific storage key if authenticated, otherwise use guest key
               const storageKey = currentUserId
@@ -673,9 +643,7 @@ export const useCartStore = create<CartStore>()(
                     currentUserId = userData.state.user.id;
                   }
                 }
-              } catch (error) {
-                console.log('Could not get user ID from storage:', error);
-              }
+              } catch (error) {}
 
               // Use user-specific storage key if authenticated, otherwise use guest key
               const storageKey = currentUserId
@@ -737,12 +705,7 @@ export const useCartStore = create<CartStore>()(
                     );
                   }
                 }
-              } catch (error) {
-                console.log(
-                  'Could not clear user-specific cart storage:',
-                  error
-                );
-              }
+              } catch (error) {}
             } catch (error) {
               console.error('Failed to remove cart from storage:', error);
             }

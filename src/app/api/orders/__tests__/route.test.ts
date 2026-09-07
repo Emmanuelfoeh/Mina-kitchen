@@ -12,7 +12,12 @@ jest.mock('next/headers', () => ({
 }));
 
 import { db } from '@/lib/db';
-import { resetDatabase, seedFixtures, disconnect, type Fixtures } from '@/test/db';
+import {
+  resetDatabase,
+  seedFixtures,
+  disconnect,
+  type Fixtures,
+} from '@/test/db';
 import { makeRequest, signTestToken, readJson } from '@/test/request';
 
 import { POST, GET } from '../route';
@@ -144,7 +149,10 @@ describe('POST /api/orders — the server owns every price', () => {
             menuItemId: f.jollof.id,
             quantity: 1,
             customizations: [
-              { customizationId: f.jollof.pepperId, optionIds: [f.jollof.hotId] },
+              {
+                customizationId: f.jollof.pepperId,
+                optionIds: [f.jollof.hotId],
+              },
               {
                 customizationId: f.jollof.meatId,
                 optionIds: [f.jollof.chickenId, f.jollof.beefId],
@@ -174,23 +182,22 @@ describe('POST /api/orders — the server owns every price', () => {
 
   it('always bills the authenticated user, whatever customerId is sent', async () => {
     // customerId is no longer part of the schema, so this is inert input.
-    await placeOrder(
-      checkoutPayload(f, { customerId: f.otherCustomer.id })
-    );
+    await placeOrder(checkoutPayload(f, { customerId: f.otherCustomer.id }));
 
     const order = await db.order.findFirstOrThrow();
     expect(order.customerId).toBe(f.customer.id);
   });
 
   it.each([
-    ['an item from another tenant', (f: Fixtures) => ({ menuItemId: f.otherTenant.id })],
+    [
+      'an item from another tenant',
+      (f: Fixtures) => ({ menuItemId: f.otherTenant.id }),
+    ],
     ['an inactive item', (f: Fixtures) => ({ menuItemId: f.inactiveItem.id })],
   ])('rejects %s', async (_label, patch) => {
     const { status } = await placeOrder(
       checkoutPayload(f, {
-        items: [
-          { quantity: 1, customizations: [], ...patch(f) },
-        ],
+        items: [{ quantity: 1, customizations: [], ...patch(f) }],
       })
     );
     expect(status).toBe(400);
@@ -206,7 +213,10 @@ describe('POST /api/orders — the server owns every price', () => {
             quantity: 1,
             customizations: [
               REQUIRED(f),
-              { customizationId: f.plantain.portionId, optionIds: [f.plantain.largeId] },
+              {
+                customizationId: f.plantain.portionId,
+                optionIds: [f.plantain.largeId],
+              },
             ],
           },
         ],
@@ -224,7 +234,10 @@ describe('POST /api/orders — the server owns every price', () => {
             menuItemId: f.jollof.id,
             quantity: 1,
             customizations: [
-              { customizationId: f.jollof.pepperId, optionIds: [f.jollof.soldOutId] },
+              {
+                customizationId: f.jollof.pepperId,
+                optionIds: [f.jollof.soldOutId],
+              },
             ],
           },
         ],
@@ -337,7 +350,9 @@ describe('GET /api/orders', () => {
 
   async function fetchOrder(orderId: string, token?: string) {
     return readJson(
-      await GET(makeRequest('/api/orders', { searchParams: { orderId }, token }))
+      await GET(
+        makeRequest('/api/orders', { searchParams: { orderId }, token })
+      )
     );
   }
 

@@ -44,17 +44,6 @@ export function PackageCustomizationInterface({
   disabled = false,
 }: PackageCustomizationInterfaceProps) {
   // Debug logging
-  console.log('PackageCustomizationInterface loaded with:', {
-    packageName: pkg.name,
-    packageId: pkg.id,
-    includedItemsCount: pkg.includedItems.length,
-    menuItemsCount: menuItems.length,
-    includedItems: pkg.includedItems.map(item => ({
-      menuItemId: item.menuItemId,
-      quantity: item.quantity,
-      customizations: item.includedCustomizations,
-    })),
-  });
 
   const [customizations, setCustomizations] = useState<
     PackageItemCustomization[]
@@ -94,10 +83,6 @@ export function PackageCustomizationInterface({
             } else {
               // Old format: human-readable strings like 'pepper-level:medium'
               // Try to find matching customization and option by name patterns
-              console.log(
-                'Processing old format customization:',
-                customization
-              );
 
               // Find the actual customization by name similarity
               const customizationObj = menuItem?.customizations.find(c => {
@@ -125,10 +110,6 @@ export function PackageCustomizationInterface({
                 });
 
                 if (option) {
-                  console.log('Found matching customization and option:', {
-                    customization: customizationObj.name,
-                    option: option.name,
-                  });
                   return {
                     customizationId: customizationObj.id,
                     customizationName: customizationObj.name,
@@ -137,19 +118,8 @@ export function PackageCustomizationInterface({
                     textValue: undefined,
                   };
                 } else {
-                  console.log('Found customization but no matching option:', {
-                    customization: customizationObj.name,
-                    searchingFor: optionId,
-                    availableOptions: customizationObj.options.map(o => o.name),
-                  });
                 }
               } else {
-                console.log(
-                  'No matching customization found for:',
-                  customizationId,
-                  'in menu item:',
-                  menuItem?.name
-                );
               }
 
               // Fallback: create a placeholder customization that won't break the UI
@@ -170,7 +140,6 @@ export function PackageCustomizationInterface({
           }
 
           // Fallback for malformed customization strings
-          console.log('Malformed customization string:', customization);
           return {
             customizationId: customization,
             customizationName: 'Unknown Customization',
@@ -420,16 +389,13 @@ export function PackageCustomizationInterface({
   };
 
   const calculateTotalPrice = () => {
-    console.log('Calculating total price for customizations:', customizations);
     return customizations.reduce((total, item) => {
       const menuItem = menuItems.find(mi => mi.id === item.menuItemId);
       if (!menuItem) {
-        console.log('Menu item not found for ID:', item.menuItemId);
         return total;
       }
 
       let itemPrice = menuItem.basePrice;
-      console.log(`Base price for ${menuItem.name}:`, itemPrice);
 
       // Add customization costs
       item.customizations.forEach(customization => {
@@ -442,10 +408,6 @@ export function PackageCustomizationInterface({
               o => o.id === optionId
             );
             if (option) {
-              console.log(
-                `Adding customization cost for ${option.name}:`,
-                option.priceModifier
-              );
               itemPrice += option.priceModifier;
             }
           });
@@ -453,10 +415,6 @@ export function PackageCustomizationInterface({
       });
 
       const itemTotal = itemPrice * item.quantity;
-      console.log(
-        `Item total for ${menuItem.name} (${item.quantity}x):`,
-        itemTotal
-      );
       return total + itemTotal;
     }, 0);
   };
@@ -466,10 +424,6 @@ export function PackageCustomizationInterface({
     return pkg.includedItems.reduce((total, packageItem) => {
       const menuItem = menuItems.find(mi => mi.id === packageItem.menuItemId);
       if (!menuItem) {
-        console.log(
-          'Menu item not found for original price calculation:',
-          packageItem.menuItemId
-        );
         return total;
       }
       return total + menuItem.basePrice * packageItem.quantity;
@@ -530,18 +484,14 @@ export function PackageCustomizationInterface({
             totalPrice: unitPrice,
           };
 
-          console.log('Adding cart item:', cartItem);
           cartItems.push(cartItem);
         }
       });
-
-      console.log('Total cart items to add:', cartItems.length);
 
       if (onAddToCart) {
         onAddToCart(cartItems);
       } else {
         cartItems.forEach(cartItem => {
-          console.log('Calling addItem with:', cartItem);
           addItem(cartItem);
         });
       }
@@ -549,8 +499,6 @@ export function PackageCustomizationInterface({
       // Reset form after successful add
       setSpecialInstructions('');
       setValidationErrors([]);
-
-      console.log('Package added to cart successfully');
     } catch (error) {
       console.error('Error adding package to cart:', error);
     } finally {
@@ -591,15 +539,6 @@ export function PackageCustomizationInterface({
   const totalPrice = calculateTotalPrice();
   const originalPrice = calculateOriginalPrice();
   const priceDifference = totalPrice - originalPrice;
-
-  console.log('Price calculation:', {
-    totalPrice,
-    originalPrice,
-    priceDifference,
-    packagePrice: pkg.price,
-    customizationsCount: customizations.length,
-    menuItemsCount: menuItems.length,
-  });
 
   return (
     <div className="space-y-6">

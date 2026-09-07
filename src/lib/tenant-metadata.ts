@@ -9,13 +9,43 @@ import { getTenantFromHostname } from '@/lib/tenant';
  */
 export async function getRequestBaseUrl(): Promise<string> {
   const headersList = await headers();
-  const host =
+  const rawHost =
     headersList.get('x-tenant-hostname') || headersList.get('host') || '';
-  if (!host) {
-    return process.env.NEXT_PUBLIC_SITE_URL || 'https://minakitchen.ca';
+
+  const fallback = process.env.NEXT_PUBLIC_SITE_URL || 'https://minakitchen.ca';
+  if (!rawHost) return fallback;
+
+  const host = rawHost.split(':')[0];
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+
+  if (isLocal) {
+    return `http://${rawHost}`;
   }
-  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-  return `${isLocal ? 'http' : 'https'}://${host}`;
+
+  // The Host header is client-controlled. Echoing it into canonical, OG and
+  // sitemap URLs let anyone who could reach the origin with a forged Host make
+  // our pages advertise their domain as canonical. Resolve the tenant and
+  // rebuild the URL from what we stored, so only a host we recognise is used.
+  const tenant = await getTenantFromHostname(host);
+  if (!tenant) return fallback;
+
+  if (tenant.customDomain && tenant.customDomain === host) {
+    return `https://${tenant.customDomain}`;
+  }
+
+  const rootDomain = rootDomainFor(host);
+  return rootDomain
+    ? `https://${tenant.subdomain}.${rootDomain}`
+    : `https://${host}`;
+}
+
+/**
+ * The registrable part of a host — `minakitchen.ca` from
+ * `jollofhub.minakitchen.ca`. Returns null when the host has no subdomain.
+ */
+function rootDomainFor(host: string): string | null {
+  const parts = host.split('.');
+  return parts.length > 2 ? parts.slice(1).join('.') : null;
 }
 
 /**

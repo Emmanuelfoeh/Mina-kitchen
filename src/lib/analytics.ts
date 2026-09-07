@@ -107,7 +107,6 @@ class AnalyticsManager {
       this.isInitialized = true;
 
       if (this.config.debug) {
-        console.log('Analytics initialized', this.config);
       }
 
       // Process queued events
@@ -328,7 +327,6 @@ class AnalyticsManager {
     this.sendEvent(event);
 
     if (this.config.debug) {
-      console.log('Page view tracked:', data);
     }
   }
 
@@ -357,7 +355,6 @@ class AnalyticsManager {
     this.sendEvent(event);
 
     if (this.config.debug) {
-      console.log('Customization selection tracked:', data);
     }
   }
 
@@ -392,7 +389,6 @@ class AnalyticsManager {
     this.sendEvent(event);
 
     if (this.config.debug) {
-      console.log('Cart conversion tracked:', data);
     }
   }
 
@@ -419,7 +415,6 @@ class AnalyticsManager {
     this.sendEvent(event);
 
     if (this.config.debug) {
-      console.log('User behavior tracked:', data);
     }
   }
 

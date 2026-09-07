@@ -66,7 +66,11 @@ async function sync(items: unknown[], authToken: string | null = token) {
 describe('POST /api/cart/items', () => {
   it('requires authentication', async () => {
     const { status } = await add(
-      { menuItemId: f.jollof.id, quantity: 1, selectedCustomizations: [REQUIRED()] },
+      {
+        menuItemId: f.jollof.id,
+        quantity: 1,
+        selectedCustomizations: [REQUIRED()],
+      },
       null
     );
     expect(status).toBe(401);

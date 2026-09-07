@@ -11,6 +11,7 @@ import {
   clearFailures,
 } from '@/lib/rate-limit';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email format').max(254),
@@ -135,12 +136,8 @@ export async function POST(request: NextRequest) {
     const userResponse = { ...user };
     delete (userResponse as { passwordHash?: string }).passwordHash;
 
-    // Log successful login for security monitoring (no PII).
-    console.log('User login:', {
-      userId: user.id,
-      tenantId: user.tenantId,
-      timestamp: new Date().toISOString(),
-    });
+    // Security audit trail. Identifiers only — never the email or token.
+    logger.info('auth.login', { userId: user.id, tenantId: user.tenantId });
 
     // Create response with httpOnly cookie
     const response = NextResponse.json({

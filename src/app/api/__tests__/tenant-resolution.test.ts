@@ -32,7 +32,9 @@ beforeEach(async () => {
 afterAll(disconnect);
 
 /** Count queries against the tenants table while `run` executes. */
-async function countTenantQueries(run: () => Promise<unknown>): Promise<number> {
+async function countTenantQueries(
+  run: () => Promise<unknown>
+): Promise<number> {
   const findMany = jest.spyOn(db.tenant, 'findMany');
   const findUnique = jest.spyOn(db.tenant, 'findUnique');
   const findFirst = jest.spyOn(db.tenant, 'findFirst');

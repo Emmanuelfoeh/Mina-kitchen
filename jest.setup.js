@@ -1,6 +1,22 @@
 import '@testing-library/jest-dom';
 import { TextEncoder, TextDecoder } from 'util';
 
+// Force rate limiting onto its in-process fallback for the whole suite.
+//
+// Next loads `.env` for every NODE_ENV, so real Upstash credentials there point
+// the tests at the live store: counters survive between runs behind a 15-minute
+// window (making any assertion about limits flaky), and a test run consumes
+// real quota and writes real keys.
+//
+// Deleting the variables here does not work — `src/lib/db.ts` calls
+// `dotenv.config()` at import time, which repopulates them from `.env` after
+// this file runs. Setting a flag does work, because dotenv never overwrites a
+// key that already exists.
+//
+// The Redis path is covered in rate-limit.test.ts, which manipulates these
+// variables directly rather than calling out to a network.
+process.env.RATE_LIMIT_FORCE_MEMORY = '1';
+
 // jsdom lacks these web/Node globals that some modules (e.g. jose) rely on.
 if (typeof global.TextEncoder === 'undefined') {
   global.TextEncoder = TextEncoder;

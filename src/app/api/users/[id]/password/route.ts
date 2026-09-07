@@ -8,6 +8,7 @@ import { requireAuth, getJwtSecret, BCRYPT_COST } from '@/lib/auth';
 import { getCurrentTenantId } from '@/lib/tenant-context';
 import { passwordSchema } from '@/lib/validations';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
+import { logger } from '@/lib/logger';
 
 const changePasswordSchema = z
   .object({
@@ -72,7 +73,13 @@ export const PATCH = requireAuth(async (request: NextRequest, authUser) => {
 
     const user = await db.user.findFirst({
       where: { id: authUser.id, tenantId },
-      select: { id: true, email: true, role: true, tenantId: true, passwordHash: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        tenantId: true,
+        passwordHash: true,
+      },
     });
 
     if (!user) {
@@ -120,15 +127,10 @@ export const PATCH = requireAuth(async (request: NextRequest, authUser) => {
       .setExpirationTime('24h')
       .sign(getJwtSecret());
 
-    console.log(
-      JSON.stringify({
-        level: 'info',
-        msg: 'password.changed',
-        userId: user.id,
-        tenantId: user.tenantId,
-        timestamp: passwordChangedAt.toISOString(),
-      })
-    );
+    logger.warn('auth.password_changed', {
+      userId: user.id,
+      tenantId: user.tenantId,
+    });
 
     const response = NextResponse.json({
       success: true,

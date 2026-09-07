@@ -6,6 +6,7 @@ import { getTenantFromHostname } from '@/lib/tenant';
 import { userSchema, passwordSchema } from '@/lib/validations';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 
 const registerSchema = userSchema
   .extend({
@@ -93,12 +94,7 @@ export async function POST(request: NextRequest) {
     const userResponse = { ...user };
     delete (userResponse as { passwordHash?: string }).passwordHash;
 
-    // Log registration for security monitoring (no PII).
-    console.log('User registration:', {
-      userId: user.id,
-      tenantId: user.tenantId,
-      timestamp: new Date().toISOString(),
-    });
+    logger.info('auth.register', { userId: user.id, tenantId: user.tenantId });
 
     return SecurityHeaders.applyHeaders(
       NextResponse.json({

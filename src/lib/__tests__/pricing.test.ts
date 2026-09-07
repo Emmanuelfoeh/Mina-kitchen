@@ -313,7 +313,10 @@ describe('priceOrderLines — rejects what the menu does not allow', () => {
   it.each([0, -1, 1.5, MAX_LINE_QUANTITY + 1])(
     'rejects quantity %p',
     async quantity => {
-      await expectReject({ quantity, customizations: REQUIRED }, 'INVALID_QUANTITY');
+      await expectReject(
+        { quantity, customizations: REQUIRED },
+        'INVALID_QUANTITY'
+      );
     }
   );
 
@@ -331,10 +334,9 @@ describe('priceOrderLines — the property that matters', () => {
     await fc.assert(
       fc.asyncProperty(
         fc.integer({ min: 1, max: MAX_LINE_QUANTITY }),
-        fc.array(
-          fc.constantFrom('opt_chicken', 'opt_beef', 'opt_goat'),
-          { maxLength: 2 }
-        ),
+        fc.array(fc.constantFrom('opt_chicken', 'opt_beef', 'opt_goat'), {
+          maxLength: 2,
+        }),
         async (quantity, meats) => {
           findMany.mockResolvedValue([jollof(), plantain()]);
           const line = await price({
@@ -361,10 +363,7 @@ describe('priceOrderLines — the property that matters', () => {
 });
 
 describe('computeTotals', () => {
-  const lines = [
-    { totalPriceCents: 1800 },
-    { totalPriceCents: 1300 },
-  ] as never;
+  const lines = [{ totalPriceCents: 1800 }, { totalPriceCents: 1300 }] as never;
 
   it('applies tax to the subtotal and adds the delivery fee', () => {
     const t = computeTotals({ lines, deliveryType: 'DELIVERY' });
@@ -419,9 +418,9 @@ describe('customizationKey', () => {
   });
 
   it('distinguishes genuinely different selections', () => {
-    expect(customizationKey([{ customizationId: 'a', optionIds: ['x'] }])).not.toBe(
-      customizationKey([{ customizationId: 'a', optionIds: ['y'] }])
-    );
+    expect(
+      customizationKey([{ customizationId: 'a', optionIds: ['x'] }])
+    ).not.toBe(customizationKey([{ customizationId: 'a', optionIds: ['y'] }]));
   });
 
   it('treats no selections and an empty list alike', () => {

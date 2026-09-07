@@ -5,7 +5,11 @@ import { getCurrentTenantId } from '@/lib/tenant-context';
 import { userSchema } from '@/lib/validations';
 import { z } from 'zod';
 
-const updateUserSchema = userSchema.partial().omit({ role: true });
+// role and isVerified are server-controlled: a customer could otherwise
+// mark their own account verified by including the field.
+const updateUserSchema = userSchema
+  .partial()
+  .omit({ role: true, isVerified: true });
 
 export const PATCH = requireAuth(async (request: NextRequest, authUser) => {
   try {

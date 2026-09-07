@@ -61,12 +61,7 @@ export function SimpleProductGallery({
               target.src = fallbackImage;
             }
           }}
-          onLoad={() => {
-            console.log(
-              'Image loaded successfully:',
-              displayImages[selectedImageIndex]
-            );
-          }}
+          onLoad={() => {}}
         />
 
         {/* Navigation Arrows - Only show if multiple images */}

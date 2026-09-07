@@ -96,7 +96,11 @@ export async function seedFixtures(): Promise<Fixtures> {
     });
 
   const customer = await mkUser('customer@example.com', 'CUSTOMER', tenant.id);
-  const otherCustomer = await mkUser('other@example.com', 'CUSTOMER', tenant.id);
+  const otherCustomer = await mkUser(
+    'other@example.com',
+    'CUSTOMER',
+    tenant.id
+  );
   const admin = await mkUser('admin@example.com', 'ADMIN', tenant.id);
 
   const address = await db.address.create({

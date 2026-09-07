@@ -25,6 +25,9 @@ import { RelatedItems, RelatedPackages } from '@/components/ui/related-items';
 import { PackagePageSkeleton } from '@/components/ui/detail-page-skeleton';
 import { PackageAnalyticsWrapper } from '@/components/analytics/package-analytics-wrapper';
 import type { Package, MenuItem } from '@/types';
+import { db } from '@/lib/db';
+import { getCurrentTenantId } from '@/lib/tenant-context';
+import { logger } from '@/lib/logger';
 
 interface PackagePageProps {
   params: {
@@ -75,29 +78,44 @@ async function getAllPackages(): Promise<Package[]> {
 // Fetch all menu items
 async function getAllMenuItems(): Promise<MenuItem[]> {
   try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/menu/items`,
-      { cache: 'no-store' }
-    );
+    // Query directly rather than fetching our own API over HTTP. The self-fetch
+    // guessed a base URL from NEXT_PUBLIC_BASE_URL (defaulting to localhost:3000),
+    // so it failed on every build — the log carried "Error fetching packages:
+    // fetch failed" — and it could not resolve the tenant from a request host
+    // anyway.
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) return [];
 
-    if (!response.ok) {
-      return [];
-    }
+    const items = await db.menuItem.findMany({
+      where: { tenantId, status: 'ACTIVE' },
+      include: { category: true },
+      orderBy: { name: 'asc' },
+    });
 
-    const data = await response.json();
-    return data.success ? data.data : [];
+    return items.map(item => ({
+      ...item,
+      basePrice: Number(item.basePrice),
+      image: item.image || '/placeholder-food.svg',
+      images: item.image ? [item.image] : ['/placeholder-food.svg'],
+      tags: item.tags ? JSON.parse(item.tags) : [],
+      status: item.status.toLowerCase(),
+      customizations: [],
+    })) as unknown as MenuItem[];
   } catch (error) {
-    console.error('Error fetching menu items:', error);
+    logger.error('packages.menu_items_failed', error);
     return [];
   }
 }
 
-// Generate static params for all packages
+/**
+ * Nothing is prerendered at build time.
+ *
+ * Which package a slug refers to depends on the tenant, resolved from the
+ * request host — unavailable during the build. Prerendering one page per slug
+ * across all tenants would serve one store's package on another's domain.
+ */
 export async function generateStaticParams() {
-  const packages = await getAllPackages();
-  return packages.map(pkg => ({
-    slug: pkg.slug || generateSlug(pkg.name),
-  }));
+  return [];
 }
 
 // Generate metadata for SEO

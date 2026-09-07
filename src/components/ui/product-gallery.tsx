@@ -81,9 +81,7 @@ export function ProductGallery({
             fill
             priority={selectedImageIndex === 0}
             className="object-cover"
-            onLoad={() => {
-              console.log('Image loaded:', displayImages[selectedImageIndex]);
-            }}
+            onLoad={() => {}}
             onError={() => {
               console.error(
                 'Image failed to load:',

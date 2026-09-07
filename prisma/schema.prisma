@@ -50,8 +50,38 @@ model Tenant {
   orders         Order[]
   carts          Cart[]
   subscriptions  Subscription[]
+  inquiries      Inquiry[]
 
   @@map("tenants")
+}
+
+/// A message sent through the public contact form.
+///
+/// Persisted as well as emailed: mail delivery is best-effort, and an enquiry
+/// that only ever existed as an email is lost when sending fails.
+model Inquiry {
+  id        String        @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  message   String
+  status    InquiryStatus @default(NEW)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@map("inquiries")
+}
+
+enum InquiryStatus {
+  NEW
+  READ
+  RESPONDED
+  ARCHIVED
 }
 
 // User and Authentication Models

@@ -514,7 +514,6 @@ export const performanceMonitor = {
 
     const renderTime = endTime - startTime;
     PerformanceMonitor.recordMetric(`${componentName}_Render`, renderTime);
-    console.log(`${componentName} render time: ${renderTime}ms`);
     return result;
   },
 
@@ -526,7 +525,6 @@ export const performanceMonitor = {
       img.onload = () => {
         const loadTime = performance.now() - startTime;
         PerformanceMonitor.recordMetric('Image_Load', loadTime);
-        console.log(`Image load time for ${src}: ${loadTime}ms`);
         resolve(loadTime);
       };
 
@@ -694,7 +692,6 @@ export function reportWebVitals(metric: WebVitalMetric) {
   PerformanceMonitor.recordMetric(metric.name, metric.value);
 
   if (process.env.NODE_ENV === 'development') {
-    console.log(`${metric.name}: ${metric.value}`);
   }
 
   // Send to analytics in production
@@ -727,12 +724,7 @@ export const bundleAnalyzer = {
     ) {
       const analysis = BundleAnalyzer.analyzeBundleSize();
       console.group('Bundle Analysis');
-      console.log(
-        `Total estimated size: ${(analysis.totalEstimatedSize / 1024).toFixed(2)} KB`
-      );
-      analysis.scripts.forEach(script => {
-        console.log(`Script: ${script.src}`);
-      });
+      analysis.scripts.forEach(script => {});
       console.groupEnd();
     }
   },
@@ -740,9 +732,6 @@ export const bundleAnalyzer = {
   // Analyze component bundle impact
   analyzeComponent(componentName: string, size: number) {
     if (process.env.NODE_ENV === 'development') {
-      console.log(
-        `Component ${componentName} estimated size: ${(size / 1024).toFixed(2)} KB`
-      );
       PerformanceMonitor.recordMetric(`${componentName}_Bundle_Size`, size);
     }
   },

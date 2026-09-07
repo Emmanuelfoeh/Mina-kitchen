@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { z } from 'zod';
 import { requireAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentTenantId } from '@/lib/tenant-context';
 import { NotificationService } from '@/lib/notifications';
+import { parsePagination, parseSort, paginationMeta } from '@/lib/query-params';
 
 type OrderStatus =
   | 'PENDING'
@@ -13,6 +15,14 @@ type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
+const SORTABLE_FIELDS = [
+  'createdAt',
+  'updatedAt',
+  'orderNumber',
+  'total',
+  'status',
+] as const;
+
 export const GET = requireAdmin(async (request: NextRequest) => {
   try {
     const tenantId = await getCurrentTenantId();
@@ -21,14 +31,13 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     }
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '20');
+    const pagination = parsePagination(searchParams, 20);
+    const { limit, skip } = pagination;
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || '';
-    const sortBy = searchParams.get('sortBy') || 'createdAt';
-    const sortOrder = searchParams.get('sortOrder') || 'desc';
-
-    const skip = (page - 1) * limit;
+    // Only these columns may be sorted on; anything else fell through to
+    // Prisma as an unknown field and surfaced as a 500.
+    const sort = parseSort(searchParams, SORTABLE_FIELDS, 'createdAt');
 
     // Build where clause with tenant filter
     const where: {
@@ -107,29 +116,18 @@ export const GET = requireAdmin(async (request: NextRequest) => {
           },
           deliveryAddress: true,
         },
-        orderBy: {
-          [sortBy]: sortOrder as 'asc' | 'desc',
-        },
+        orderBy: { [sort.field]: sort.order },
         skip,
         take: limit,
       }),
       db.order.count({ where }),
     ]);
 
-    const totalPages = Math.ceil(totalCount / limit);
-
     return NextResponse.json({
       success: true,
       data: {
         orders,
-        pagination: {
-          page,
-          limit,
-          totalCount,
-          totalPages,
-          hasNext: page < totalPages,
-          hasPrev: page > 1,
-        },
+        pagination: paginationMeta(pagination, totalCount),
       },
     });
   } catch (error) {
@@ -144,6 +142,40 @@ export const GET = requireAdmin(async (request: NextRequest) => {
   }
 });
 
+const bulkUpdateSchema = z.object({
+  orderIds: z
+    .array(z.string().min(1))
+    .min(1, 'At least one order is required')
+    .max(100, 'Too many orders in one update'),
+  status: z.enum([
+    'PENDING',
+    'CONFIRMED',
+    'PREPARING',
+    'READY',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+    'CANCELLED',
+  ]),
+  bulkAction: z.literal(true),
+});
+
+/**
+ * Which statuses an order may move to from where it is.
+ *
+ * Without this an order could be pushed from DELIVERED back to PENDING, which
+ * no kitchen workflow allows and which re-triggers customer notifications.
+ * DELIVERED and CANCELLED are terminal.
+ */
+const ALLOWED_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['PREPARING', 'CANCELLED'],
+  PREPARING: ['READY', 'CANCELLED'],
+  READY: ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'CANCELLED'],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
 export const PATCH = requireAdmin(async (request: NextRequest) => {
   try {
     const tenantId = await getCurrentTenantId();
@@ -152,84 +184,102 @@ export const PATCH = requireAdmin(async (request: NextRequest) => {
     }
 
     const body = await request.json();
-    const { orderIds, status, bulkAction } = body;
+    const { orderIds, status } = bulkUpdateSchema.parse(body);
 
-    if (bulkAction && orderIds && Array.isArray(orderIds)) {
-      // Get orders before update to check for status changes
-      const ordersBeforeUpdate = await db.order.findMany({
-        where: {
-          id: {
-            in: orderIds,
-          },
-          tenantId,
-        },
-        include: {
-          customer: {
-            select: {
-              name: true,
-              email: true,
-            },
-          },
-          deliveryAddress: true,
-        },
-      });
+    // Read the current state first: it decides which orders may move and who
+    // needs telling.
+    const ordersBeforeUpdate = await db.order.findMany({
+      where: { id: { in: orderIds }, tenantId },
+      include: {
+        customer: { select: { name: true, email: true } },
+        deliveryAddress: true,
+      },
+    });
 
-      // Bulk update orders
-      const updatedOrders = await db.order.updateMany({
-        where: {
-          id: {
-            in: orderIds,
-          },
-          tenantId,
-        },
-        data: {
-          status: status as OrderStatus,
-          updatedAt: new Date(),
-        },
-      });
+    // Split into movable and not, rather than failing the whole batch — an
+    // admin selecting twenty orders should not be blocked by one already
+    // delivered.
+    const movable = ordersBeforeUpdate.filter(
+      order =>
+        order.status !== status &&
+        ALLOWED_TRANSITIONS[order.status as OrderStatus].includes(status)
+    );
+    const rejected = ordersBeforeUpdate.filter(
+      order => order.status !== status && !movable.includes(order)
+    );
 
-      // Send notifications for status changes
-      for (const order of ordersBeforeUpdate) {
-        if (order.status !== status) {
-          try {
-            await NotificationService.sendOrderStatusNotification({
+    const updatedOrders = movable.length
+      ? await db.order.updateMany({
+          where: { id: { in: movable.map(o => o.id) }, tenantId },
+          data: { status, updatedAt: new Date() },
+        })
+      : { count: 0 };
+
+    // Notifications go out after the response. Sending them inline meant one
+    // awaited Resend call per order in sequence — a hundred-order update made
+    // a hundred serial network calls and exceeded the function timeout, after
+    // the rows had already been written.
+    if (movable.length) {
+      after(async () => {
+        const results = await Promise.allSettled(
+          movable.map(order =>
+            NotificationService.sendOrderStatusNotification({
               orderId: order.id,
               orderNumber: order.orderNumber,
               customerEmail: order.customer.email,
               customerName: order.customer.name,
-              status: status,
+              status,
               estimatedDelivery: order.estimatedDelivery || undefined,
               deliveryAddress: order.deliveryAddress || undefined,
-            });
-          } catch (notificationError) {
-            console.error(
-              `Failed to send notification for order ${order.orderNumber}:`,
-              notificationError
-            );
-            // Continue with other notifications even if one fails
-          }
+            })
+          )
+        );
+
+        const failed = results.filter(r => r.status === 'rejected').length;
+        if (failed) {
+          console.error(
+            JSON.stringify({
+              level: 'error',
+              msg: 'bulk_status_notifications_failed',
+              failed,
+              total: movable.length,
+            })
+          );
         }
-      }
-
-      // TODO: Log admin actions for audit trail
-
-      return NextResponse.json({
-        success: true,
-        data: {
-          updatedCount: updatedOrders.count,
-        },
-        message: `Successfully updated ${updatedOrders.count} orders`,
       });
     }
 
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Invalid bulk action request',
+    // TODO: Log admin actions for audit trail
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        updated: updatedOrders.count,
+        updatedCount: updatedOrders.count,
+        skipped: rejected.map(order => ({
+          id: order.id,
+          orderNumber: order.orderNumber,
+          status: order.status,
+          reason: `Cannot move from ${order.status} to ${status}`,
+        })),
       },
-      { status: 400 }
-    );
+      message:
+        rejected.length > 0
+          ? `Updated ${updatedOrders.count} orders; ${rejected.length} could not move to ${status}.`
+          : `Successfully updated ${updatedOrders.count} orders`,
+    });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Invalid bulk action request',
+          details: error.issues,
+        },
+        { status: 400 }
+      );
+    }
+
     console.error('Admin orders update error:', error);
     return NextResponse.json(
       {

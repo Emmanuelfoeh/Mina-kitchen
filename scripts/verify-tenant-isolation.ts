@@ -16,6 +16,9 @@
  *   curl -s -H 'Host: iso-test-a.localhost'  localhost:3000/api/menu/items
  *   curl -s -H 'Host: iso-test-b.localhost'  localhost:3000/api/menu/items
  */
+// Standalone script: load .env itself. `@/lib/db` no longer does it.
+import 'dotenv/config';
+
 import { db } from '../src/lib/db';
 
 const KEEP = process.argv.includes('--keep');
@@ -171,7 +174,7 @@ async function main() {
     )?.id === A.user.id
   );
   check(
-    "order for A is not visible under B",
+    'order for A is not visible under B',
     (await db.order.findFirst({
       where: { id: A.order.id, tenantId: tB.id },
     })) === null
@@ -179,7 +182,7 @@ async function main() {
 
   // Same names coexist across tenants (compound-unique keys include tenantId)
   check(
-    "identical category name exists in both tenants as distinct rows",
+    'identical category name exists in both tenants as distinct rows',
     A.category.name === B.category.name && A.category.id !== B.category.id
   );
   check(

@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 import { generateSlug } from '@/lib/utils';
+import { parsePagination, paginationMeta } from '@/lib/query-params';
 
 const packageSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -64,13 +65,11 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     }
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '50');
+    const pagination = parsePagination(searchParams, 50);
+    const { limit, skip } = pagination;
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || '';
     const type = searchParams.get('type') || '';
-
-    const skip = (page - 1) * limit;
 
     // Build where clause with tenant filter
     const where: {
@@ -123,8 +122,6 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       db.package.count({ where }),
     ]);
 
-    const totalPages = Math.ceil(totalCount / limit);
-
     // Transform packages to match frontend expectations
     const transformedPackages = packages.map(
       (pkg: (typeof packages)[number]) => ({
@@ -151,14 +148,7 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       success: true,
       data: {
         packages: transformedPackages,
-        pagination: {
-          page,
-          limit,
-          totalCount,
-          totalPages,
-          hasNext: page < totalPages,
-          hasPrev: page > 1,
-        },
+        pagination: paginationMeta(pagination, totalCount),
       },
     });
   } catch (error) {

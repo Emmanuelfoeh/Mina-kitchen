@@ -35,8 +35,12 @@ export interface RateLimitResult {
  * Accept either.
  */
 function readRedisConfig(): { url: string; token: string } | null {
-  const url =
-    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  // Escape hatch for the test suite: `.env` is loaded for every NODE_ENV, so
+  // without this a developer's real Upstash credentials would make tests hit
+  // the live store — flaky assertions, and real quota consumed.
+  if (process.env.RATE_LIMIT_FORCE_MEMORY === '1') return null;
+
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
   const token =
     process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 

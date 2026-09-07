@@ -72,7 +72,6 @@ export const bundleConfig = {
 // Performance monitoring for code splitting
 export function trackComponentLoad(componentName: string, loadTime: number) {
   if (process.env.NODE_ENV === 'development') {
-    console.log(`Component ${componentName} loaded in ${loadTime}ms`);
   }
 
   // Send to analytics in production

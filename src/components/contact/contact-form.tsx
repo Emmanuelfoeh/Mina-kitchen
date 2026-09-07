@@ -21,21 +21,49 @@ export function ContactForm() {
     e.preventDefault();
     setIsSubmitting(true);
 
-    // Simulate form submission
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    try {
+      // This used to be a one-second setTimeout followed by an unconditional
+      // success toast — the message never left the browser.
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.fullName,
+          email: formData.email,
+          subject: formData.subject,
+          message: formData.message,
+        }),
+      });
 
-    // Reset form
-    setFormData({
-      fullName: '',
-      email: '',
-      subject: '',
-      message: '',
-    });
+      const result = await response.json();
 
-    setIsSubmitting(false);
-    toast.success(
-      "Message sent successfully! We'll get back to you within 24 hours."
-    );
+      if (!response.ok || !result.success) {
+        const detail = result.details?.[0]?.message as string | undefined;
+        throw new Error(
+          detail || result.error || 'Could not send your message'
+        );
+      }
+
+      setFormData({
+        fullName: '',
+        email: '',
+        subject: '',
+        message: '',
+      });
+
+      toast.success(
+        "Message sent successfully! We'll get back to you within 24 hours."
+      );
+    } catch (error) {
+      toast.error('Message not sent', {
+        description:
+          error instanceof Error
+            ? error.message
+            : 'Please try again, or email us directly.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleChange = (field: string, value: string) => {

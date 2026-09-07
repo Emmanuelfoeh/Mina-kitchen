@@ -159,6 +159,21 @@ export const PATCH = requireAdmin(
         );
       }
 
+      // A moved item must land in a category owned by the same tenant.
+      if (validatedData.categoryId) {
+        const category = await db.menuCategory.findFirst({
+          where: { id: validatedData.categoryId, tenantId },
+          select: { id: true },
+        });
+
+        if (!category) {
+          return NextResponse.json(
+            { error: 'Category not found' },
+            { status: 400 }
+          );
+        }
+      }
+
       // Apply the customization replacement and the item update atomically so
       // a mid-update failure can never leave the item without its options.
       const updatedItem = await db.$transaction(

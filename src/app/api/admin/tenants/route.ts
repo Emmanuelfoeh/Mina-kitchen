@@ -3,21 +3,82 @@ import type { Prisma } from '@prisma/client';
 import { requireSuperAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { z } from 'zod';
+import {
+  parsePagination,
+  paginationMeta,
+  safeJsonParse,
+} from '@/lib/query-params';
+
+/**
+ * Subdomains the platform needs for itself, or that would break mail and TLS
+ * for the apex domain if a tenant claimed them.
+ */
+const RESERVED_SUBDOMAINS = new Set([
+  'www',
+  'api',
+  'admin',
+  'app',
+  'mail',
+  'smtp',
+  'imap',
+  'pop',
+  'ftp',
+  'ns',
+  'ns1',
+  'ns2',
+  'mx',
+  'cdn',
+  'static',
+  'assets',
+  'blog',
+  'help',
+  'support',
+  'status',
+  'docs',
+  'dashboard',
+  'billing',
+  'account',
+  'accounts',
+  'auth',
+  'login',
+  'test',
+  'staging',
+  'dev',
+  'default',
+]);
+
+/** #rrggbb only — the value is written into a CSS custom property. */
+const hexColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a hex colour like #FF6B35');
 
 const tenantSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   subdomain: z
     .string()
     .min(3, 'Subdomain must be at least 3 characters')
+    .max(63, 'Subdomain too long')
     .regex(
       /^[a-z0-9-]+$/,
       'Subdomain can only contain lowercase letters, numbers, and hyphens'
-    ),
-  customDomain: z.string().optional(),
-  logo: z.string().optional(),
-  primaryColor: z.string().default('#FF6B35'),
-  secondaryColor: z.string().default('#004E89'),
-  accentColor: z.string().default('#F7931E'),
+    )
+    .refine(value => !value.startsWith('-') && !value.endsWith('-'), {
+      message: 'Subdomain cannot start or end with a hyphen',
+    })
+    .refine(value => !RESERVED_SUBDOMAINS.has(value), {
+      message: 'That subdomain is reserved',
+    }),
+  customDomain: z
+    .string()
+    .regex(
+      /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i,
+      'Must be a hostname like shop.example.com'
+    )
+    .optional(),
+  logo: z.string().url('Logo must be a URL').optional(),
+  primaryColor: hexColor.default('#FF6B35'),
+  secondaryColor: hexColor.default('#004E89'),
+  accentColor: hexColor.default('#F7931E'),
   businessEmail: z.string().email('Invalid email'),
   businessPhone: z.string().min(1, 'Phone is required'),
   description: z.string().optional(),
@@ -35,13 +96,11 @@ const tenantSchema = z.object({
 export const GET = requireSuperAdmin(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '20');
+    const pagination = parsePagination(searchParams, 20);
+    const { limit, skip } = pagination;
     const search = searchParams.get('search') || '';
     const status = searchParams.get('status') || '';
     const plan = searchParams.get('plan') || '';
-
-    const skip = (page - 1) * limit;
 
     // Build where clause
     const where: Prisma.TenantWhereInput = {};
@@ -81,23 +140,14 @@ export const GET = requireSuperAdmin(async (request: NextRequest) => {
       db.tenant.count({ where }),
     ]);
 
-    const totalPages = Math.ceil(totalCount / limit);
-
     return NextResponse.json({
       success: true,
       data: {
         tenants: tenants.map(tenant => ({
           ...tenant,
-          settings: JSON.parse(tenant.settings),
+          settings: safeJsonParse(tenant.settings, {}),
         })),
-        pagination: {
-          page,
-          limit,
-          totalCount,
-          totalPages,
-          hasNext: page < totalPages,
-          hasPrev: page > 1,
-        },
+        pagination: paginationMeta(pagination, totalCount),
       },
     });
   } catch (error) {
@@ -163,7 +213,7 @@ export const POST = requireSuperAdmin(async (request: NextRequest) => {
       success: true,
       data: {
         ...tenant,
-        settings: JSON.parse(tenant.settings),
+        settings: safeJsonParse(tenant.settings, {}),
       },
       message: 'Tenant created successfully',
     });

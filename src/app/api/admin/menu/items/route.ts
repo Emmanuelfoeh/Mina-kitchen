@@ -5,6 +5,7 @@ import { getCurrentTenantId } from '@/lib/tenant-context';
 import { generateUniqueSlug } from '@/lib/slug';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { parsePagination, paginationMeta } from '@/lib/query-params';
 
 const menuItemSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -59,13 +60,11 @@ export const GET = requireAdmin(async (request: NextRequest) => {
     }
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '50');
+    const pagination = parsePagination(searchParams, 50);
+    const { limit, skip } = pagination;
     const search = searchParams.get('search') || '';
     const categoryId = searchParams.get('categoryId') || '';
     const status = searchParams.get('status') || '';
-
-    const skip = (page - 1) * limit;
 
     // Build where clause with tenant filter
     const where: Prisma.MenuItemWhereInput = {
@@ -107,20 +106,11 @@ export const GET = requireAdmin(async (request: NextRequest) => {
       db.menuItem.count({ where }),
     ]);
 
-    const totalPages = Math.ceil(totalCount / limit);
-
     return NextResponse.json({
       success: true,
       data: {
         items,
-        pagination: {
-          page,
-          limit,
-          totalCount,
-          totalPages,
-          hasNext: page < totalPages,
-          hasPrev: page > 1,
-        },
+        pagination: paginationMeta(pagination, totalCount),
       },
     });
   } catch (error) {
@@ -142,6 +132,21 @@ export const POST = requireAdmin(async (request: NextRequest) => {
 
     const body = await request.json();
     const validatedData = menuItemSchema.parse(body);
+
+    // The category must belong to this tenant. Without the check an admin of
+    // one store could attach an item to another store's category — the single
+    // cross-tenant reference the rest of the isolation work prevents.
+    const category = await db.menuCategory.findFirst({
+      where: { id: validatedData.categoryId, tenantId },
+      select: { id: true },
+    });
+
+    if (!category) {
+      return NextResponse.json(
+        { error: 'Category not found' },
+        { status: 400 }
+      );
+    }
 
     // The slug is the item's public URL identity. It is set once, here, and
     // deliberately not regenerated on rename so existing links keep working.

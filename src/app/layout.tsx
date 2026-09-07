@@ -21,6 +21,7 @@ import {
   generateWebsiteSchema,
 } from '@/lib/metadata';
 import { getRequestBaseUrl } from '@/lib/tenant-metadata';
+import { getCurrentTenant } from '@/lib/tenant-context';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { TenantProvider } from '@/components/tenant/tenant-provider';
@@ -39,30 +40,27 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  // Resolve the tenant's own host so canonical/OG/metadataBase are correct
-  // per tenant instead of all pointing at a single hardcoded domain.
-  const baseUrl = await getRequestBaseUrl();
+  // Title, description and OG image come from the tenant being served. This
+  // was hardcoded to one restaurant, so every store on the platform shipped
+  // "Mina Kitchen — Authentic African Cuisine in Toronto" as its own title.
+  const [baseUrl, tenant] = await Promise.all([
+    getRequestBaseUrl(),
+    getCurrentTenant(),
+  ]);
+
+  const name = tenant?.name ?? 'Mina Kitchen';
+  const description =
+    tenant?.description ??
+    `Order online from ${name}. Fresh ingredients, bold flavours, delivered to your door.`;
+
   return buildMetadata({
-    title: 'Mina Kitchen - Authentic African Cuisine in Toronto',
-    description:
-      'Order authentic West African dishes online. Experience traditional Jollof rice, Egusi soup, Suya, and more. Fresh ingredients, bold flavors, delivered to your door in Toronto and GTA.',
-    keywords: [
-      'African food Toronto',
-      'West African cuisine',
-      'Jollof rice delivery',
-      'Nigerian food Toronto',
-      'Ghanaian food',
-      'African restaurant',
-      'Egusi soup',
-      'Suya Toronto',
-      'authentic African food',
-      'food delivery Toronto',
-      'meal packages',
-      'African catering',
-    ],
+    title: name,
+    description,
+    keywords: [name, 'food delivery', 'online ordering', 'restaurant'],
     url: '/',
     type: 'website',
     baseUrl,
+    ...(tenant?.logo ? { image: tenant.logo } : {}),
   });
 }
 
@@ -71,8 +69,18 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const organizationSchema = generateOrganizationSchema();
-  const websiteSchema = generateWebsiteSchema();
+  const [baseUrl, tenant] = await Promise.all([
+    getRequestBaseUrl(),
+    getCurrentTenant(),
+  ]);
+
+  // Structured data describes the store actually being served. Emitted only
+  // when the tenant resolves — publishing another restaurant's address and
+  // founder to search engines is worse than publishing none.
+  const organizationSchema = tenant
+    ? generateOrganizationSchema(tenant, baseUrl)
+    : null;
+  const websiteSchema = tenant ? generateWebsiteSchema(tenant, baseUrl) : null;
 
   // Middleware mints a nonce per response and names it in the CSP. Every
   // inline script below has to carry it or the browser will refuse to run it
@@ -84,20 +92,24 @@ export default async function RootLayout({
       <head>
         <AnalyticsScript nonce={nonce} />
         {/* Structured Data */}
-        <script
-          type="application/ld+json"
-          nonce={nonce}
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(organizationSchema),
-          }}
-        />
-        <script
-          type="application/ld+json"
-          nonce={nonce}
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(websiteSchema),
-          }}
-        />
+        {organizationSchema && (
+          <script
+            type="application/ld+json"
+            nonce={nonce}
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(organizationSchema),
+            }}
+          />
+        )}
+        {websiteSchema && (
+          <script
+            type="application/ld+json"
+            nonce={nonce}
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(websiteSchema),
+            }}
+          />
+        )}
         {/* Preconnect to external domains */}
         <link rel="preconnect" href="https://images.unsplash.com" />
         <link rel="preconnect" href="https://lh3.googleusercontent.com" />

@@ -17,6 +17,7 @@ import {
 } from '@/lib/pricing';
 import { generateOrderNumber } from '@/lib/validations';
 import { z } from 'zod';
+import { logger } from '@/lib/logger';
 
 /**
  * The order input surface: only what the client legitimately knows.
@@ -326,14 +327,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Log order creation for security monitoring
-    console.log('Order created:', {
+    logger.info('order.created', {
       orderId: order.id,
       orderNumber: order.orderNumber,
       customerId: order.customerId,
-      total: order.total,
-      timestamp: new Date().toISOString(),
-      ip: request.headers.get('x-forwarded-for') || 'unknown',
+      totalCents: totals.totalCents,
     });
 
     // Send order confirmation notification

@@ -1,3 +1,4 @@
+import type { Tenant } from '@/types';
 import { Metadata } from 'next';
 
 export interface SEOConfig {
@@ -122,50 +123,47 @@ export function generateMetadata(config: SEOConfig): Metadata {
 }
 
 // Structured Data Generators
-export function generateOrganizationSchema() {
+/**
+ * Restaurant structured data for the tenant being served.
+ *
+ * Everything was previously hardcoded to one restaurant — name, postal address,
+ * phone, founder, social profiles — so on a white-label platform every store
+ * published Mina's address and "Chef Adebayo" as its founder to search engines.
+ *
+ * Fields a tenant has not configured are omitted rather than filled in with a
+ * default: no address at all is correct, someone else's address is not.
+ */
+export function generateOrganizationSchema(
+  tenant: Tenant,
+  baseUrl: string
+): Record<string, unknown> {
+  const settings = tenant.settings ?? {};
+
   return {
     '@context': 'https://schema.org',
     '@type': 'Restaurant',
-    name: 'Mina Kitchen',
-    alternateName: "Chef's Kitchen",
-    description:
-      'Authentic West African cuisine restaurant in Toronto, Canada, specializing in traditional dishes like Jollof rice, Egusi soup, and Suya.',
-    url: defaultConfig.siteUrl,
-    logo: `${defaultConfig.siteUrl}/images/logo.png`,
-    image: `${defaultConfig.siteUrl}/images/restaurant-hero.jpg`,
-    telephone: '+1-416-555-0123',
-    email: 'hello@minakitchen.ca',
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: '123 Culinary Ave',
-      addressLocality: 'Toronto',
-      addressRegion: 'ON',
-      postalCode: 'M5V 3A8',
-      addressCountry: 'CA',
-    },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: 43.6532,
-      longitude: -79.3832,
-    },
-    openingHours: ['Mo-Th 11:00-22:00', 'Fr-Sa 11:00-23:00', 'Su 12:00-21:00'],
-    servesCuisine: ['African', 'West African', 'Nigerian', 'Ghanaian'],
-    priceRange: '$$',
-    acceptsReservations: true,
+    name: tenant.name,
+    ...(tenant.description ? { description: tenant.description } : {}),
+    url: baseUrl,
+    ...(tenant.logo ? { logo: tenant.logo, image: tenant.logo } : {}),
+    ...(tenant.businessPhone ? { telephone: tenant.businessPhone } : {}),
+    ...(tenant.businessEmail ? { email: tenant.businessEmail } : {}),
+    ...(settings.address
+      ? { address: { '@type': 'PostalAddress', ...settings.address } }
+      : {}),
+    ...(settings.geo
+      ? { geo: { '@type': 'GeoCoordinates', ...settings.geo } }
+      : {}),
+    ...(settings.openingHours?.length
+      ? { openingHours: settings.openingHours }
+      : {}),
+    ...(settings.servesCuisine?.length
+      ? { servesCuisine: settings.servesCuisine }
+      : {}),
+    ...(settings.priceRange ? { priceRange: settings.priceRange } : {}),
     hasDeliveryService: true,
     hasTakeawayService: true,
-    paymentAccepted: ['Cash', 'Credit Card', 'Debit Card'],
-    currenciesAccepted: 'CAD',
-    founder: {
-      '@type': 'Person',
-      name: 'Chef Adebayo',
-      jobTitle: 'Executive Chef',
-    },
-    sameAs: [
-      'https://www.facebook.com/minakitchen',
-      'https://www.instagram.com/minakitchen',
-      'https://twitter.com/minakitchen',
-    ],
+    ...(settings.socialLinks?.length ? { sameAs: settings.socialLinks } : {}),
   };
 }
 
@@ -303,17 +301,20 @@ export function generateArticleSchema(article: {
   };
 }
 
-export function generateWebsiteSchema() {
+export function generateWebsiteSchema(
+  tenant: Tenant,
+  baseUrl: string
+): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: defaultConfig.siteName,
-    url: defaultConfig.siteUrl,
+    name: tenant.name,
+    url: baseUrl,
     potentialAction: {
       '@type': 'SearchAction',
       target: {
         '@type': 'EntryPoint',
-        urlTemplate: `${defaultConfig.siteUrl}/menu?search={search_term_string}`,
+        urlTemplate: `${baseUrl}/menu?search={search_term_string}`,
       },
       'query-input': 'required name=search_term_string',
     },

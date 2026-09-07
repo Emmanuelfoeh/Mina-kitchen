@@ -1,7 +1,4 @@
-import {
-  DELIVERY_FEE_CENTS,
-  PICKUP_FEE_CENTS,
-} from '../../lib/pricing-rates';
+import { DELIVERY_FEE_CENTS, PICKUP_FEE_CENTS } from '../../lib/pricing-rates';
 import {
   formatCurrency,
   formatDate,

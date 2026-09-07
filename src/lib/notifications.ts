@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { Resend } from 'resend';
+import { logger } from '@/lib/logger';
 
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'hello@minakitchen.ca';
 const CONTACT_PHONE = process.env.CONTACT_PHONE || '';
@@ -28,6 +29,16 @@ interface ConfirmationEmailOrder {
   items: Array<{ quantity: number; menuItem: { name: string } }>;
 }
 
+/** Escape a value before it is interpolated into an HTML email body. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export class NotificationService {
   /**
    * Send an email via Resend. When RESEND_API_KEY is not configured this is a
@@ -46,14 +57,10 @@ export class NotificationService {
       process.env.RESEND_FROM_EMAIL || "Mina's Kitchen <onboarding@resend.dev>";
 
     if (!apiKey) {
-      console.log(
-        JSON.stringify({
-          level: 'info',
-          msg: 'email.skipped (RESEND_API_KEY not set)',
-          to: message.to,
-          subject: message.subject,
-        })
-      );
+      logger.info('email.skipped', {
+        reason: 'RESEND_API_KEY not set',
+        subject: message.subject,
+      });
       return true;
     }
 
@@ -75,6 +82,64 @@ export class NotificationService {
       console.error('Failed to send email:', error);
       return false;
     }
+  }
+
+  /**
+   * Tell the store about a new contact-form enquiry.
+   *
+   * Values are escaped rather than trusted: they come from an unauthenticated
+   * public form, and this mail is read by staff.
+   */
+  static async sendInquiryNotification({
+    to,
+    inquiry,
+  }: {
+    to: string;
+    inquiry: {
+      id: string;
+      name: string;
+      email: string;
+      phone?: string;
+      subject: string;
+      message: string;
+    };
+  }): Promise<boolean> {
+    const name = escapeHtml(inquiry.name);
+    const email = escapeHtml(inquiry.email);
+    const phone = inquiry.phone ? escapeHtml(inquiry.phone) : '';
+    const subject = escapeHtml(inquiry.subject);
+    const message = escapeHtml(inquiry.message).replace(/\n/g, '<br>');
+
+    const html = `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+        <h2>New enquiry: ${subject}</h2>
+        <p><strong>From:</strong> ${name} &lt;${email}&gt;</p>
+        ${phone ? `<p><strong>Phone:</strong> ${phone}</p>` : ''}
+        <hr>
+        <p>${message}</p>
+        <hr>
+        <p style="color:#666;font-size:12px;">Reference: ${escapeHtml(inquiry.id)}</p>
+      </div>
+    `;
+
+    const text = [
+      `New enquiry: ${inquiry.subject}`,
+      `From: ${inquiry.name} <${inquiry.email}>`,
+      inquiry.phone ? `Phone: ${inquiry.phone}` : '',
+      '',
+      inquiry.message,
+      '',
+      `Reference: ${inquiry.id}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return this.sendEmail({
+      to,
+      subject: `New enquiry: ${inquiry.subject}`,
+      html,
+      text,
+    });
   }
 
   /**
@@ -209,12 +274,12 @@ export class NotificationService {
             
             <div class="content">
               <h2>${statusInfo.title}</h2>
-              <p>Hello ${data.customerName},</p>
+              <p>Hello ${escapeHtml(data.customerName)},</p>
               <p>${statusInfo.message}</p>
               
               <div class="order-info">
                 <h3>Order Details</h3>
-                <p><strong>Order Number:</strong> ${data.orderNumber}</p>
+                <p><strong>Order Number:</strong> ${escapeHtml(data.orderNumber)}</p>
                 <p><strong>Status:</strong> <span class="status-badge">${data.status.replace('_', ' ')}</span></p>
                 ${data.estimatedDelivery ? `<p><strong>Estimated Delivery:</strong> ${data.estimatedDelivery.toLocaleString()}</p>` : ''}
               </div>
@@ -257,16 +322,11 @@ export class NotificationService {
     try {
       // No notifications table yet — emit a structured audit line. This is the
       // seam to persist to a Notification model later.
-      console.log(
-        JSON.stringify({
-          level: 'info',
-          msg: 'notification',
-          orderId: notification.orderId,
-          type: notification.type,
-          status: notification.status,
-          timestamp: new Date().toISOString(),
-        })
-      );
+      logger.info('notification.sent', {
+        orderId: notification.orderId,
+        type: notification.type,
+        status: notification.status,
+      });
     } catch (error) {
       console.error('Failed to store notification:', error);
     }
@@ -365,13 +425,13 @@ export class NotificationService {
             </div>
             
             <div class="content">
-              <h2>Hello ${order.customer.name}! 👋</h2>
+              <h2>Hello ${escapeHtml(order.customer.name)}! 👋</h2>
               <p>We've received your order and we're excited to prepare your authentic African cuisine!</p>
               
               <div class="order-summary">
                 <h3>Order Summary</h3>
-                <p><strong>Order Number:</strong> ${order.orderNumber}</p>
-                <p><strong>Items:</strong> ${itemsList}</p>
+                <p><strong>Order Number:</strong> ${escapeHtml(order.orderNumber)}</p>
+                <p><strong>Items:</strong> ${escapeHtml(itemsList)}</p>
                 <p><strong>Order Type:</strong> ${order.deliveryType}</p>
                 ${order.scheduledFor ? `<p><strong>Scheduled For:</strong> ${new Date(order.scheduledFor).toLocaleString()}</p>` : ''}
                 <p class="total"><strong>Total: $${order.total.toFixed(2)}</strong></p>

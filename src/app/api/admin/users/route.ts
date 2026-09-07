@@ -5,6 +5,7 @@ import { getCurrentTenantId } from '@/lib/tenant-context';
 import { userSchema } from '@/lib/validations';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import { parsePagination, parseSort, paginationMeta } from '@/lib/query-params';
 
 const createUserSchema = userSchema.extend({
   password: z.string().min(8, 'Password must be at least 8 characters'),
@@ -18,6 +19,14 @@ const bulkUpdateSchema = z.object({
 });
 
 // GET /api/admin/users - List all users with pagination and filtering
+const SORTABLE_FIELDS = [
+  'createdAt',
+  'name',
+  'email',
+  'role',
+  'isVerified',
+] as const;
+
 export const GET = requireAuth(async (request: NextRequest, authUser) => {
   try {
     // Check if user is admin
@@ -34,15 +43,14 @@ export const GET = requireAuth(async (request: NextRequest, authUser) => {
     }
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '20');
+    const pagination = parsePagination(searchParams, 20);
+    const { limit, skip } = pagination;
     const search = searchParams.get('search') || '';
     const role = searchParams.get('role') || 'all';
     const status = searchParams.get('status') || 'all';
-    const sortBy = searchParams.get('sortBy') || 'createdAt';
-    const sortOrder = searchParams.get('sortOrder') || 'desc';
-
-    const skip = (page - 1) * limit;
+    // Only these columns may be sorted on; anything else fell through to
+    // Prisma as an unknown field and surfaced as a 500.
+    const sort = parseSort(searchParams, SORTABLE_FIELDS, 'createdAt');
 
     // Build where clause
     const where: {
@@ -81,9 +89,7 @@ export const GET = requireAuth(async (request: NextRequest, authUser) => {
         where,
         skip,
         take: limit,
-        orderBy: {
-          [sortBy]: sortOrder,
-        },
+        orderBy: { [sort.field]: sort.order },
         select: {
           id: true,
           email: true,
@@ -104,20 +110,11 @@ export const GET = requireAuth(async (request: NextRequest, authUser) => {
       db.user.count({ where }),
     ]);
 
-    const totalPages = Math.ceil(totalCount / limit);
-
     return NextResponse.json({
       success: true,
       data: {
         users,
-        pagination: {
-          page,
-          limit,
-          totalCount,
-          totalPages,
-          hasNext: page < totalPages,
-          hasPrev: page > 1,
-        },
+        pagination: paginationMeta(pagination, totalCount),
       },
     });
   } catch (error) {

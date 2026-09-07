@@ -2,14 +2,29 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSuperAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { z } from 'zod';
+import { safeJsonParse } from '@/lib/query-params';
+
+/** #rrggbb only — the value is written into a CSS custom property. */
+const hexColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a hex colour like #FF6B35');
 
 const tenantUpdateSchema = z.object({
   name: z.string().min(1).optional(),
-  customDomain: z.string().optional(),
+  customDomain: z
+    .string()
+    .regex(
+      /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i,
+      'Must be a hostname like shop.example.com'
+    )
+    .optional(),
   logo: z.string().optional(),
-  primaryColor: z.string().optional(),
-  secondaryColor: z.string().optional(),
-  accentColor: z.string().optional(),
+  // Hex only: these are written into CSS custom properties, so an arbitrary
+  // string could inject declarations, and a malformed one silently breaks the
+  // tenant's theme with no error.
+  primaryColor: hexColor.optional(),
+  secondaryColor: hexColor.optional(),
+  accentColor: hexColor.optional(),
   businessEmail: z.string().email().optional(),
   businessPhone: z.string().optional(),
   description: z.string().optional(),
@@ -62,7 +77,7 @@ export const GET = requireSuperAdmin(
         success: true,
         data: {
           ...tenant,
-          settings: JSON.parse(tenant.settings),
+          settings: safeJsonParse(tenant.settings, {}),
         },
       });
     } catch (error) {
@@ -167,7 +182,7 @@ export const PATCH = requireSuperAdmin(
         success: true,
         data: {
           ...updatedTenant,
-          settings: JSON.parse(updatedTenant.settings),
+          settings: safeJsonParse(updatedTenant.settings, {}),
         },
         message: 'Tenant updated successfully',
       });

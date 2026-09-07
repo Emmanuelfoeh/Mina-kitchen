@@ -115,7 +115,9 @@ describe('GET /api/menu/items/[slug]', () => {
 
 describe('GET /api/menu/items', () => {
   it('returns the stored slug for every item', async () => {
-    const { body } = await readJson(await listItems(makeRequest('/api/menu/items')));
+    const { body } = await readJson(
+      await listItems(makeRequest('/api/menu/items'))
+    );
     const items = body.data as Array<{ name: string; slug: string }>;
 
     expect(items.length).toBeGreaterThan(0);
@@ -128,7 +130,9 @@ describe('GET /api/menu/items', () => {
   });
 
   it('every listed item is reachable at its own slug', async () => {
-    const { body } = await readJson(await listItems(makeRequest('/api/menu/items')));
+    const { body } = await readJson(
+      await listItems(makeRequest('/api/menu/items'))
+    );
     const items = body.data as Array<{ slug: string }>;
 
     for (const item of items) {

@@ -50,6 +50,28 @@ export interface TenantSettings {
   enableAnalytics?: boolean;
   enableMarketingTools?: boolean;
   customCss?: string;
+
+  /**
+   * Optional public-profile data used for search-engine structured data.
+   *
+   * Everything here is omitted from the emitted schema when absent — a store
+   * that has not entered an address must not inherit another store's.
+   */
+  address?: {
+    streetAddress: string;
+    addressLocality: string;
+    addressRegion: string;
+    postalCode: string;
+    addressCountry: string;
+  };
+  geo?: { latitude: number; longitude: number };
+  /** Schema.org format, e.g. ['Mo-Th 11:00-22:00']. */
+  openingHours?: string[];
+  servesCuisine?: string[];
+  priceRange?: string;
+  /** Social profile URLs, emitted as schema.org `sameAs`. */
+  socialLinks?: string[];
+
   [key: string]: unknown; // Allow additional settings
 }
 
