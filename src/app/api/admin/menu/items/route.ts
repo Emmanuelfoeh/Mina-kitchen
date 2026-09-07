@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentTenantId } from '@/lib/tenant-context';
+import { generateUniqueSlug } from '@/lib/slug';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
@@ -142,10 +143,19 @@ export const POST = requireAdmin(async (request: NextRequest) => {
     const body = await request.json();
     const validatedData = menuItemSchema.parse(body);
 
+    // The slug is the item's public URL identity. It is set once, here, and
+    // deliberately not regenerated on rename so existing links keep working.
+    const slug = await generateUniqueSlug({
+      model: 'menuItem',
+      name: validatedData.name,
+      tenantId,
+    });
+
     // Create menu item with related data
     const menuItem = await db.menuItem.create({
       data: {
         name: validatedData.name,
+        slug,
         description: validatedData.description,
         basePrice: validatedData.basePrice,
         categoryId: validatedData.categoryId,

@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { db } from '@/lib/db';
-import { generateSlug } from '@/lib/utils';
+import { getCurrentTenantId } from '@/lib/tenant-context';
 import { BreadcrumbGenerator } from '@/lib/navigation';
 import {
   DetailPageLayout,
@@ -24,22 +24,33 @@ interface MenuItemPageProps {
 // Get menu item by slug from database
 async function getMenuItemBySlug(slug: string): Promise<MenuItem | null> {
   try {
-    // Convert slug back to name for database lookup
-    const nameFromSlug = slug.replace(/-/g, ' ');
+    // Every query on this page must be tenant-scoped: the same slug means a
+    // different dish on a different store.
+    const tenantId = await getCurrentTenantId();
+    if (!tenantId) {
+      return null;
+    }
 
-    const menuItem = await db.menuItem.findFirst({
-      where: {
-        name: { equals: nameFromSlug, mode: 'insensitive' },
-      },
-      include: {
-        category: true,
-        customizations: {
-          include: {
-            options: true,
-          },
+    // Look up by the stored slug; the name-based lookup is a fallback for
+    // links minted before slugs were stored.
+    const menuItem =
+      (await db.menuItem.findFirst({
+        where: { tenantId, slug },
+        include: {
+          category: true,
+          customizations: { include: { options: true } },
         },
-      },
-    });
+      })) ??
+      (await db.menuItem.findFirst({
+        where: {
+          tenantId,
+          name: { equals: slug.replace(/-/g, ' '), mode: 'insensitive' },
+        },
+        include: {
+          category: true,
+          customizations: { include: { options: true } },
+        },
+      }));
 
     if (!menuItem) {
       return null;
@@ -58,14 +69,13 @@ async function getMenuItemBySlug(slug: string): Promise<MenuItem | null> {
         | 'inactive'
         | 'sold_out'
         | 'low_stock',
-      slug: generateSlug(menuItem.name),
+      slug: menuItem.slug,
       customizations: menuItem.customizations.map(customization => ({
         ...customization,
         type: customization.type.toLowerCase() as 'radio' | 'checkbox' | 'text',
         options: customization.options.map(option => ({
           ...option,
           priceModifier: Number(option.priceModifier),
-          isAvailable: true, // Default to available
         })),
       })),
     } as MenuItem;
@@ -78,12 +88,14 @@ async function getMenuItemBySlug(slug: string): Promise<MenuItem | null> {
 // Get related items from database
 async function getRelatedItems(
   currentItemId: string,
-  categoryId: string
+  categoryId: string,
+  tenantId: string
 ): Promise<MenuItem[]> {
   try {
     // Find related items from the same category, excluding the current item
     const relatedItems = await db.menuItem.findMany({
       where: {
+        tenantId,
         AND: [
           { categoryId: categoryId },
           { id: { not: currentItemId } },
@@ -108,6 +120,7 @@ async function getRelatedItems(
     if (relatedItems.length < 4) {
       const additionalItems = await db.menuItem.findMany({
         where: {
+          tenantId,
           AND: [
             { categoryId: { not: categoryId } },
             { id: { not: currentItemId } },
@@ -144,14 +157,13 @@ async function getRelatedItems(
         | 'inactive'
         | 'sold_out'
         | 'low_stock',
-      slug: generateSlug(item.name),
+      slug: item.slug,
       customizations: item.customizations.map(customization => ({
         ...customization,
         type: customization.type.toLowerCase() as 'radio' | 'checkbox' | 'text',
         options: customization.options.map(option => ({
           ...option,
           priceModifier: Number(option.priceModifier),
-          isAvailable: true, // Default to available
         })),
       })),
     })) as MenuItem[];
@@ -161,22 +173,17 @@ async function getRelatedItems(
   }
 }
 
-// Generate static params for all menu items
+/**
+ * No pages are prerendered at build time.
+ *
+ * Which item a slug refers to depends on the tenant, which is resolved from
+ * the request host — unavailable during the build. Prerendering one page per
+ * slug across all tenants would serve one store's dish on another's domain.
+ * `dynamicParams` defaults to true, so each page renders on first request and
+ * is then cached per host.
+ */
 export async function generateStaticParams() {
-  try {
-    const menuItems = await db.menuItem.findMany({
-      select: {
-        name: true,
-      },
-    });
-
-    return menuItems.map(item => ({
-      slug: generateSlug(item.name),
-    }));
-  } catch (error) {
-    console.error('Error generating static params:', error);
-    return [];
-  }
+  return [];
 }
 
 // Generate metadata for SEO
@@ -237,7 +244,11 @@ export default async function MenuItemPage({ params }: MenuItemPageProps) {
     notFound();
   }
 
-  const relatedItems = await getRelatedItems(item.id, item.category.id);
+  const relatedItems = await getRelatedItems(
+    item.id,
+    item.category.id,
+    item.tenantId
+  );
 
   // Generate breadcrumbs
   const breadcrumbs = BreadcrumbGenerator.forMenuItem(item);

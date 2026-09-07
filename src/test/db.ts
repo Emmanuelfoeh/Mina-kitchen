@@ -117,6 +117,7 @@ export async function seedFixtures(): Promise<Fixtures> {
   const jollofItem = await db.menuItem.create({
     data: {
       name: 'Smokey Jollof Rice',
+      slug: 'smokey-jollof-rice',
       description: 'Fire-wood smoked rice',
       basePrice: 18,
       image: '/x.png',
@@ -167,6 +168,7 @@ export async function seedFixtures(): Promise<Fixtures> {
   const plantainItem = await db.menuItem.create({
     data: {
       name: 'Sweet Fried Plantain',
+      slug: 'sweet-fried-plantain',
       description: 'Sweet plantain',
       basePrice: 6.5,
       image: '/x.png',
@@ -191,6 +193,7 @@ export async function seedFixtures(): Promise<Fixtures> {
   const inactiveItem = await db.menuItem.create({
     data: {
       name: 'Retired Dish',
+      slug: 'retired-dish',
       description: 'No longer served',
       basePrice: 10,
       image: '/x.png',

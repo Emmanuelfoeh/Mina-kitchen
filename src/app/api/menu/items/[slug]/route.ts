@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { generateSlug } from '@/lib/utils';
 import { getCurrentTenantId } from '@/lib/tenant-context';
 
 export async function GET(request: NextRequest) {
@@ -22,14 +21,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Convert slug back to name for database lookup
-    const nameFromSlug = slug.replace(/-/g, ' ');
-
-    const menuItem = await db.menuItem.findFirst({
-      where: {
-        tenantId,
-        name: { equals: nameFromSlug, mode: 'insensitive' },
-      },
+    // Look up by the stored slug. The legacy name-based lookup below is a
+    // fallback for links minted before slugs were stored — remove it once
+    // those have aged out of search indexes and bookmarks.
+    let menuItem = await db.menuItem.findFirst({
+      where: { tenantId, slug },
       include: {
         category: true,
         customizations: {
@@ -39,6 +35,23 @@ export async function GET(request: NextRequest) {
         },
       },
     });
+
+    if (!menuItem) {
+      menuItem = await db.menuItem.findFirst({
+        where: {
+          tenantId,
+          name: { equals: slug.replace(/-/g, ' '), mode: 'insensitive' },
+        },
+        include: {
+          category: true,
+          customizations: {
+            include: {
+              options: true,
+            },
+          },
+        },
+      });
+    }
 
     if (!menuItem) {
       return NextResponse.json(
@@ -55,7 +68,7 @@ export async function GET(request: NextRequest) {
       images: menuItem.image ? [menuItem.image] : ['/placeholder-food.svg'],
       tags: menuItem.tags ? JSON.parse(menuItem.tags) : [],
       status: menuItem.status.toLowerCase(),
-      slug: generateSlug(menuItem.name),
+      slug: menuItem.slug,
       customizations: menuItem.customizations.map(customization => ({
         ...customization,
         type: customization.type.toLowerCase() as 'radio' | 'checkbox' | 'text',

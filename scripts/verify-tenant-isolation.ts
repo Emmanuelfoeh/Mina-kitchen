@@ -63,6 +63,7 @@ async function seedTenant(tenantId: string, tag: string) {
       tenantId,
       categoryId: category.id,
       name: 'Jollof',
+      slug: 'jollof',
       description: 'Jollof rice',
       basePrice: 15,
       image: '/placeholder-food.svg',

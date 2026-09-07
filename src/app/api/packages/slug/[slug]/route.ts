@@ -96,7 +96,7 @@ export async function GET(
           basePrice: item.menuItem.basePrice,
           tags: item.menuItem.tags ? JSON.parse(item.menuItem.tags) : [],
           status: item.menuItem.status.toLowerCase(),
-          slug: generateSlug(item.menuItem.name),
+          slug: item.menuItem.slug,
           customizations: item.menuItem.customizations.map(customization => ({
             ...customization,
             type: customization.type.toLowerCase() as

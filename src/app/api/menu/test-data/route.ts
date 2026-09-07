@@ -83,6 +83,7 @@ export const POST = requireAdmin(async () => {
       update: {},
       create: {
         id: 'jollof-rice-1',
+        slug: 'smokey-jollof-rice',
         name: 'Smokey Jollof Rice',
         description:
           'Fire-wood smoked rice served with spicy grilled chicken and fried plantain.',
@@ -201,6 +202,7 @@ export const POST = requireAdmin(async () => {
       update: {},
       create: {
         id: 'egusi-soup-1',
+        slug: 'egusi-soup-yam',
         name: 'Egusi Soup & Yam',
         description:
           'Rich melon seed soup with spinach and assorted meat, served with pounded yam.',
@@ -218,6 +220,7 @@ export const POST = requireAdmin(async () => {
       update: {},
       create: {
         id: 'beef-suya-1',
+        slug: 'beef-suya-platter',
         name: 'Beef Suya Platter',
         description:
           'Thinly sliced beef marinated in spicy peanut blend, grilled to perfection with onions.',

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { generateSlug } from '@/lib/utils';
 import { getCurrentTenantId } from '@/lib/tenant-context';
 
 export async function GET(request: NextRequest) {
@@ -103,7 +102,7 @@ export async function GET(request: NextRequest) {
       images: item.image ? [item.image] : ['/placeholder-food.svg'],
       tags: item.tags ? JSON.parse(item.tags) : [],
       status: item.status.toLowerCase(),
-      slug: generateSlug(item.name),
+      slug: item.slug,
       customizations: item.customizations.map(customization => ({
         ...customization,
         type: customization.type.toLowerCase() as 'radio' | 'checkbox' | 'text',

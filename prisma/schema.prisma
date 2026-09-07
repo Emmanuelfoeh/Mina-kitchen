@@ -122,6 +122,7 @@ model MenuCategory {
 model MenuItem {
   id              String     @id @default(cuid())
   name            String
+  slug            String // Stable URL identity; set on create, survives renames
   description     String
   basePrice       Decimal    @db.Decimal(10, 2)
   image           String
@@ -149,6 +150,7 @@ model MenuItem {
   cartItems      CartItem[]
 
   @@unique([tenantId, categoryId, name]) // Menu item name unique per category per tenant
+  @@unique([tenantId, slug]) // Slug unique per tenant — the public URL identity
   @@index([tenantId, createdAt]) // Admin menu listing (filter tenant, sort recent)
   @@index([categoryId]) // FK lookup / category filtering
   @@map("menu_items")

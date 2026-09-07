@@ -178,6 +178,7 @@ async function main() {
     update: {},
     create: {
       name: 'Smokey Jollof Rice',
+      slug: 'smokey-jollof-rice',
       description:
         'Fire-wood smoked rice served with spicy grilled chicken and fried plantain.',
       basePrice: 18.0,
@@ -236,6 +237,7 @@ async function main() {
     update: {},
     create: {
       name: 'Egusi Soup & Yam',
+      slug: 'egusi-soup-yam',
       description:
         'Rich melon seed soup with spinach and assorted meat, served with pounded yam.',
       basePrice: 22.0,
@@ -288,6 +290,7 @@ async function main() {
     update: {},
     create: {
       name: 'Beef Suya Platter',
+      slug: 'beef-suya-platter',
       description:
         'Thinly sliced beef marinated in spicy peanut blend, grilled to perfection with onions.',
       basePrice: 24.0,
@@ -339,6 +342,7 @@ async function main() {
     update: {},
     create: {
       name: 'Sweet Fried Plantain',
+      slug: 'sweet-fried-plantain',
       description:
         'Golden fried ripe plantains, perfectly caramelized and sweet.',
       basePrice: 8.0,
@@ -377,6 +381,7 @@ async function main() {
     update: {},
     create: {
       name: 'Goat Meat Pepper Soup',
+      slug: 'goat-meat-pepper-soup',
       description:
         'Spicy and aromatic soup with tender goat meat and traditional African spices.',
       basePrice: 19.0,
