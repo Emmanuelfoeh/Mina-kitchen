@@ -5,6 +5,11 @@ import { db } from '@/lib/db';
 import { getJwtSecret } from '@/lib/auth';
 import { getTenantFromHostname } from '@/lib/tenant';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
+import {
+  getFailureCount,
+  recordFailure,
+  clearFailures,
+} from '@/lib/rate-limit';
 import { z } from 'zod';
 
 const loginSchema = z.object({
@@ -12,11 +17,18 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128),
 });
 
-// Track failed login attempts (in production, use Redis or database)
-const failedAttempts = new Map<
-  string,
-  { count: number; lastAttempt: number }
->();
+/** Failed attempts allowed against one account before it locks. */
+const MAX_ACCOUNT_FAILURES = 5;
+const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * A bcrypt hash of a value nobody knows, compared against when the email does
+ * not exist. Without it the "no such user" path returns immediately while the
+ * "wrong password" path spends ~250ms hashing — a timing difference that tells
+ * an attacker which emails are registered.
+ */
+const DUMMY_HASH =
+  '$2b$12$zwx6MUTDf/le92DGlqUoOO3CdKeV.eo4tLqUl7XcjFytX8Jo0xkw2';
 
 export async function POST(request: NextRequest) {
   try {
@@ -46,25 +58,6 @@ export async function POST(request: NextRequest) {
     const { email, password } = loginSchema.parse(body);
     const normalizedEmail = email.toLowerCase();
 
-    // Check for account lockout
-    const clientId = request.headers.get('x-forwarded-for') || 'unknown';
-    const attempts = failedAttempts.get(clientId);
-
-    if (
-      attempts &&
-      attempts.count >= 5 &&
-      Date.now() - attempts.lastAttempt < 15 * 60 * 1000
-    ) {
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          {
-            error: 'Account temporarily locked due to too many failed attempts',
-          },
-          { status: 429 }
-        )
-      );
-    }
-
     // Resolve the tenant (store) this login is being made against.
     const hostname =
       request.headers.get('x-tenant-hostname') ||
@@ -78,6 +71,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Lock out per account, not per IP. The IP limit above throttles a single
+    // source; this stops credential stuffing against one account from a
+    // rotating pool of addresses.
+    const accountKey = `login:${tenant.id}:${normalizedEmail}`;
+    const failures = await getFailureCount(accountKey);
+
+    if (failures >= MAX_ACCOUNT_FAILURES) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          {
+            error: 'Account temporarily locked due to too many failed attempts',
+          },
+          { status: 429 }
+        )
+      );
+    }
+
     // Find user scoped to this tenant (email is unique per tenant).
     const user = await db.user.findFirst({
       where: { tenantId: tenant.id, email: normalizedEmail },
@@ -86,38 +96,15 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (!user) {
-      // Record failed attempt
-      const current = failedAttempts.get(clientId) || {
-        count: 0,
-        lastAttempt: 0,
-      };
-      failedAttempts.set(clientId, {
-        count: current.count + 1,
-        lastAttempt: Date.now(),
-      });
+    // Always run a comparison, even when the email is unknown, so both paths
+    // cost the same. See DUMMY_HASH.
+    const isValidPassword = await bcrypt.compare(
+      password,
+      user?.passwordHash ?? DUMMY_HASH
+    );
 
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          { error: 'Invalid email or password' },
-          { status: 401 }
-        )
-      );
-    }
-
-    // Verify password
-    const isValidPassword = await bcrypt.compare(password, user.passwordHash);
-
-    if (!isValidPassword) {
-      // Record failed attempt
-      const current = failedAttempts.get(clientId) || {
-        count: 0,
-        lastAttempt: 0,
-      };
-      failedAttempts.set(clientId, {
-        count: current.count + 1,
-        lastAttempt: Date.now(),
-      });
+    if (!user || !isValidPassword) {
+      await recordFailure(accountKey, LOCKOUT_WINDOW_MS);
 
       return SecurityHeaders.applyHeaders(
         NextResponse.json(
@@ -128,7 +115,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Clear failed attempts on successful login
-    failedAttempts.delete(clientId);
+    await clearFailures(accountKey);
 
     // Generate JWT token with shorter expiry for security using jose.
     // tenantId binds the token to the store it was issued for.

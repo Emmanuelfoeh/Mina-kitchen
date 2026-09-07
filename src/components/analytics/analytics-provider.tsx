@@ -37,7 +37,7 @@ export function AnalyticsProvider({ children }: AnalyticsProviderProps) {
  * Analytics script component for loading external analytics scripts
  * This should be included in the document head
  */
-export function AnalyticsScript() {
+export function AnalyticsScript({ nonce }: { nonce?: string }) {
   const trackingId = process.env.NEXT_PUBLIC_GA_TRACKING_ID;
 
   if (!trackingId || process.env.NODE_ENV !== 'production') {
@@ -48,9 +48,11 @@ export function AnalyticsScript() {
     <>
       <script
         async
+        nonce={nonce}
         src={`https://www.googletagmanager.com/gtag/js?id=${trackingId}`}
       />
       <script
+        nonce={nonce}
         dangerouslySetInnerHTML={{
           __html: `
             window.dataLayer = window.dataLayer || [];

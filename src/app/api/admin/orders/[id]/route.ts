@@ -4,6 +4,13 @@ import { db } from '@/lib/db';
 import { getCurrentTenantId } from '@/lib/tenant-context';
 import { NotificationService } from '@/lib/notifications';
 
+type PaymentStatus =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'REFUNDED';
+
 type OrderStatus =
   | 'PENDING'
   | 'CONFIRMED'
@@ -97,7 +104,8 @@ export const PATCH = requireAdmin(async (request: NextRequest) => {
     const id = pathSegments[pathSegments.length - 1];
 
     const body = await request.json();
-    const { status, estimatedDelivery, specialInstructions } = body;
+    const { status, estimatedDelivery, specialInstructions, paymentStatus } =
+      body;
 
     // Validate status if provided
     const validStatuses: OrderStatus[] = [
@@ -116,6 +124,24 @@ export const PATCH = requireAdmin(async (request: NextRequest) => {
           success: false,
           error: 'Invalid order status',
         },
+        { status: 400 }
+      );
+    }
+
+    // Payment is arranged out of band — cash, e-transfer or card on delivery —
+    // so staff record here that it actually arrived. Without this the column
+    // stayed PENDING forever and there was no record of who had paid.
+    const validPaymentStatuses: PaymentStatus[] = [
+      'PENDING',
+      'PROCESSING',
+      'COMPLETED',
+      'FAILED',
+      'REFUNDED',
+    ];
+
+    if (paymentStatus && !validPaymentStatuses.includes(paymentStatus)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid payment status' },
         { status: 400 }
       );
     }
@@ -150,9 +176,14 @@ export const PATCH = requireAdmin(async (request: NextRequest) => {
       status?: OrderStatus;
       estimatedDelivery?: Date;
       specialInstructions?: string | null;
+      paymentStatus?: PaymentStatus;
     } = {
       updatedAt: new Date(),
     };
+
+    if (paymentStatus) {
+      updateData.paymentStatus = paymentStatus;
+    }
 
     if (status) {
       updateData.status = status;

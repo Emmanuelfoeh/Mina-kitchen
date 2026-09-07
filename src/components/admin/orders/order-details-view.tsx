@@ -15,6 +15,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { PaymentStatusUpdater } from './payment-status-updater';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
@@ -400,12 +401,18 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
             </div>
 
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-gray-400" />
-                <span className="text-gray-600">Payment Status:</span>
-                <Badge variant="outline" className="text-xs">
-                  {order.paymentStatus}
-                </Badge>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <DollarSign className="h-4 w-4 text-gray-400" />
+                  <span className="text-gray-600">Payment Status:</span>
+                  <Badge variant="outline" className="text-xs">
+                    {order.paymentStatus}
+                  </Badge>
+                </div>
+                <PaymentStatusUpdater
+                  orderId={order.id}
+                  currentStatus={order.paymentStatus}
+                />
               </div>
 
               <div className="flex items-center gap-2">

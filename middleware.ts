@@ -83,6 +83,11 @@ export async function middleware(request: NextRequest) {
   requestHeaders.set('x-tenant-subdomain', subdomain);
   requestHeaders.set('x-tenant-hostname', hostname);
 
+  // A fresh nonce per response, read by the layout so its inline scripts are
+  // the only ones the browser will execute.
+  const nonce = crypto.randomUUID().replace(/-/g, '');
+  requestHeaders.set('x-nonce', nonce);
+
   // Create response with modified headers
   const response = NextResponse.next({
     request: {
@@ -93,7 +98,64 @@ export async function middleware(request: NextRequest) {
   // Also set as response header for client-side access if needed
   response.headers.set('x-tenant-subdomain', subdomain);
 
+  applySecurityHeaders(response, nonce);
+
   return response;
+}
+
+/**
+ * Content-Security-Policy and HSTS.
+ *
+ * Set here rather than in next.config.ts because the policy carries a
+ * per-response nonce. `next.config.ts` headers are static, so a nonce-based
+ * CSP is not expressible there.
+ *
+ * Rolled out in Report-Only first: the layout ships two inline `ld+json`
+ * blocks and an inline analytics snippet, and Next itself inlines bootstrap
+ * script. Watch the reports, then flip CSP_ENFORCE to move to enforcing.
+ */
+function applySecurityHeaders(response: NextResponse, nonce: string): void {
+  const isDev = process.env.NODE_ENV !== 'production';
+
+  const csp = [
+    "default-src 'self'",
+    // `strict-dynamic` lets the nonced bootstrap load Next's own chunks, so
+    // the policy does not need a host allowlist for first-party scripts.
+    // Dev needs 'unsafe-eval' for React Refresh.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https: ${
+      isDev ? "'unsafe-eval'" : ''
+    }`.trim(),
+    // Tailwind and the tenant theming write inline styles at runtime.
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    // Remote images are already constrained by next.config.ts remotePatterns.
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://*.ingest.sentry.io https://www.google-analytics.com",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+
+  const enforce = process.env.CSP_ENFORCE === 'true';
+  response.headers.set(
+    enforce ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',
+    csp
+  );
+
+  // Only meaningful over HTTPS, and dangerous to pin against localhost.
+  if (!isDev) {
+    response.headers.set(
+      'Strict-Transport-Security',
+      'max-age=63072000; includeSubDomains; preload'
+    );
+  }
+
+  response.headers.set(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), payment=()'
+  );
 }
 
 // Configure which routes the middleware should run on

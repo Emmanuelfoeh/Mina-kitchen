@@ -1,11 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 
-// Rate limiting store (in production, use Redis or similar)
-const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
-
-// CSRF token store (in production, use secure session storage)
-const csrfTokenStore = new Map<string, { token: string; expires: number }>();
+import { consumeRateLimit, getClientIp } from '@/lib/rate-limit';
 
 /**
  * Input sanitization utilities
@@ -104,105 +100,35 @@ export class InputSanitizer {
 }
 
 /**
- * Rate limiting utilities
+ * Rate limiting utilities.
+ *
+ * Thin wrapper over `@/lib/rate-limit`, which is backed by Upstash Redis in
+ * production and an in-process counter otherwise. Kept as a class so existing
+ * callers are unchanged apart from awaiting the result.
  */
 export class RateLimiter {
   /**
-   * Check if request is within rate limit
+   * Consume one request against the identifier's budget.
+   *
+   * Now async: the shared store is a network call. Every caller reaches this
+   * through `SecurityMiddleware.validateRequest`, which was already async.
    */
-  static checkRateLimit(
+  static async checkRateLimit(
     identifier: string,
     maxRequests: number = 100,
     windowMs: number = 15 * 60 * 1000 // 15 minutes
-  ): { allowed: boolean; remaining: number; resetTime: number } {
-    const now = Date.now();
-    const key = `rate_limit:${identifier}`;
-
-    const current = rateLimitStore.get(key);
-
-    if (!current || now > current.resetTime) {
-      // Reset or initialize
-      const resetTime = now + windowMs;
-      rateLimitStore.set(key, { count: 1, resetTime });
-      return { allowed: true, remaining: maxRequests - 1, resetTime };
-    }
-
-    if (current.count >= maxRequests) {
-      return { allowed: false, remaining: 0, resetTime: current.resetTime };
-    }
-
-    // Increment count
-    current.count++;
-    rateLimitStore.set(key, current);
-
-    return {
-      allowed: true,
-      remaining: maxRequests - current.count,
-      resetTime: current.resetTime,
-    };
+  ): Promise<{ allowed: boolean; remaining: number; resetTime: number }> {
+    const { allowed, remaining, resetTime } = await consumeRateLimit(
+      identifier,
+      maxRequests,
+      windowMs
+    );
+    return { allowed, remaining, resetTime };
   }
 
-  /**
-   * Get client identifier for rate limiting
-   */
+  /** Client identifier for rate limiting — the trusted client IP. */
   static getClientIdentifier(request: NextRequest): string {
-    // Try to get real IP from headers (for production with reverse proxy)
-    const forwarded = request.headers.get('x-forwarded-for');
-    const realIp = request.headers.get('x-real-ip');
-    const cfConnectingIp = request.headers.get('cf-connecting-ip');
-
-    // Use the first available IP, fallback to 'unknown'
-    const ip =
-      forwarded?.split(',')[0]?.trim() || realIp || cfConnectingIp || 'unknown';
-
-    return ip;
-  }
-}
-
-/**
- * CSRF protection utilities
- */
-export class CSRFProtection {
-  /**
-   * Generate CSRF token
-   */
-  static generateToken(sessionId: string): string {
-    const array = new Uint8Array(32);
-    crypto.getRandomValues(array);
-    const token = Array.from(array, byte =>
-      byte.toString(16).padStart(2, '0')
-    ).join('');
-    const expires = Date.now() + 60 * 60 * 1000; // 1 hour
-
-    csrfTokenStore.set(sessionId, { token, expires });
-
-    return token;
-  }
-
-  /**
-   * Validate CSRF token
-   */
-  static validateToken(sessionId: string, token: string): boolean {
-    const stored = csrfTokenStore.get(sessionId);
-
-    if (!stored || Date.now() > stored.expires) {
-      csrfTokenStore.delete(sessionId);
-      return false;
-    }
-
-    return stored.token === token;
-  }
-
-  /**
-   * Clean expired tokens
-   */
-  static cleanExpiredTokens(): void {
-    const now = Date.now();
-    for (const [sessionId, data] of Array.from(csrfTokenStore.entries())) {
-      if (now > data.expires) {
-        csrfTokenStore.delete(sessionId);
-      }
-    }
+    return getClientIp(request);
   }
 }
 
@@ -488,12 +414,16 @@ export const secureValidationSchemas = {
  */
 export class SecurityMiddleware {
   /**
-   * Validate request with rate limiting and CSRF protection
+   * Apply rate limiting to a request.
+   *
+   * There is no CSRF check here: the previous `requireCSRF` option was never
+   * passed by any caller, and its token store was per-instance so it could not
+   * have worked on serverless anyway. Cross-site POSTs are covered by the
+   * `SameSite=Lax` auth cookie.
    */
   static async validateRequest(
     request: NextRequest,
     options: {
-      requireCSRF?: boolean;
       rateLimit?: { maxRequests: number; windowMs: number };
       requireAuth?: boolean;
     } = {}
@@ -502,49 +432,40 @@ export class SecurityMiddleware {
     error?: string;
     headers?: Record<string, string>;
   }> {
+    if (!options.rateLimit) {
+      return { valid: true };
+    }
+
     const clientId = RateLimiter.getClientIdentifier(request);
+    const { allowed, remaining, resetTime } = await RateLimiter.checkRateLimit(
+      clientId,
+      options.rateLimit.maxRequests,
+      options.rateLimit.windowMs
+    );
 
-    // Rate limiting
-    if (options.rateLimit) {
-      const { allowed, resetTime } = RateLimiter.checkRateLimit(
-        clientId,
-        options.rateLimit.maxRequests,
-        options.rateLimit.windowMs
-      );
-
-      if (!allowed) {
-        return {
-          valid: false,
-          error: 'Rate limit exceeded',
-          headers: {
-            'X-RateLimit-Limit': options.rateLimit.maxRequests.toString(),
-            'X-RateLimit-Remaining': '0',
-            'X-RateLimit-Reset': Math.ceil(resetTime / 1000).toString(),
-          },
-        };
-      }
+    if (!allowed) {
+      return {
+        valid: false,
+        error: 'Rate limit exceeded',
+        headers: {
+          'X-RateLimit-Limit': options.rateLimit.maxRequests.toString(),
+          'X-RateLimit-Remaining': '0',
+          'X-RateLimit-Reset': Math.ceil(resetTime / 1000).toString(),
+          'Retry-After': Math.max(
+            1,
+            Math.ceil((resetTime - Date.now()) / 1000)
+          ).toString(),
+        },
+      };
     }
 
-    // CSRF protection for state-changing operations
-    if (
-      options.requireCSRF &&
-      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)
-    ) {
-      const csrfToken = request.headers.get('X-CSRF-Token');
-      const sessionId = request.cookies.get('session-id')?.value;
-
-      if (
-        !sessionId ||
-        !csrfToken ||
-        !CSRFProtection.validateToken(sessionId, csrfToken)
-      ) {
-        return {
-          valid: false,
-          error: 'Invalid CSRF token',
-        };
-      }
-    }
-
-    return { valid: true };
+    return {
+      valid: true,
+      headers: {
+        'X-RateLimit-Limit': options.rateLimit.maxRequests.toString(),
+        'X-RateLimit-Remaining': remaining.toString(),
+        'X-RateLimit-Reset': Math.ceil(resetTime / 1000).toString(),
+      },
+    };
   }
 }
