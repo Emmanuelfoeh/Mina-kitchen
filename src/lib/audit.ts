@@ -27,6 +27,12 @@ export const AuditAction = {
   VendorStatusChanged: 'vendor.status_changed',
   VendorPlanChanged: 'vendor.plan_changed',
   VendorDeleted: 'vendor.deleted',
+  VendorSettingsUpdated: 'vendor.settings_updated',
+
+  StaffInvited: 'staff.invited',
+  StaffInvitationResent: 'staff.invitation_resent',
+  StaffInvitationRevoked: 'staff.invitation_revoked',
+  StaffInvitationAccepted: 'staff.invitation_accepted',
 
   UserCreated: 'user.created',
   UserUpdated: 'user.updated',

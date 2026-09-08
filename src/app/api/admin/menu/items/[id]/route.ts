@@ -49,7 +49,7 @@ const menuItemSchema = z.object({
 
 // GET /api/admin/menu/items/[id] - Get single menu item
 export const GET = withVendor<{ params: Promise<{ id: string }> }>(
-  { role: 'ADMIN' },
+  { capability: 'menu:read' },
   async (request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
@@ -98,8 +98,8 @@ export const GET = withVendor<{ params: Promise<{ id: string }> }>(
 
 // PATCH /api/admin/menu/items/[id] - Update menu item
 export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
-  { role: 'ADMIN' },
-  async (request: NextRequest, { db }, context) => {
+  { capability: 'menu:availability' },
+  async (request: NextRequest, { db, can }, context) => {
     try {
       if (!context?.params) {
         return NextResponse.json(
@@ -111,6 +111,28 @@ export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
       const { id } = await context.params;
       const body = await request.json();
       const validatedData = menuItemSchema.parse(body);
+
+      // Floor staff hold `menu:availability`, not `menu:write` — marking a
+      // dish sold out is the day-to-day; renaming it or changing its price is
+      // not. The route is gated on the lesser capability so staff can reach
+      // it, and the rest of the payload is refused here rather than silently
+      // dropped: a staff member who edits a price and is told nothing would
+      // reasonably believe it took.
+      if (!can('menu:write')) {
+        const restricted = Object.keys(validatedData).filter(
+          field => field !== 'status'
+        );
+        if (restricted.length > 0) {
+          return NextResponse.json(
+            {
+              error: 'You can change availability, but not the item itself',
+              required: ['menu:write'],
+              fields: restricted,
+            },
+            { status: 403 }
+          );
+        }
+      }
 
       // Check if menu item exists and belongs to vendor
       const existingItem = await db.menuItem.findFirst({
@@ -261,7 +283,7 @@ export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
 
 // DELETE /api/admin/menu/items/[id] - Delete menu item
 export const DELETE = withVendor<{ params: Promise<{ id: string }> }>(
-  { role: 'ADMIN' },
+  { capability: 'menu:write' },
   async (request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {

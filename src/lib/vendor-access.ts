@@ -103,5 +103,7 @@ export function canServe(
  * the same path.
  */
 export function surfaceForRole(role: string): VendorSurface {
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' ? 'admin' : 'storefront';
+  return role === 'VENDOR_OWNER' || role === 'PLATFORM_ADMIN'
+    ? 'admin'
+    : 'storefront';
 }

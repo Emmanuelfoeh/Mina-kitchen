@@ -11,7 +11,7 @@ const categorySchema = z.object({
 
 // GET /api/admin/menu/categories - List all categories
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'menu:read' },
   async (request: NextRequest, { db }) => {
     try {
       const { searchParams } = new URL(request.url);
@@ -47,7 +47,7 @@ export const GET = withVendor(
 
 // POST /api/admin/menu/categories - Create new category
 export const POST = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'menu:write' },
   async (request: NextRequest, { db, vendor }) => {
     try {
       const body = await request.json();

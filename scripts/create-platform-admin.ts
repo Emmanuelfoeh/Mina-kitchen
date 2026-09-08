@@ -1,12 +1,12 @@
 /**
- * Create or promote a platform SUPER_ADMIN.
+ * Create or promote a platform PLATFORM_ADMIN.
  *
- *   pnpm super-admin:create you@example.com
- *   pnpm super-admin:create you@example.com 'YourPassword123'
- *   SUPER_ADMIN_EMAIL=you@example.com pnpm super-admin:create
+ *   pnpm platform-admin:create you@example.com
+ *   pnpm platform-admin:create you@example.com 'YourPassword123'
+ *   PLATFORM_ADMIN_EMAIL=you@example.com pnpm platform-admin:create
  *
  * Deliberately a script and not an API route. Nothing in the application can
- * grant SUPER_ADMIN — `userSchema` restricts role to CUSTOMER/ADMIN precisely
+ * grant PLATFORM_ADMIN — `userSchema` restricts role to CUSTOMER/VENDOR_OWNER precisely
  * so the privilege cannot be self-assigned over HTTP. Running this requires
  * database credentials, so it confers no access the operator did not already
  * have; it just does the job correctly (proper bcrypt cost, vendor binding,
@@ -31,19 +31,19 @@ function generatePassword(): string {
 }
 
 async function main(): Promise<void> {
-  const email = (process.argv[2] || process.env.SUPER_ADMIN_EMAIL || '')
+  const email = (process.argv[2] || process.env.PLATFORM_ADMIN_EMAIL || '')
     .toLowerCase()
     .trim();
 
   if (!email || !email.includes('@')) {
     throw new Error(
       'An email is required.\n' +
-        '  pnpm super-admin:create you@example.com [password]'
+        '  pnpm platform-admin:create you@example.com [password]'
     );
   }
 
   const suppliedPassword =
-    process.argv[3] || process.env.SUPER_ADMIN_PASSWORD || '';
+    process.argv[3] || process.env.PLATFORM_ADMIN_PASSWORD || '';
   const generated = !suppliedPassword;
   const password = suppliedPassword || generatePassword();
 
@@ -54,7 +54,7 @@ async function main(): Promise<void> {
     );
   }
 
-  // A SUPER_ADMIN still needs a vendor row to satisfy the foreign key, but is
+  // A PLATFORM_ADMIN still needs a vendor row to satisfy the foreign key, but is
   // exempt from vendor binding in getAuthUser, so it operates across all of
   // them. The default vendor is the natural home.
   const vendor =
@@ -78,7 +78,7 @@ async function main(): Promise<void> {
     await db.user.update({
       where: { id: existing.id },
       data: {
-        role: 'SUPER_ADMIN',
+        role: 'PLATFORM_ADMIN',
         // Only reset the password when one was explicitly supplied; a bare
         // promotion should not lock the person out of their existing password.
         ...(generated ? {} : { passwordHash, passwordChangedAt: new Date() }),
@@ -86,9 +86,9 @@ async function main(): Promise<void> {
     });
 
     console.log(
-      existing.role === 'SUPER_ADMIN'
+      existing.role === 'PLATFORM_ADMIN'
         ? `Already a super admin: ${email}`
-        : `Promoted ${email} from ${existing.role} to SUPER_ADMIN`
+        : `Promoted ${email} from ${existing.role} to PLATFORM_ADMIN`
     );
     if (!generated) {
       console.log('Password updated. Other sessions have been signed out.');
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
         email,
         name: email.split('@')[0],
         passwordHash,
-        role: 'SUPER_ADMIN',
+        role: 'PLATFORM_ADMIN',
         isVerified: true,
         vendorId: vendor.id,
       },

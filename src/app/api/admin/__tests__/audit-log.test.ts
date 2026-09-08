@@ -41,7 +41,7 @@ beforeEach(async () => {
       email: 'platform@example.com',
       name: 'Platform Admin',
       passwordHash: await bcrypt.hash('TestPass123', 4),
-      role: 'SUPER_ADMIN',
+      role: 'PLATFORM_ADMIN',
       vendorId: f.vendor.id,
     },
   });
@@ -76,7 +76,7 @@ describe('vendor lifecycle is recorded', () => {
     const [entry] = await entries(AuditAction.VendorStatusChanged);
     expect(entry).toBeDefined();
     expect(entry.actorEmail).toBe('platform@example.com');
-    expect(entry.actorRole).toBe('SUPER_ADMIN');
+    expect(entry.actorRole).toBe('PLATFORM_ADMIN');
     expect(entry.targetType).toBe('Vendor');
     expect(entry.targetLabel).toBe('Test Kitchen');
     expect(entry.vendorSubdomain).toBe('default');
@@ -146,7 +146,7 @@ describe('vendor-plane actions are recorded', () => {
       token: adminToken,
       body: {
         name: 'New Staff',
-        email: 'staff@example.com',
+        email: 'new-diner@example.com',
         password: 'SuperSecret123',
         role: 'CUSTOMER',
       },
@@ -156,7 +156,7 @@ describe('vendor-plane actions are recorded', () => {
     expect(status).toBe(200);
 
     const [entry] = await entries(AuditAction.UserCreated);
-    expect(entry.targetLabel).toBe('staff@example.com');
+    expect(entry.targetLabel).toBe('new-diner@example.com');
     expect(entry.vendorId).toBe(f.vendor.id);
 
     const serialized = JSON.stringify(entry);
@@ -209,7 +209,7 @@ describe('recordAudit fails quietly', () => {
       await expect(
         recordAudit({
           action: AuditAction.VendorUpdated,
-          actor: { id: 'x', email: 'x@y.z', role: 'SUPER_ADMIN' },
+          actor: { id: 'x', email: 'x@y.z', role: 'PLATFORM_ADMIN' },
           target: { type: 'Vendor', id: f.vendor.id },
         })
       ).resolves.toBeUndefined();

@@ -57,7 +57,7 @@ export default function CustomersPage() {
             <SelectContent>
               <SelectItem value="all">All Roles</SelectItem>
               <SelectItem value="CUSTOMER">Customers</SelectItem>
-              <SelectItem value="ADMIN">Admins</SelectItem>
+              <SelectItem value="VENDOR_OWNER">Admins</SelectItem>
             </SelectContent>
           </Select>
           <Select defaultValue="all">

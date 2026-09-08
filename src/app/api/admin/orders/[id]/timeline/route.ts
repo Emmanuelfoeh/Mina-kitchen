@@ -2,7 +2,7 @@ import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'orders:read' },
   async (request: NextRequest, { db }) => {
     try {
       // Extract order ID from URL path

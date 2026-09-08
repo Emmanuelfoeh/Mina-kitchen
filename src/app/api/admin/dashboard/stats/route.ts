@@ -1,7 +1,7 @@
 import { withVendor } from '@/lib/request-context';
 
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'orders:read' },
   async (_request, { db, vendor }) => {
     try {
       // Get current date for calculations

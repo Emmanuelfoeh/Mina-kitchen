@@ -20,7 +20,7 @@ type OrderStatus =
   | 'CANCELLED';
 
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'orders:read' },
   async (request: NextRequest, { db }) => {
     try {
       // Extract order ID from URL path
@@ -89,7 +89,7 @@ export const GET = withVendor(
 );
 
 export const PATCH = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'orders:write' },
   async (request: NextRequest, { db, vendor, actor }) => {
     try {
       // Extract order ID from URL path

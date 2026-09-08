@@ -51,7 +51,7 @@ const menuItemSchema = z.object({
 
 // GET /api/admin/menu/items - List all menu items
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'menu:read' },
   async (request: NextRequest, { db }) => {
     try {
       const { searchParams } = new URL(request.url);
@@ -118,7 +118,7 @@ export const GET = withVendor(
 
 // POST /api/admin/menu/items - Create new menu item
 export const POST = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'menu:write' },
   async (request: NextRequest, { db, vendor }) => {
     try {
       const body = await request.json();

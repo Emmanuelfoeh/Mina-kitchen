@@ -1,5 +1,6 @@
 'use client';
 
+import type { UserRole } from '@prisma/client';
 import { useCallback, useEffect, useState } from 'react';
 import {
   MoreHorizontal,
@@ -32,7 +33,7 @@ interface UserItem {
   email: string;
   name: string;
   phone?: string;
-  role: 'CUSTOMER' | 'ADMIN';
+  role: UserRole;
   isVerified: boolean;
   createdAt: string;
   updatedAt: string;
@@ -54,9 +55,19 @@ interface UsersResponse {
   };
 }
 
+/** Human labels for the roles a vendor's user list can contain. */
+const ROLE_LABELS: Record<string, string> = {
+  CUSTOMER: 'Customer',
+  VENDOR_STAFF: 'Staff',
+  VENDOR_OWNER: 'Owner',
+  PLATFORM_ADMIN: 'Platform admin',
+};
+
 const roleColors: Record<string, string> = {
   CUSTOMER: 'bg-blue-100 text-blue-700 border-blue-200',
-  ADMIN: 'bg-purple-100 text-purple-700 border-purple-200',
+  VENDOR_STAFF: 'bg-amber-100 text-amber-700 border-amber-200',
+  VENDOR_OWNER: 'bg-purple-100 text-purple-700 border-purple-200',
+  PLATFORM_ADMIN: 'bg-slate-200 text-slate-800 border-slate-300',
 };
 
 const statusColors = {
@@ -126,7 +137,7 @@ export function UsersTable() {
     }
   }
 
-  async function updateUserRole(userId: string, role: 'CUSTOMER' | 'ADMIN') {
+  async function updateUserRole(userId: string, role: UserRole) {
     try {
       const response = await fetch(`/api/admin/users/${userId}`, {
         method: 'PATCH',
@@ -348,7 +359,7 @@ export function UsersTable() {
                           roleColors[user.role] || 'bg-gray-100 text-gray-700'
                         )}
                       >
-                        {user.role === 'ADMIN' && (
+                        {user.role === 'VENDOR_OWNER' && (
                           <Shield className="mr-1 h-3 w-3" />
                         )}
                         {user.role}
@@ -420,26 +431,30 @@ export function UsersTable() {
                             )}
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() =>
-                              updateUserRole(
-                                user.id,
-                                user.role === 'ADMIN' ? 'CUSTOMER' : 'ADMIN'
-                              )
-                            }
-                          >
-                            {user.role === 'ADMIN' ? (
-                              <>
-                                <ShieldOff className="mr-2 h-4 w-4" />
-                                Remove Admin
-                              </>
-                            ) : (
-                              <>
-                                <Shield className="mr-2 h-4 w-4" />
-                                Make Admin
-                              </>
-                            )}
-                          </DropdownMenuItem>
+                          {/* Three roles, so a toggle no longer says what the change is.
+                              Each target role is its own item, and the one
+                              they already hold is not offered. */}
+                          {(
+                            [
+                              'CUSTOMER',
+                              'VENDOR_STAFF',
+                              'VENDOR_OWNER',
+                            ] as const
+                          )
+                            .filter(role => role !== user.role)
+                            .map(role => (
+                              <DropdownMenuItem
+                                key={role}
+                                onClick={() => updateUserRole(user.id, role)}
+                              >
+                                {role === 'CUSTOMER' ? (
+                                  <ShieldOff className="mr-2 h-4 w-4" />
+                                ) : (
+                                  <Shield className="mr-2 h-4 w-4" />
+                                )}
+                                Make {ROLE_LABELS[role].toLowerCase()}
+                              </DropdownMenuItem>
+                            ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </td>

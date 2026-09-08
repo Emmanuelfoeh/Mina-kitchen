@@ -85,6 +85,65 @@ export class NotificationService {
   }
 
   /**
+   * Invite someone to join a vendor's staff.
+   *
+   * The link carries the only copy of the token — nothing else in the system
+   * can reproduce it — so a failed send has to be reported rather than
+   * swallowed, or the vendor is left with an invitation nobody can accept.
+   */
+  static async sendStaffInvitation({
+    to,
+    vendorName,
+    inviterName,
+    roleLabel,
+    acceptUrl,
+    expiresAt,
+  }: {
+    to: string;
+    vendorName: string;
+    inviterName: string;
+    roleLabel: string;
+    acceptUrl: string;
+    expiresAt: Date;
+  }): Promise<boolean> {
+    const store = escapeHtml(vendorName);
+    const inviter = escapeHtml(inviterName);
+    const role = escapeHtml(roleLabel);
+    const expires = expiresAt.toUTCString();
+
+    const subject = `${inviterName} invited you to join ${vendorName}`;
+
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;">
+        <h2 style="margin:0 0 16px;">Join ${store}</h2>
+        <p>${inviter} has invited you to help run <strong>${store}</strong> as
+           <strong>${role}</strong>.</p>
+        <p style="margin:24px 0;">
+          <a href="${acceptUrl}"
+             style="background:#FF6B35;color:#fff;padding:12px 20px;border-radius:6px;
+                    text-decoration:none;display:inline-block;">
+            Accept invitation
+          </a>
+        </p>
+        <p style="color:#666;font-size:13px;">
+          This link expires on ${expires}. If you weren't expecting it, you can
+          ignore this email — nothing happens until you accept.
+        </p>
+      </div>
+    `;
+
+    const text = [
+      `${inviterName} has invited you to help run ${vendorName} as ${roleLabel}.`,
+      '',
+      `Accept: ${acceptUrl}`,
+      '',
+      `This link expires on ${expires}. If you weren't expecting it, ignore this email.`,
+    ].join('\n');
+
+    return this.sendEmail({ to, subject, html, text });
+  }
+
+  /**
    * Tell the store about a new contact-form enquiry.
    *
    * Values are escaped rather than trusted: they come from an unauthenticated

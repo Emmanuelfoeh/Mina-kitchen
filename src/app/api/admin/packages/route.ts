@@ -53,7 +53,7 @@ async function generateUniqueSlug(db: ScopedDb, name: string): Promise<string> {
 
 // GET /api/admin/packages - List all packages for admin
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'packages:read' },
   async (request: NextRequest, { db }) => {
     try {
       const { searchParams } = new URL(request.url);
@@ -152,7 +152,7 @@ export const GET = withVendor(
 
 // POST /api/admin/packages - Create new package
 export const POST = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'packages:write' },
   async (request: NextRequest, { db, vendor }) => {
     try {
       const body = await request.json();

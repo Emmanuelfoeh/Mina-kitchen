@@ -33,7 +33,7 @@ beforeEach(async () => {
       email: 'super@example.com',
       name: 'Super',
       passwordHash: 'x',
-      role: 'SUPER_ADMIN',
+      role: 'PLATFORM_ADMIN',
       vendorId: f.vendor.id,
     },
   });

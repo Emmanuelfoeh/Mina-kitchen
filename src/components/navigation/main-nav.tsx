@@ -83,7 +83,7 @@ export function MainNav() {
           {isAuthenticated ? (
             <div className="flex items-center space-x-2">
               {/* Super Admin Button - Only show for super admin users */}
-              {user?.role === 'SUPER_ADMIN' && (
+              {user?.role === 'PLATFORM_ADMIN' && (
                 <Button variant="default" size="sm" asChild>
                   <Link
                     href="/admin/super-admin"
@@ -96,7 +96,8 @@ export function MainNav() {
               )}
 
               {/* Admin Button - Show for admin and super admin users */}
-              {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
+              {(user?.role === 'VENDOR_OWNER' ||
+                user?.role === 'PLATFORM_ADMIN') && (
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/admin" className="flex items-center gap-2">
                     <Settings className="h-4 w-4" />

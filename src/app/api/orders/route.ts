@@ -479,7 +479,7 @@ export async function GET(request: NextRequest) {
       // Answer 404 rather than 403 for someone else's order, so the endpoint
       // can't be used to confirm which order ids exist.
       const isOrderAdmin =
-        authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN';
+        authUser.role === 'VENDOR_OWNER' || authUser.role === 'PLATFORM_ADMIN';
       if (!order || (!isOrderAdmin && order.customerId !== authUser.id)) {
         return SecurityHeaders.applyHeaders(
           NextResponse.json(
@@ -520,7 +520,7 @@ export async function GET(request: NextRequest) {
         );
       }
       const isAdmin =
-        authUser.role === 'ADMIN' || authUser.role === 'SUPER_ADMIN';
+        authUser.role === 'VENDOR_OWNER' || authUser.role === 'PLATFORM_ADMIN';
       if (!isAdmin && authUser.id !== customerId) {
         return SecurityHeaders.applyHeaders(
           NextResponse.json(

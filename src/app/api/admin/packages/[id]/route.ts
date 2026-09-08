@@ -59,7 +59,7 @@ type PackageItemInput = NonNullable<
 
 // GET /api/admin/packages/[id] - Get single package for admin
 export const GET = withVendor<{ params: Promise<{ id: string }> }>(
-  { role: 'ADMIN' },
+  { capability: 'packages:read' },
   async (_request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
@@ -129,7 +129,7 @@ export const GET = withVendor<{ params: Promise<{ id: string }> }>(
 
 // PUT /api/admin/packages/[id] - Update package
 export const PUT = withVendor<{ params: Promise<{ id: string }> }>(
-  { role: 'ADMIN' },
+  { capability: 'packages:write' },
   async (request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
@@ -287,7 +287,7 @@ export const PUT = withVendor<{ params: Promise<{ id: string }> }>(
 
 // PATCH /api/admin/packages/[id] - Partial update (e.g., status change)
 export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
-  { role: 'ADMIN' },
+  { capability: 'packages:write' },
   async (request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
@@ -396,7 +396,7 @@ export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
 
 // DELETE /api/admin/packages/[id] - Delete package
 export const DELETE = withVendor<{ params: Promise<{ id: string }> }>(
-  { role: 'ADMIN' },
+  { capability: 'packages:write' },
   async (_request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {

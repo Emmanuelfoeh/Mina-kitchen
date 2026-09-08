@@ -10,6 +10,7 @@ import {
   LogOut,
   Package,
   Building2,
+  Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUserStore } from '@/stores/user-store';
@@ -46,11 +47,11 @@ const sidebarItems = [
   //   href: '/admin/reports',
   //   icon: BarChart3,
   // },
-  // {
-  //   title: 'Settings',
-  //   href: '/admin/settings',
-  //   icon: Settings,
-  // },
+  {
+    title: 'Settings',
+    href: '/admin/settings',
+    icon: Settings,
+  },
 ];
 
 export function AdminSidebar({ className }: { className?: string }) {
@@ -62,7 +63,7 @@ export function AdminSidebar({ className }: { className?: string }) {
   // in middleware, which blocks /admin/super-admin for anyone else — this just
   // stops the link appearing where it would only lead to a redirect.
   const items =
-    user?.role === 'SUPER_ADMIN'
+    user?.role === 'PLATFORM_ADMIN'
       ? [
           ...sidebarItems,
           {

@@ -35,7 +35,7 @@ import {
   getAuthUser,
   getJwtSecret,
   requireAdmin,
-  requireSuperAdmin,
+  requirePlatformAdmin,
 } from '@/lib/auth';
 
 const SECRET = 'a'.repeat(40);
@@ -125,7 +125,7 @@ describe('getAuthUser vendor binding', () => {
     expect(await getAuthUser(makeRequest('tok'))).toBeNull();
   });
 
-  it('exempts SUPER_ADMIN from vendor binding', async () => {
+  it('exempts PLATFORM_ADMIN from vendor binding', async () => {
     jwtVerify.mockResolvedValue({
       payload: { userId: 'sa', vendorId: 'home' },
     });
@@ -133,12 +133,12 @@ describe('getAuthUser vendor binding', () => {
       id: 'sa',
       email: 'e',
       name: 'n',
-      role: 'SUPER_ADMIN',
+      role: 'PLATFORM_ADMIN',
       vendorId: 'home',
     });
 
     const user = await getAuthUser(makeRequest('tok'));
-    expect(user).toMatchObject({ role: 'SUPER_ADMIN' });
+    expect(user).toMatchObject({ role: 'PLATFORM_ADMIN' });
     // Super admin short-circuits before resolving the request vendor.
     expect(getVendorFromHostname).not.toHaveBeenCalled();
   });
@@ -155,7 +155,7 @@ describe('getAuthUser vendor binding', () => {
   });
 });
 
-describe('requireAdmin / requireSuperAdmin', () => {
+describe('requireAdmin / requirePlatformAdmin', () => {
   const asAdmin = (role: string, vendorId = 't1') => {
     jwtVerify.mockResolvedValue({ payload: { userId: 'x', vendorId } });
     findUnique.mockResolvedValue({
@@ -179,25 +179,25 @@ describe('requireAdmin / requireSuperAdmin', () => {
     expect(res.status).toBe(403);
   });
 
-  it('requireAdmin allows ADMIN and SUPER_ADMIN', async () => {
-    asAdmin('ADMIN');
+  it('requireAdmin allows VENDOR_OWNER and PLATFORM_ADMIN', async () => {
+    asAdmin('VENDOR_OWNER');
     expect((await requireAdmin(okHandler)(makeRequest('tok'))).status).toBe(
       200
     );
-    asAdmin('SUPER_ADMIN', 'home');
+    asAdmin('PLATFORM_ADMIN', 'home');
     expect((await requireAdmin(okHandler)(makeRequest('tok'))).status).toBe(
       200
     );
   });
 
-  it('requireSuperAdmin rejects ADMIN but allows SUPER_ADMIN', async () => {
-    asAdmin('ADMIN');
+  it('requirePlatformAdmin rejects VENDOR_OWNER but allows PLATFORM_ADMIN', async () => {
+    asAdmin('VENDOR_OWNER');
     expect(
-      (await requireSuperAdmin(okHandler)(makeRequest('tok'))).status
+      (await requirePlatformAdmin(okHandler)(makeRequest('tok'))).status
     ).toBe(403);
-    asAdmin('SUPER_ADMIN', 'home');
+    asAdmin('PLATFORM_ADMIN', 'home');
     expect(
-      (await requireSuperAdmin(okHandler)(makeRequest('tok'))).status
+      (await requirePlatformAdmin(okHandler)(makeRequest('tok'))).status
     ).toBe(200);
   });
 });

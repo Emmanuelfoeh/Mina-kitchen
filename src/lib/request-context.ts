@@ -1,8 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import type { UserRole } from '@prisma/client';
+
 import type { AuditActor } from '@/lib/audit';
 import { getAuthUser, resolveRequestVendor, type AuthUser } from '@/lib/auth';
 import { forVendor, type ScopedDb } from '@/lib/db-scoped';
+import {
+  can,
+  canAll,
+  capabilitiesFor,
+  type Capability,
+} from '@/lib/permissions';
 import {
   canServe,
   vendorAccess,
@@ -22,7 +30,7 @@ import type { Vendor } from '@/types';
  * vendor so the last of them cannot be skipped either.
  *
  * ```ts
- * export const GET = withVendor({ role: 'ADMIN' }, async (request, { db }) => {
+ * export const GET = withVendor({ role: 'VENDOR_OWNER' }, async (request, { db }) => {
  *   const items = await db.menuItem.findMany();   // scoped, by construction
  *   return NextResponse.json({ items });
  * });
@@ -41,6 +49,13 @@ export interface VendorRequestContext {
   db: ScopedDb;
   /** Ready to pass to `recordAudit`. Null for anonymous requests. */
   actor: AuditActor | null;
+  /**
+   * What this user may do, for the finer checks a route makes on its own — a
+   * menu PATCH takes `status` from anyone with `menu:availability`, but the
+   * rest of the fields only from `menu:write`.
+   */
+  can: (capability: Capability) => boolean;
+  capabilities: readonly Capability[];
 }
 
 /** The same context on a route that has already required a user. */
@@ -57,11 +72,17 @@ export interface WithVendorOptions {
    */
   surface?: VendorSurface;
   /**
-   * Required role. Passing one implies authentication. `SUPER_ADMIN` always
-   * satisfies `ADMIN` — it is the higher privilege, and locking the platform
-   * operator out of admin endpoints would be backwards.
+   * What the route needs the caller to be able to do. Prefer this to `role`:
+   * it records why the route is guarded, and it survives a role being added or
+   * re-scoped without every handler needing an edit. Passing one implies
+   * authentication and the `admin` surface.
    */
-  role?: 'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN';
+  capability?: Capability | readonly Capability[];
+  /**
+   * Required role, for the rare gate that is about identity rather than
+   * permission. Higher roles satisfy lower ones.
+   */
+  role?: UserRole;
   /**
    * `required` — 401 without a valid token.
    * `optional` — resolve the user if there is one, otherwise carry on.
@@ -74,14 +95,23 @@ function json(body: unknown, status: number): Response {
   return NextResponse.json(body, { status });
 }
 
-/** Whether `role` satisfies `required`, accounting for SUPER_ADMIN's reach. */
-function satisfiesRole(
-  role: string,
-  required: NonNullable<WithVendorOptions['role']>
-): boolean {
-  if (role === required) return true;
-  if (required === 'ADMIN') return role === 'SUPER_ADMIN';
-  return false;
+/**
+ * Seniority, used only by the `role` option. It exists so `role:
+ * 'VENDOR_STAFF'` reads as "staff or above" rather than "staff exactly",
+ * which is never what a route means.
+ */
+const ROLE_RANK: Record<UserRole, number> = {
+  CUSTOMER: 0,
+  VENDOR_STAFF: 1,
+  VENDOR_OWNER: 2,
+  PLATFORM_ADMIN: 3,
+};
+
+function satisfiesRole(role: UserRole, required: UserRole): boolean {
+  // A customer gate is about being a diner, not about seniority — a vendor
+  // owner is not a customer of their own store.
+  if (required === 'CUSTOMER') return role === 'CUSTOMER';
+  return ROLE_RANK[role] >= ROLE_RANK[required];
 }
 
 type Wrapped<T> = (request: NextRequest, routeContext: T) => Promise<Response>;
@@ -92,7 +122,17 @@ type Wrapped<T> = (request: NextRequest, routeContext: T) => Promise<Response>;
 // collapsed the options type and made `user` nullable on routes that had
 // already required one.
 export function withVendor<T = unknown>(
-  options: WithVendorOptions & { role: NonNullable<WithVendorOptions['role']> },
+  options: WithVendorOptions & {
+    capability: Capability | readonly Capability[];
+  },
+  handler: (
+    request: NextRequest,
+    context: AuthedVendorContext,
+    routeContext: T
+  ) => Promise<Response>
+): Wrapped<T>;
+export function withVendor<T = unknown>(
+  options: WithVendorOptions & { role: UserRole },
   handler: (
     request: NextRequest,
     context: AuthedVendorContext,
@@ -126,11 +166,22 @@ export function withVendor<T = unknown>(
     routeContext: T
   ) => Promise<Response>
 ): Wrapped<T> {
+  const required: readonly Capability[] = !options.capability
+    ? []
+    : Array.isArray(options.capability)
+      ? options.capability
+      : [options.capability as Capability];
+
   const isPrivileged =
-    options.role === 'ADMIN' || options.role === 'SUPER_ADMIN';
+    required.length > 0 ||
+    options.role === 'VENDOR_STAFF' ||
+    options.role === 'VENDOR_OWNER' ||
+    options.role === 'PLATFORM_ADMIN';
+
   const surface: VendorSurface =
     options.surface ?? (isPrivileged ? 'admin' : 'storefront');
-  const auth = options.auth ?? (options.role ? 'required' : 'none');
+  const auth =
+    options.auth ?? (options.role || required.length ? 'required' : 'none');
 
   return async (request: NextRequest, routeContext: T) => {
     const vendor = await resolveRequestVendor(request);
@@ -175,6 +226,21 @@ export function withVendor<T = unknown>(
       if (options.role && (!user || !satisfiesRole(user.role, options.role))) {
         return json({ error: 'Insufficient permissions' }, 403);
       }
+
+      if (required.length && !canAll(user?.role, required)) {
+        // Naming the missing capability turns an opaque 403 into something the
+        // vendor can act on — "ask your owner" rather than "it is broken".
+        return json(
+          {
+            error: 'Insufficient permissions',
+            required,
+            missing: required.filter(
+              capability => !can(user?.role, capability)
+            ),
+          },
+          403
+        );
+      }
     }
 
     const context: VendorRequestContext = {
@@ -182,6 +248,8 @@ export function withVendor<T = unknown>(
       user,
       db: forVendor(vendor.id),
       actor: user ? { id: user.id, email: user.email, role: user.role } : null,
+      can: (capability: Capability) => can(user?.role, capability),
+      capabilities: capabilitiesFor(user?.role),
     };
 
     return handler(request, context as AuthedVendorContext, routeContext);

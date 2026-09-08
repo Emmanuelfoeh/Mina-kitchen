@@ -23,7 +23,7 @@ const SORTABLE_FIELDS = [
 ] as const;
 
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'orders:read' },
   async (request: NextRequest, { db }) => {
     try {
       const { searchParams } = new URL(request.url);
@@ -171,7 +171,7 @@ const ALLOWED_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
 };
 
 export const PATCH = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'orders:write' },
   async (request: NextRequest, { db, vendor, actor }) => {
     try {
       const body = await request.json();

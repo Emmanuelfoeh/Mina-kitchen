@@ -1,5 +1,7 @@
 import { jwtVerify } from 'jose';
 import { NextRequest } from 'next/server';
+import type { UserRole } from '@prisma/client';
+import { isVendorAdminRole } from '@/lib/permissions';
 import type { Vendor } from '@/types';
 import { db } from '@/lib/db';
 import { getVendorFromHostname } from '@/lib/vendor';
@@ -33,7 +35,7 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: 'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN';
+  role: UserRole;
   vendorId: string;
 }
 
@@ -62,7 +64,7 @@ export async function resolveRequestVendor(
  * Resolve and validate the authenticated user for a request.
  *
  * Authentication is vendor-bound: a token issued on one vendor cannot be
- * replayed against another. SUPER_ADMIN is the only role allowed to operate
+ * replayed against another. PLATFORM_ADMIN is the only role allowed to operate
  * across vendors (it manages the platform), so it is exempt from the binding.
  */
 export async function getAuthUser(
@@ -111,8 +113,8 @@ export async function getAuthUser(
       }
     }
 
-    // SUPER_ADMIN operates across all vendors and is not vendor-bound.
-    if (user.role === 'SUPER_ADMIN') {
+    // PLATFORM_ADMIN operates across all vendors and is not vendor-bound.
+    if (user.role === 'PLATFORM_ADMIN') {
       return user;
     }
 
@@ -180,8 +182,13 @@ export function requireAuth<T = unknown>(
 }
 
 /**
- * Require an ADMIN or SUPER_ADMIN. SUPER_ADMIN is included because it is the
- * highest privilege level — locking it out of admin endpoints would be wrong.
+ * Require a role that belongs in the vendor admin — staff, owner or platform
+ * admin.
+ *
+ * This is the coarse gate, kept for the handful of routes that are not
+ * vendor-scoped data (image upload, dev seeding). Anything touching vendor
+ * data should use `withVendor({ capability })` instead, which says what the
+ * route needs rather than who is allowed to knock.
  */
 export function requireAdmin<T = unknown>(
   handler: (
@@ -197,7 +204,7 @@ export function requireAdmin<T = unknown>(
       return unauthorized();
     }
 
-    if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+    if (!isVendorAdminRole(user.role)) {
       return forbidden('Admin access required');
     }
 
@@ -206,9 +213,10 @@ export function requireAdmin<T = unknown>(
 }
 
 /**
- * Require a platform SUPER_ADMIN. Use for cross-vendor management endpoints.
+ * Require a platform admin. Use for cross-vendor management endpoints, which
+ * are deliberately a different door from the vendor admin.
  */
-export function requireSuperAdmin<T = unknown>(
+export function requirePlatformAdmin<T = unknown>(
   handler: (
     request: NextRequest,
     user: AuthUser,
@@ -222,7 +230,7 @@ export function requireSuperAdmin<T = unknown>(
       return unauthorized();
     }
 
-    if (user.role !== 'SUPER_ADMIN') {
+    if (user.role !== 'PLATFORM_ADMIN') {
       return forbidden('Super admin access required');
     }
 

@@ -65,7 +65,7 @@ export function AdminHeader() {
                   {user.name || 'Admin User'}
                 </p>
                 <p className="mt-1 text-xs font-medium text-gray-500">
-                  {user.role === 'ADMIN' ? 'Administrator' : 'Manager'}
+                  {user.role === 'VENDOR_OWNER' ? 'Administrator' : 'Manager'}
                 </p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-orange-100">

@@ -23,20 +23,20 @@ export default function SuperAdminPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
 
-  // Protection: Only SUPER_ADMIN can access
+  // Protection: Only PLATFORM_ADMIN can access
   useEffect(() => {
     if (!isAuthenticated) {
       router.push('/auth/login?callbackUrl=/admin/super-admin');
       return;
     }
-    if (user?.role !== 'SUPER_ADMIN') {
+    if (user?.role !== 'PLATFORM_ADMIN') {
       router.push('/admin');
       return;
     }
   }, [isAuthenticated, user, router]);
 
   // Don't render anything if not authorized
-  if (!isAuthenticated || user?.role !== 'SUPER_ADMIN') {
+  if (!isAuthenticated || user?.role !== 'PLATFORM_ADMIN') {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="border-primary h-8 w-8 animate-spin rounded-full border-4 border-t-transparent" />

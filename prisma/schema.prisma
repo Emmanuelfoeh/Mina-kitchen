@@ -51,6 +51,7 @@ model Vendor {
   carts          Cart[]
   subscriptions  Subscription[]
   inquiries      Inquiry[]
+  invitations    VendorInvitation[]
 
   @@map("vendors")
 }
@@ -399,6 +400,44 @@ model Subscription {
   @@map("subscriptions")
 }
 
+/// An outstanding invitation for someone to join a vendor's staff.
+///
+/// Staff used to be created directly, with a password chosen by whoever was
+/// adding them — so the vendor knew their employee's password, and the
+/// employee never proved they owned the address. An invitation inverts that:
+/// the vendor names an address and a role, and the person themselves sets the
+/// password when they accept.
+model VendorInvitation {
+  id    String   @id @default(cuid())
+  email String
+  role  UserRole
+
+  /// SHA-256 of the token, never the token itself. The raw value exists only
+  /// in the invitation email — a leaked database row cannot be redeemed, for
+  /// the same reason password hashes are stored rather than passwords.
+  tokenHash String @unique
+
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+
+  /// Who sent it. Nullable so revoking the inviter's account does not take
+  /// the record of the invitation with it.
+  invitedById String?
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// One live invitation per address per vendor. Re-inviting replaces the row
+  /// rather than accumulating tokens that all still work.
+  @@unique([vendorId, email])
+  @@index([vendorId, createdAt])
+  @@map("vendor_invitations")
+}
+
 /// Append-only record of every privileged action.
 ///
 /// Deliberately NOT a foreign key to `Vendor` or `User`. The log's whole
@@ -450,10 +489,22 @@ model AuditLog {
 }
 
 // Enums
+/// Who someone is, across the platform's three audiences.
+///
+/// `ADMIN` used to mean both "the person who owns this restaurant" and "the
+/// part-timer who marks orders ready", which stops being acceptable the moment
+/// a vendor has more than one employee. What each role may actually do is a
+/// capability table in `src/lib/permissions.ts`, not a set of role checks
+/// scattered through the handlers.
 enum UserRole {
   CUSTOMER
-  ADMIN
-  SUPER_ADMIN // For platform admin managing all vendors
+  /// Day-to-day floor staff: orders, and menu availability.
+  VENDOR_STAFF
+  /// Owns one vendor. Everything in the vendor admin, including staff,
+  /// branding and billing.
+  VENDOR_OWNER
+  /// Platform operator. Works across vendors; not bound to one.
+  PLATFORM_ADMIN
 }
 
 enum VendorPlan {

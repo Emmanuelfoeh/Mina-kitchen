@@ -72,7 +72,7 @@ async function main() {
       email: 'admin@minakitchen.ca',
       name: 'Admin User',
       passwordHash: adminPasswordHash,
-      role: 'ADMIN',
+      role: 'VENDOR_OWNER',
       isVerified: true,
       vendorId: defaultVendor.id,
     },

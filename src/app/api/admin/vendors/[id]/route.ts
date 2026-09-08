@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSuperAdmin } from '@/lib/auth';
+import { requirePlatformAdmin } from '@/lib/auth';
 import { AuditAction, changedFields, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { z } from 'zod';
@@ -36,7 +36,7 @@ const vendorUpdateSchema = z.object({
 });
 
 // GET /api/admin/vendors/[id] - Get single vendor
-export const GET = requireSuperAdmin(
+export const GET = requirePlatformAdmin(
   async (
     request: NextRequest,
     user,
@@ -92,7 +92,7 @@ export const GET = requireSuperAdmin(
 );
 
 // PATCH /api/admin/vendors/[id] - Update vendor
-export const PATCH = requireSuperAdmin(
+export const PATCH = requirePlatformAdmin(
   async (
     request: NextRequest,
     actor,
@@ -234,7 +234,7 @@ export const PATCH = requireSuperAdmin(
 );
 
 // DELETE /api/admin/vendors/[id] - Delete vendor
-export const DELETE = requireSuperAdmin(
+export const DELETE = requirePlatformAdmin(
   async (
     request: NextRequest,
     actor,

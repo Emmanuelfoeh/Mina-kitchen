@@ -7,13 +7,13 @@ const updateUserSchema = z.object({
   name: z.string().min(1).optional(),
   email: z.string().email().optional(),
   phone: z.string().optional(),
-  role: z.enum(['CUSTOMER', 'ADMIN']).optional(),
+  role: z.enum(['CUSTOMER', 'VENDOR_OWNER']).optional(),
   isVerified: z.boolean().optional(),
 });
 
 // GET /api/admin/users/[id] - Get user details
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'customers:read' },
   async (request: NextRequest, { db }) => {
     try {
       const url = new URL(request.url);
@@ -74,7 +74,7 @@ export const GET = withVendor(
 
 // PATCH /api/admin/users/[id] - Update user
 export const PATCH = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'staff:manage' },
   async (request: NextRequest, { db, vendor, user: authUser, actor }) => {
     try {
       const url = new URL(request.url);
@@ -199,7 +199,7 @@ export const PATCH = withVendor(
 
 // DELETE /api/admin/users/[id] - Delete user (soft delete by deactivating)
 export const DELETE = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'staff:manage' },
   async (request: NextRequest, { db, vendor, user: authUser, actor }) => {
     try {
       const url = new URL(request.url);

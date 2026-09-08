@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,13 +13,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 
 interface AddUserModalProps {
@@ -29,7 +23,7 @@ interface UserFormData {
   name: string;
   email: string;
   phone: string;
-  role: 'CUSTOMER' | 'ADMIN';
+  role: 'CUSTOMER';
   isVerified: boolean;
   password: string;
   confirmPassword: string;
@@ -266,23 +260,18 @@ export function AddUserModal({ children }: AddUserModalProps) {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="role">User Role</Label>
-            <Select
-              value={formData.role}
-              onValueChange={(value: 'CUSTOMER' | 'ADMIN') =>
-                handleInputChange('role', value)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select user role" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="CUSTOMER">Customer</SelectItem>
-                <SelectItem value="ADMIN">Administrator</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          {/* No role picker: this form creates a diner, and the API accepts
+              nothing else. Staff are invited by email so they prove they own
+              the address and choose their own password, rather than having one
+              set for them here. */}
+          <p className="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
+            This creates a <strong>customer</strong> account. To add a
+            colleague, send a staff invitation from{' '}
+            <Link href="/admin/settings/staff" className="underline">
+              Settings &rarr; Staff
+            </Link>
+            .
+          </p>
 
           <div className="flex items-center space-x-2">
             <Checkbox

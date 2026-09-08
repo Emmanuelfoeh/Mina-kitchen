@@ -6,14 +6,20 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { parsePagination, parseSort, paginationMeta } from '@/lib/query-params';
 
+/**
+ * Diners only. Staff arrive through `/api/admin/staff/invitations`, where the
+ * person themselves proves they own the address and chooses their own
+ * password — rather than the vendor picking one and knowing it.
+ */
 const createUserSchema = userSchema.extend({
+  role: z.literal('CUSTOMER').default('CUSTOMER'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 const bulkUpdateSchema = z.object({
   userIds: z.array(z.string()),
   isVerified: z.boolean().optional(),
-  role: z.enum(['CUSTOMER', 'ADMIN']).optional(),
+  role: z.enum(['CUSTOMER', 'VENDOR_STAFF', 'VENDOR_OWNER']).optional(),
   bulkAction: z.boolean(),
 });
 
@@ -27,7 +33,7 @@ const SORTABLE_FIELDS = [
 ] as const;
 
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'customers:read' },
   async (request: NextRequest, { db }) => {
     try {
       const { searchParams } = new URL(request.url);
@@ -47,7 +53,7 @@ export const GET = withVendor(
           email?: { contains: string; mode: 'insensitive' };
           id?: { contains: string; mode: 'insensitive' };
         }>;
-        role?: 'CUSTOMER' | 'ADMIN';
+        role?: 'CUSTOMER' | 'VENDOR_OWNER';
         isVerified?: boolean;
         vendorId?: string;
       } = {};
@@ -63,7 +69,7 @@ export const GET = withVendor(
 
       // Role filter
       if (role !== 'all') {
-        where.role = role as 'CUSTOMER' | 'ADMIN';
+        where.role = role as 'CUSTOMER' | 'VENDOR_OWNER';
       }
 
       // Status filter
@@ -117,7 +123,7 @@ export const GET = withVendor(
 
 // POST /api/admin/users - Create new user
 export const POST = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'staff:manage' },
   async (request: NextRequest, { db, vendor, actor }) => {
     try {
       const body = await request.json();
@@ -202,7 +208,7 @@ export const POST = withVendor(
 
 // PATCH /api/admin/users - Bulk update users
 export const PATCH = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'staff:manage' },
   async (request: NextRequest, { db, vendor, user: authUser, actor }) => {
     try {
       const body = await request.json();
@@ -218,7 +224,7 @@ export const PATCH = withVendor(
       // Prepare update data
       const updateData: {
         isVerified?: boolean;
-        role?: 'CUSTOMER' | 'ADMIN';
+        role?: 'CUSTOMER' | 'VENDOR_STAFF' | 'VENDOR_OWNER';
       } = {};
       if (validatedData.isVerified !== undefined) {
         updateData.isVerified = validatedData.isVerified;

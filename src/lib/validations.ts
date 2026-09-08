@@ -20,7 +20,7 @@ export const userSchema = z.object({
     .string()
     .optional()
     .transform(val => (val ? InputSanitizer.sanitizePhone(val) : undefined)),
-  role: z.enum(['CUSTOMER', 'ADMIN']).default('CUSTOMER'),
+  role: z.enum(['CUSTOMER', 'VENDOR_OWNER']).default('CUSTOMER'),
   // Server-controlled. A field named "verified" must never default to
   // true, and routes omit it from client input — see updateUserSchema.
   isVerified: z.boolean().default(false),

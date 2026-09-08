@@ -1,5 +1,7 @@
 import bcrypt from 'bcryptjs';
 
+import type { UserRole } from '@prisma/client';
+
 import { db, closeDb } from '@/lib/db';
 
 /**
@@ -31,7 +33,8 @@ export async function resetDatabase(): Promise<void> {
     TRUNCATE TABLE
       order_items, orders, cart_items, carts, subscriptions,
       package_items, packages, customization_options, customizations,
-      menu_items, menu_categories, addresses, users, vendors, audit_logs
+      menu_items, menu_categories, addresses, users, vendors, audit_logs,
+      vendor_invitations
     RESTART IDENTITY CASCADE
   `);
 }
@@ -42,6 +45,8 @@ export interface Fixtures {
   customer: { id: string; email: string; role: string; vendorId: string };
   otherCustomer: { id: string; email: string; role: string; vendorId: string };
   admin: { id: string; email: string; role: string; vendorId: string };
+  /** VENDOR_STAFF at the primary vendor — the day-to-day floor role. */
+  staff: { id: string; email: string; role: string; vendorId: string };
   address: { id: string };
   /** $18.00, a required RADIO (Pepper) and an optional CHECKBOX (max 2). */
   jollof: {
@@ -90,7 +95,7 @@ export async function seedFixtures(): Promise<Fixtures> {
   });
 
   const passwordHash = await bcrypt.hash('TestPass123', 4); // low cost: tests
-  const mkUser = (email: string, role: 'CUSTOMER' | 'ADMIN', tid: string) =>
+  const mkUser = (email: string, role: UserRole, tid: string) =>
     db.user.create({
       data: { email, name: email, passwordHash, role, vendorId: tid },
     });
@@ -101,7 +106,8 @@ export async function seedFixtures(): Promise<Fixtures> {
     'CUSTOMER',
     vendor.id
   );
-  const admin = await mkUser('admin@example.com', 'ADMIN', vendor.id);
+  const admin = await mkUser('admin@example.com', 'VENDOR_OWNER', vendor.id);
+  const staff = await mkUser('staff@example.com', 'VENDOR_STAFF', vendor.id);
 
   const address = await db.address.create({
     data: {
@@ -214,6 +220,7 @@ export async function seedFixtures(): Promise<Fixtures> {
     customer,
     otherCustomer,
     admin,
+    staff,
     address: { id: address.id },
     jollof: {
       id: jollofItem.id,

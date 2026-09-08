@@ -11,7 +11,7 @@ const updateCategorySchema = z.object({
 
 // GET /api/admin/menu/categories/[id] - Get single category
 export const GET = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'menu:read' },
   async (request: NextRequest, { db }) => {
     try {
       // Extract ID from URL pathname
@@ -60,7 +60,7 @@ export const GET = withVendor(
 
 // PATCH /api/admin/menu/categories/[id] - Update category
 export const PATCH = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'menu:write' },
   async (request: NextRequest, { db }) => {
     try {
       // Extract ID from URL pathname
@@ -151,7 +151,7 @@ export const PATCH = withVendor(
 
 // DELETE /api/admin/menu/categories/[id] - Delete category
 export const DELETE = withVendor(
-  { role: 'ADMIN' },
+  { capability: 'menu:write' },
   async (request: NextRequest, { db }) => {
     try {
       // Extract ID from URL pathname

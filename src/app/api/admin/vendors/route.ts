@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
-import { requireSuperAdmin } from '@/lib/auth';
+import { requirePlatformAdmin } from '@/lib/auth';
 import { AuditAction, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { z } from 'zod';
@@ -94,7 +94,7 @@ const vendorSchema = z.object({
 });
 
 // GET /api/admin/vendors - List all vendors (Super Admin only)
-export const GET = requireSuperAdmin(async (request: NextRequest) => {
+export const GET = requirePlatformAdmin(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
     const pagination = parsePagination(searchParams, 20);
@@ -161,91 +161,93 @@ export const GET = requireSuperAdmin(async (request: NextRequest) => {
 });
 
 // POST /api/admin/vendors - Create new vendor (Super Admin only)
-export const POST = requireSuperAdmin(async (request: NextRequest, actor) => {
-  try {
-    const body = await request.json();
-    const validatedData = vendorSchema.parse(body);
+export const POST = requirePlatformAdmin(
+  async (request: NextRequest, actor) => {
+    try {
+      const body = await request.json();
+      const validatedData = vendorSchema.parse(body);
 
-    // Check if subdomain already exists
-    const existingVendor = await db.vendor.findUnique({
-      where: { subdomain: validatedData.subdomain },
-    });
-
-    if (existingVendor) {
-      return NextResponse.json(
-        { error: 'Subdomain already exists' },
-        { status: 400 }
-      );
-    }
-
-    // Check custom domain if provided
-    if (validatedData.customDomain) {
-      const existingDomain = await db.vendor.findUnique({
-        where: { customDomain: validatedData.customDomain },
+      // Check if subdomain already exists
+      const existingVendor = await db.vendor.findUnique({
+        where: { subdomain: validatedData.subdomain },
       });
 
-      if (existingDomain) {
+      if (existingVendor) {
         return NextResponse.json(
-          { error: 'Custom domain already in use' },
+          { error: 'Subdomain already exists' },
           { status: 400 }
         );
       }
-    }
 
-    // Set trial end date if status is TRIAL (30 days)
-    const trialEndsAt =
-      validatedData.status === 'TRIAL'
-        ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-        : undefined;
+      // Check custom domain if provided
+      if (validatedData.customDomain) {
+        const existingDomain = await db.vendor.findUnique({
+          where: { customDomain: validatedData.customDomain },
+        });
 
-    // Create vendor
-    const vendor = await db.vendor.create({
-      data: {
-        ...validatedData,
-        customDomain: validatedData.customDomain || null,
-        logo: validatedData.logo || null,
-        description: validatedData.description || null,
-        trialEndsAt,
-        settings: JSON.stringify(validatedData.settings),
-      },
-    });
+        if (existingDomain) {
+          return NextResponse.json(
+            { error: 'Custom domain already in use' },
+            { status: 400 }
+          );
+        }
+      }
 
-    await recordAudit({
-      action: AuditAction.VendorCreated,
-      actor,
-      request,
-      vendor: { id: vendor.id, subdomain: vendor.subdomain },
-      target: { type: 'Vendor', id: vendor.id, label: vendor.name },
-      after: {
-        name: vendor.name,
-        subdomain: vendor.subdomain,
-        customDomain: vendor.customDomain,
-        plan: vendor.plan,
-        status: vendor.status,
-        businessEmail: vendor.businessEmail,
-      },
-    });
+      // Set trial end date if status is TRIAL (30 days)
+      const trialEndsAt =
+        validatedData.status === 'TRIAL'
+          ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+          : undefined;
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        ...vendor,
-        settings: safeJsonParse(vendor.settings, {}),
-      },
-      message: 'Vendor created successfully',
-    });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
+      // Create vendor
+      const vendor = await db.vendor.create({
+        data: {
+          ...validatedData,
+          customDomain: validatedData.customDomain || null,
+          logo: validatedData.logo || null,
+          description: validatedData.description || null,
+          trialEndsAt,
+          settings: JSON.stringify(validatedData.settings),
+        },
+      });
+
+      await recordAudit({
+        action: AuditAction.VendorCreated,
+        actor,
+        request,
+        vendor: { id: vendor.id, subdomain: vendor.subdomain },
+        target: { type: 'Vendor', id: vendor.id, label: vendor.name },
+        after: {
+          name: vendor.name,
+          subdomain: vendor.subdomain,
+          customDomain: vendor.customDomain,
+          plan: vendor.plan,
+          status: vendor.status,
+          businessEmail: vendor.businessEmail,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          ...vendor,
+          settings: safeJsonParse(vendor.settings, {}),
+        },
+        message: 'Vendor created successfully',
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return NextResponse.json(
+          { error: 'Validation failed', details: error.issues },
+          { status: 400 }
+        );
+      }
+
+      console.error('Create vendor error:', error);
       return NextResponse.json(
-        { error: 'Validation failed', details: error.issues },
-        { status: 400 }
+        { error: 'Failed to create vendor' },
+        { status: 500 }
       );
     }
-
-    console.error('Create vendor error:', error);
-    return NextResponse.json(
-      { error: 'Failed to create vendor' },
-      { status: 500 }
-    );
   }
-});
+);

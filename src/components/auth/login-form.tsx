@@ -64,7 +64,7 @@ function LoginFormContent() {
         const redirectTo = searchParams.get('redirect');
         const user = result.data.user;
 
-        if (user.role === 'ADMIN') {
+        if (user.role === 'VENDOR_OWNER') {
           // Admin users go to admin dashboard
           router.push(redirectTo || '/admin');
         } else {

@@ -26,8 +26,8 @@ export const PATCH = withVendor(
       // Users can only update their own profile (unless admin)
       if (
         authUser.id !== userId &&
-        authUser.role !== 'ADMIN' &&
-        authUser.role !== 'SUPER_ADMIN'
+        authUser.role !== 'VENDOR_OWNER' &&
+        authUser.role !== 'PLATFORM_ADMIN'
       ) {
         return NextResponse.json(
           { error: 'Unauthorized to update this profile' },
@@ -121,8 +121,8 @@ export const GET = withVendor(
       // Users can only view their own profile (unless admin)
       if (
         authUser.id !== userId &&
-        authUser.role !== 'ADMIN' &&
-        authUser.role !== 'SUPER_ADMIN'
+        authUser.role !== 'VENDOR_OWNER' &&
+        authUser.role !== 'PLATFORM_ADMIN'
       ) {
         return NextResponse.json(
           { error: 'Unauthorized to view this profile' },

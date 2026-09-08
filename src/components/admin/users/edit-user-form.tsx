@@ -1,5 +1,6 @@
 'use client';
 
+import type { UserRole } from '@prisma/client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, Shield, ShieldOff, UserCheck, UserX } from 'lucide-react';
@@ -24,7 +25,7 @@ interface EditUserFormProps {
     name: string;
     email: string;
     phone?: string;
-    role: 'CUSTOMER' | 'ADMIN';
+    role: UserRole;
     isVerified: boolean;
     createdAt: string;
     _count: {
@@ -38,7 +39,7 @@ interface UserFormData {
   name: string;
   email: string;
   phone: string;
-  role: 'CUSTOMER' | 'ADMIN';
+  role: UserRole;
   isVerified: boolean;
 }
 
@@ -138,7 +139,8 @@ export function EditUserForm({ user }: EditUserFormProps) {
       if (action === 'toggleStatus') {
         updateData.isVerified = !formData.isVerified;
       } else if (action === 'toggleRole') {
-        updateData.role = formData.role === 'ADMIN' ? 'CUSTOMER' : 'ADMIN';
+        updateData.role =
+          formData.role === 'VENDOR_OWNER' ? 'CUSTOMER' : 'VENDOR_OWNER';
       }
 
       const response = await fetch(`/api/admin/users/${user.id}`, {
@@ -172,9 +174,11 @@ export function EditUserForm({ user }: EditUserFormProps) {
     });
   };
 
-  const roleColors = {
+  const roleColors: Record<string, string> = {
     CUSTOMER: 'bg-blue-100 text-blue-700 border-blue-200',
-    ADMIN: 'bg-purple-100 text-purple-700 border-purple-200',
+    VENDOR_STAFF: 'bg-amber-100 text-amber-700 border-amber-200',
+    VENDOR_OWNER: 'bg-purple-100 text-purple-700 border-purple-200',
+    PLATFORM_ADMIN: 'bg-slate-200 text-slate-800 border-slate-300',
   };
 
   const statusColors = {
@@ -202,7 +206,9 @@ export function EditUserForm({ user }: EditUserFormProps) {
         <CardContent>
           <div className="mb-4 flex items-center gap-4">
             <Badge variant="outline" className={roleColors[formData.role]}>
-              {formData.role === 'ADMIN' && <Shield className="mr-1 h-3 w-3" />}
+              {formData.role === 'VENDOR_OWNER' && (
+                <Shield className="mr-1 h-3 w-3" />
+              )}
               {formData.role}
             </Badge>
             <Badge
@@ -261,7 +267,7 @@ export function EditUserForm({ user }: EditUserFormProps) {
               disabled={loading}
               className="gap-2"
             >
-              {formData.role === 'ADMIN' ? (
+              {formData.role === 'VENDOR_OWNER' ? (
                 <>
                   <ShieldOff className="h-4 w-4" />
                   Remove Admin
@@ -344,7 +350,7 @@ export function EditUserForm({ user }: EditUserFormProps) {
                 <Label htmlFor="role">User Role</Label>
                 <Select
                   value={formData.role}
-                  onValueChange={(value: 'CUSTOMER' | 'ADMIN') =>
+                  onValueChange={(value: UserRole) =>
                     handleInputChange('role', value)
                   }
                 >
@@ -353,7 +359,8 @@ export function EditUserForm({ user }: EditUserFormProps) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="CUSTOMER">Customer</SelectItem>
-                    <SelectItem value="ADMIN">Administrator</SelectItem>
+                    <SelectItem value="VENDOR_STAFF">Staff</SelectItem>
+                    <SelectItem value="VENDOR_OWNER">Owner</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-gray-500">

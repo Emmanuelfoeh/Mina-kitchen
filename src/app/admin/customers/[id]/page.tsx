@@ -64,7 +64,7 @@ export default async function UserDetailsPage({
 
   const roleColors = {
     CUSTOMER: 'bg-blue-100 text-blue-700 border-blue-200',
-    ADMIN: 'bg-purple-100 text-purple-700 border-purple-200',
+    VENDOR_OWNER: 'bg-purple-100 text-purple-700 border-purple-200',
   };
 
   const statusColors = {
@@ -176,7 +176,7 @@ export default async function UserDetailsPage({
                   // This would be implemented with a proper API call
                 }}
               >
-                {user.role === 'ADMIN' ? 'Remove Admin' : 'Make Admin'}
+                {user.role === 'VENDOR_OWNER' ? 'Remove Admin' : 'Make Admin'}
               </Button>
             </CardContent>
           </Card>

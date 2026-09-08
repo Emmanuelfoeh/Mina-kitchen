@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify, type JWTPayload } from 'jose';
 
+import { isVendorAdminRole } from '@/lib/permissions';
+
 /**
  * Edge-safe JWT verification for coarse, page-level route gating.
  *
@@ -57,12 +59,15 @@ export async function middleware(request: NextRequest) {
 
   // Server-side gate for the admin area. The admin login page is exempt so an
   // unauthenticated user can reach it. Everything else under /admin requires a
-  // valid ADMIN or SUPER_ADMIN token; /admin/super-admin requires SUPER_ADMIN.
+  // token for a role that belongs in the vendor admin at all; /admin/super-admin
+  // requires PLATFORM_ADMIN. This is deliberately coarse — which *parts* of the
+  // admin a role may use is decided per capability in the API layer, not here,
+  // because middleware runs on the Edge and must not query the database.
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
     const token = request.cookies.get('auth-token')?.value;
     const payload = token ? await verifyToken(token) : null;
     const role = payload?.role as string | undefined;
-    const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN';
+    const isAdmin = isVendorAdminRole(role ?? null);
 
     if (!isAdmin) {
       const url = request.nextUrl.clone();
@@ -71,7 +76,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    if (pathname.startsWith('/admin/super-admin') && role !== 'SUPER_ADMIN') {
+    if (pathname.startsWith('/admin/super-admin') && role !== 'PLATFORM_ADMIN') {
       const url = request.nextUrl.clone();
       url.pathname = '/admin';
       return NextResponse.redirect(url);

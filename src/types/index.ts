@@ -1,3 +1,5 @@
+import type { UserRole } from '@prisma/client';
+
 // Core Data Models for Food Ordering Platform
 
 // Vendor Model (Multi-Vendor/White-Label Support)
@@ -81,7 +83,7 @@ export interface User {
   email: string;
   name: string;
   phone?: string;
-  role: 'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN';
+  role: UserRole;
   vendorId?: string; // Optional for backwards compatibility
   vendor?: Vendor; // Populated vendor data
   addresses: Address[];

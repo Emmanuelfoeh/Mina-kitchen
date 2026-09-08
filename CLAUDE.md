@@ -48,24 +48,35 @@ Request flow:
 6. **`src/lib/vendor-context.ts`** — `getCurrentVendor(surface)` / `getCurrentVendorId(surface)` for Server Components, reading the middleware headers via `next/headers`. Both default to the `storefront` surface.
 7. **`src/hooks/use-vendor.ts`** + **`src/components/vendor/`** — client-side branding (colors/logo) via `/api/vendor/current`; `VendorProvider` is mounted in `src/app/layout.tsx`.
 
-**Route handlers use `withVendor`, and take their Prisma client from the context.** It resolves the vendor, applies the access table, authenticates, checks the role, and hands back a client already bound to the vendor — so a `where` clause cannot forget the scope:
+### Roles and capabilities
+
+Four roles (`UserRole`): `CUSTOMER`, `VENDOR_STAFF`, `VENDOR_OWNER`, `PLATFORM_ADMIN`.
+
+**Routes are gated on a capability, not a role.** `src/lib/permissions.ts` holds the one table mapping role → capabilities (`orders:write`, `menu:write`, `menu:availability`, `staff:manage`, `settings:write`, `billing:manage`, …). Moving a permission between roles is an edit there and nowhere else. Never write `user.role !== 'VENDOR_OWNER'` in a handler — that pattern is exactly what previously locked the platform admin out of three endpoints.
+
+`VENDOR_STAFF` is the day-to-day floor role: orders, and `menu:availability` (marking a dish sold out) but not `menu:write` (renaming or repricing it). Where one route serves both — `PATCH /api/admin/menu/items/[id]` — it is gated on the lesser capability and refuses the fields the caller may not touch, using `ctx.can('menu:write')`.
+
+**Route handlers use `withVendor`, and take their Prisma client from the context.** It resolves the vendor, applies the access table, authenticates, checks the capability, and hands back a client already bound to the vendor — so a `where` clause cannot forget the scope:
 
 ```ts
-export const GET = withVendor({ role: 'ADMIN' }, async (request, { db }) => {
-  const items = await db.menuItem.findMany(); // already vendor-scoped
-  return NextResponse.json({ items });
-});
+export const GET = withVendor(
+  { capability: 'menu:read' },
+  async (request, { db }) => {
+    const items = await db.menuItem.findMany(); // already vendor-scoped
+    return NextResponse.json({ items });
+  }
+);
 ```
 
-- Options: `role` (`'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN'`; `SUPER_ADMIN` satisfies `ADMIN`), `auth` (`'required' | 'optional' | 'none'`), `surface` (defaults to `admin` when a privileged role is required, `storefront` otherwise).
-- Dynamic routes pass the params type: `withVendor<{ params: Promise<{ id: string }> }>({ role: 'ADMIN' }, async (request, { db }, { params }) => …)`.
-- The context also carries `vendor`, `user`, and `actor` (ready for `recordAudit`). Declaring a `role` or `auth: 'required'` narrows `user` to non-null.
+- Options: `capability` (one or several — **prefer this**), `role` (identity rather than permission; higher roles satisfy lower), `auth` (`'required' | 'optional' | 'none'`), `surface` (defaults to `admin` when a capability or privileged role is required, `storefront` otherwise).
+- Dynamic routes pass the params type: `withVendor<{ params: Promise<{ id: string }> }>({ capability: 'menu:write' }, async (request, { db }, { params }) => …)`.
+- The context also carries `vendor`, `user`, `actor` (ready for `recordAudit`), `can(capability)` and `capabilities`. Declaring a `capability`, a `role`, or `auth: 'required'` narrows `user` to non-null.
 
 In a Server Component, call `forVendor(vendorId)` directly after `getCurrentVendorId()`.
 
 **Do not write `where: { vendorId }` by hand on a scoped client** — the extension adds it, and naming a _different_ vendor throws `VendorScopeError` rather than being silently overridden. Two things it deliberately does not scope, both documented in `db-scoped.ts`: nested relation filters (reach the scope through the parent, e.g. `where: { order: { vendorId: vendor.id } }` on `OrderItem`) and raw SQL. Creates still pass `vendorId: vendor.id` explicitly because Prisma's generated input types require it; the extension verifies it matches.
 
-Cross-vendor work uses the unscoped `db` from `@/lib/db` explicitly, which is what makes it visible in review. `SUPER_ADMIN` is the platform-level role that manages all vendors (see `src/app/admin/super-admin/`, `src/app/api/admin/vendors/`); those endpoints stay on `requireSuperAdmin` + unscoped `db`.
+Cross-vendor work uses the unscoped `db` from `@/lib/db` explicitly, which is what makes it visible in review. `PLATFORM_ADMIN` is the platform-level role that manages all vendors (see `src/app/admin/super-admin/`, `src/app/api/admin/vendors/`); those endpoints stay on `requirePlatformAdmin` + unscoped `db`.
 
 ### Audit log
 
@@ -76,10 +87,15 @@ Cross-vendor work uses the unscoped `db` from `@/lib/db` explicitly, which is wh
 JWT-based, in `src/lib/auth.ts`, using `jose` (Edge-compatible) for verification. Token comes from the `auth-token` cookie or `Authorization: Bearer` header. Wrap route handlers with:
 
 - `withVendor(options, handler)` — **the default for anything vendor-scoped** (see above).
-- `requireSuperAdmin(handler)` — `SUPER_ADMIN` only, for cross-vendor platform endpoints that must not be bound to one vendor.
+- `requirePlatformAdmin(handler)` — `PLATFORM_ADMIN` only, for cross-vendor platform endpoints that must not be bound to one vendor.
 - `requireAuth` / `requireAdmin` remain for the few handlers that resolve the vendor themselves (e.g. `/api/orders`, which runs its own security middleware first).
 
-Auth is **vendor-bound**: the JWT carries `vendorId`, and `getAuthUser` rejects a token presented against a different vendor — and, since Phase 1, against a vendor closed on that role's surface, so suspension is enforced on every path into the app rather than only the ones that asked for a vendor id. `SUPER_ADMIN` is exempt (operates across vendors). `getJwtSecret()` throws if `JWT_SECRET` is missing/<32 chars — there is no insecure fallback. `AuthUser` includes `vendorId`. Roles are `CUSTOMER | ADMIN | SUPER_ADMIN` (`UserRole` enum).
+Auth is **vendor-bound**: the JWT carries `vendorId`, and `getAuthUser` rejects a token presented against a different vendor — and against a vendor closed on that role's surface, so suspension is enforced on every path into the app rather than only the ones that asked for a vendor id. `PLATFORM_ADMIN` is exempt (operates across vendors). `getJwtSecret()` throws if `JWT_SECRET` is missing/<32 chars — there is no insecure fallback. `AuthUser.role` is Prisma's `UserRole`, deliberately not a hand-written union — the two drifted apart the moment a fourth role was added.
+
+### Vendor self-service
+
+- **`/admin/settings`** + `GET|PATCH /api/admin/vendor` — a vendor edits its own branding, business details and opening hours, without a platform admin. The schema is an **allowlist**: `subdomain`, `customDomain`, `plan`, `status`, `billingCycle` and `trialEndsAt` are not in it, because a vendor that could set its own status could un-suspend itself. The `settings` JSON blob is merged, never replaced — it also holds plan limits and feature flags this endpoint knows nothing about.
+- **Staff invitations** (`src/lib/invitations.ts`, `/api/admin/staff/invitations`, `/auth/accept-invitation`) — the vendor names an address and a role; the invitee proves they own it and sets their own password. Tokens are stored as a SHA-256 hash, never in the clear, and re-inviting replaces the row so an address never has two live tokens. Accepting when an account already exists **promotes** it and leaves the password untouched — otherwise "invite a colleague" would be an account-takeover path. `POST /api/admin/users` now creates diners only.
 
 ### Database access
 
