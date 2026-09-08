@@ -7,8 +7,8 @@ import { jwtVerify, type JWTPayload } from 'jose';
  *
  * This does NOT touch the database (middleware runs on the Edge runtime).
  * It only validates the token signature and reads the role claim. The real
- * per-tenant data authorization is enforced in the API layer by
- * `getAuthUser`, which additionally binds the user to the request's tenant.
+ * per-vendor data authorization is enforced in the API layer by
+ * `getAuthUser`, which additionally binds the user to the request's vendor.
  * Fails closed: a missing/weak secret or invalid token yields null (denied).
  */
 async function verifyToken(token: string): Promise<JWTPayload | null> {
@@ -47,7 +47,7 @@ export async function middleware(request: NextRequest) {
   if (host === 'localhost' || host === '127.0.0.1') {
     subdomain = 'default';
   } else {
-    // Check if it's a custom domain (resolved to a tenant in the API layer).
+    // Check if it's a custom domain (resolved to a vendor in the API layer).
     // For now, extract subdomain from format: subdomain.domain.tld
     const parts = host.split('.');
     if (parts.length > 2) {
@@ -78,10 +78,10 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Clone the request headers and add tenant context for downstream handlers
+  // Clone the request headers and add vendor context for downstream handlers
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set('x-tenant-subdomain', subdomain);
-  requestHeaders.set('x-tenant-hostname', hostname);
+  requestHeaders.set('x-vendor-subdomain', subdomain);
+  requestHeaders.set('x-vendor-hostname', hostname);
 
   // A fresh nonce per response, read by the layout so its inline scripts are
   // the only ones the browser will execute.
@@ -96,7 +96,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // Also set as response header for client-side access if needed
-  response.headers.set('x-tenant-subdomain', subdomain);
+  response.headers.set('x-vendor-subdomain', subdomain);
 
   applySecurityHeaders(response, nonce);
 
@@ -125,7 +125,7 @@ function applySecurityHeaders(response: NextResponse, nonce: string): void {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https: ${
       isDev ? "'unsafe-eval'" : ''
     }`.trim(),
-    // Tailwind and the tenant theming write inline styles at runtime.
+    // Tailwind and the vendor theming write inline styles at runtime.
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     // Remote images are already constrained by next.config.ts remotePatterns.

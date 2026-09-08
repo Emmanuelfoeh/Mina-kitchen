@@ -98,7 +98,7 @@ export function paginationMeta(
  * Parse a JSON column defensively.
  *
  * One malformed row must not take a whole listing offline — `JSON.parse` on
- * `tenant.settings` inside a `.map()` threw and 500'd the entire super-admin
+ * `vendor.settings` inside a `.map()` threw and 500'd the entire super-admin
  * page rather than degrading a single card.
  */
 export function safeJsonParse<T>(

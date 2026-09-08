@@ -1,6 +1,6 @@
 'use client';
 
-import { useTenants } from '@/hooks/use-tenant';
+import { useVendors } from '@/hooks/use-vendor';
 import {
   Card,
   CardContent,
@@ -10,8 +10,8 @@ import {
 } from '@/components/ui/card';
 import { Users, Building2, Package, ShoppingCart } from 'lucide-react';
 
-export function TenantStatistics() {
-  const { data: tenants, isLoading } = useTenants();
+export function VendorStatistics() {
+  const { data: vendors, isLoading } = useVendors();
 
   if (isLoading) {
     return (
@@ -31,22 +31,22 @@ export function TenantStatistics() {
   }
 
   const stats = {
-    totalTenants: tenants?.length || 0,
-    activeTenants: tenants?.filter(t => t.status === 'ACTIVE').length || 0,
-    trialTenants: tenants?.filter(t => t.status === 'TRIAL').length || 0,
-    suspendedTenants:
-      tenants?.filter(t => t.status === 'SUSPENDED').length || 0,
+    totalVendors: vendors?.length || 0,
+    activeVendors: vendors?.filter(t => t.status === 'ACTIVE').length || 0,
+    trialVendors: vendors?.filter(t => t.status === 'TRIAL').length || 0,
+    suspendedVendors:
+      vendors?.filter(t => t.status === 'SUSPENDED').length || 0,
     totalUsers:
-      tenants?.reduce((sum, t) => sum + (t._count?.users || 0), 0) || 0,
+      vendors?.reduce((sum, t) => sum + (t._count?.users || 0), 0) || 0,
     totalOrders:
-      tenants?.reduce((sum, t) => sum + (t._count?.orders || 0), 0) || 0,
+      vendors?.reduce((sum, t) => sum + (t._count?.orders || 0), 0) || 0,
     totalMenuItems:
-      tenants?.reduce((sum, t) => sum + (t._count?.menuItems || 0), 0) || 0,
+      vendors?.reduce((sum, t) => sum + (t._count?.menuItems || 0), 0) || 0,
     planDistribution: {
-      TRIAL: tenants?.filter(t => t.plan === 'TRIAL').length || 0,
-      STARTER: tenants?.filter(t => t.plan === 'STARTER').length || 0,
-      PROFESSIONAL: tenants?.filter(t => t.plan === 'PROFESSIONAL').length || 0,
-      ENTERPRISE: tenants?.filter(t => t.plan === 'ENTERPRISE').length || 0,
+      TRIAL: vendors?.filter(t => t.plan === 'TRIAL').length || 0,
+      STARTER: vendors?.filter(t => t.plan === 'STARTER').length || 0,
+      PROFESSIONAL: vendors?.filter(t => t.plan === 'PROFESSIONAL').length || 0,
+      ENTERPRISE: vendors?.filter(t => t.plan === 'ENTERPRISE').length || 0,
     },
   };
 
@@ -56,13 +56,13 @@ export function TenantStatistics() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Tenants</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Vendors</CardTitle>
             <Building2 className="text-muted-foreground h-4 w-4" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.totalTenants}</div>
+            <div className="text-2xl font-bold">{stats.totalVendors}</div>
             <p className="text-muted-foreground text-xs">
-              {stats.activeTenants} active, {stats.trialTenants} trial
+              {stats.activeVendors} active, {stats.trialVendors} trial
             </p>
           </CardContent>
         </Card>
@@ -74,7 +74,7 @@ export function TenantStatistics() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{stats.totalUsers}</div>
-            <p className="text-muted-foreground text-xs">Across all tenants</p>
+            <p className="text-muted-foreground text-xs">Across all vendors</p>
           </CardContent>
         </Card>
 
@@ -106,14 +106,14 @@ export function TenantStatistics() {
         <Card>
           <CardHeader>
             <CardTitle>Plan Distribution</CardTitle>
-            <CardDescription>Tenants by subscription plan</CardDescription>
+            <CardDescription>Vendors by subscription plan</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
               {Object.entries(stats.planDistribution).map(([plan, count]) => {
                 const percentage =
-                  stats.totalTenants > 0
-                    ? Math.round((count / stats.totalTenants) * 100)
+                  stats.totalVendors > 0
+                    ? Math.round((count / stats.totalVendors) * 100)
                     : 0;
 
                 return (
@@ -140,7 +140,7 @@ export function TenantStatistics() {
         <Card>
           <CardHeader>
             <CardTitle>Status Overview</CardTitle>
-            <CardDescription>Tenant status breakdown</CardDescription>
+            <CardDescription>Vendor status breakdown</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -150,7 +150,7 @@ export function TenantStatistics() {
                   <span className="text-sm">Active</span>
                 </div>
                 <span className="text-2xl font-bold">
-                  {stats.activeTenants}
+                  {stats.activeVendors}
                 </span>
               </div>
 
@@ -159,7 +159,7 @@ export function TenantStatistics() {
                   <div className="h-3 w-3 rounded-full bg-blue-500" />
                   <span className="text-sm">Trial</span>
                 </div>
-                <span className="text-2xl font-bold">{stats.trialTenants}</span>
+                <span className="text-2xl font-bold">{stats.trialVendors}</span>
               </div>
 
               <div className="flex items-center justify-between">
@@ -168,7 +168,7 @@ export function TenantStatistics() {
                   <span className="text-sm">Suspended</span>
                 </div>
                 <span className="text-2xl font-bold">
-                  {stats.suspendedTenants}
+                  {stats.suspendedVendors}
                 </span>
               </div>
             </div>
@@ -176,37 +176,37 @@ export function TenantStatistics() {
         </Card>
       </div>
 
-      {/* Top Tenants */}
+      {/* Top Vendors */}
       <Card>
         <CardHeader>
-          <CardTitle>Top Active Tenants</CardTitle>
+          <CardTitle>Top Active Vendors</CardTitle>
           <CardDescription>Sorted by number of orders</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {tenants
+            {vendors
               ?.filter(t => t.status === 'ACTIVE' || t.status === 'TRIAL')
               .sort((a, b) => (b._count?.orders || 0) - (a._count?.orders || 0))
               .slice(0, 5)
-              .map(tenant => (
+              .map(vendor => (
                 <div
-                  key={tenant.id}
+                  key={vendor.id}
                   className="flex items-center justify-between"
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className="h-10 w-10 rounded-full"
-                      style={{ backgroundColor: tenant.primaryColor }}
+                      style={{ backgroundColor: vendor.primaryColor }}
                     />
                     <div>
-                      <p className="font-medium">{tenant.name}</p>
+                      <p className="font-medium">{vendor.name}</p>
                       <p className="text-muted-foreground text-xs">
-                        {tenant.subdomain}
+                        {vendor.subdomain}
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold">{tenant._count?.orders || 0}</p>
+                    <p className="font-bold">{vendor._count?.orders || 0}</p>
                     <p className="text-muted-foreground text-xs">orders</p>
                   </div>
                 </div>

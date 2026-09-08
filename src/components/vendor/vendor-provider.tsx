@@ -1,11 +1,11 @@
 'use client';
 
 import { createContext, useContext, useEffect, ReactNode } from 'react';
-import { useTenant } from '@/hooks/use-tenant';
-import type { Tenant } from '@/types';
+import { useVendor } from '@/hooks/use-vendor';
+import type { Vendor } from '@/types';
 
-interface TenantContextValue {
-  tenant: Tenant | null;
+interface VendorContextValue {
+  vendor: Vendor | null;
   isLoading: boolean;
   branding: {
     name: string;
@@ -18,64 +18,64 @@ interface TenantContextValue {
   } | null;
 }
 
-const TenantContext = createContext<TenantContextValue>({
-  tenant: null,
+const VendorContext = createContext<VendorContextValue>({
+  vendor: null,
   isLoading: true,
   branding: null,
 });
 
-export function TenantProvider({ children }: { children: ReactNode }) {
-  const { data: tenant, isLoading } = useTenant();
+export function VendorProvider({ children }: { children: ReactNode }) {
+  const { data: vendor, isLoading } = useVendor();
 
-  const branding = tenant
+  const branding = vendor
     ? {
-        name: tenant.name,
-        logo: tenant.logo,
-        primaryColor: tenant.primaryColor,
-        secondaryColor: tenant.secondaryColor,
-        accentColor: tenant.accentColor,
-        businessEmail: tenant.businessEmail,
-        businessPhone: tenant.businessPhone,
+        name: vendor.name,
+        logo: vendor.logo,
+        primaryColor: vendor.primaryColor,
+        secondaryColor: vendor.secondaryColor,
+        accentColor: vendor.accentColor,
+        businessEmail: vendor.businessEmail,
+        businessPhone: vendor.businessPhone,
       }
     : null;
 
-  // Inject CSS variables for tenant colors once branding resolves.
+  // Inject CSS variables for vendor colors once branding resolves.
   const primaryColor = branding?.primaryColor;
   const secondaryColor = branding?.secondaryColor;
   const accentColor = branding?.accentColor;
   useEffect(() => {
     if (!primaryColor || !secondaryColor || !accentColor) return;
     const root = document.documentElement;
-    root.style.setProperty('--tenant-primary', primaryColor);
-    root.style.setProperty('--tenant-secondary', secondaryColor);
-    root.style.setProperty('--tenant-accent', accentColor);
+    root.style.setProperty('--vendor-primary', primaryColor);
+    root.style.setProperty('--vendor-secondary', secondaryColor);
+    root.style.setProperty('--vendor-accent', accentColor);
   }, [primaryColor, secondaryColor, accentColor]);
 
   return (
-    <TenantContext.Provider
-      value={{ tenant: tenant || null, isLoading, branding }}
+    <VendorContext.Provider
+      value={{ vendor: vendor || null, isLoading, branding }}
     >
       {children}
-    </TenantContext.Provider>
+    </VendorContext.Provider>
   );
 }
 
-export function useTenantContext() {
-  const context = useContext(TenantContext);
+export function useVendorContext() {
+  const context = useContext(VendorContext);
   if (!context) {
-    throw new Error('useTenantContext must be used within TenantProvider');
+    throw new Error('useVendorContext must be used within VendorProvider');
   }
   return context;
 }
 
 /**
- * Hook to check if a feature is available for current tenant's plan
+ * Hook to check if a feature is available for current vendor's plan
  */
-export function useTenantFeature() {
-  const { tenant } = useTenantContext();
+export function useVendorFeature() {
+  const { vendor } = useVendorContext();
 
   const hasFeature = (feature: string): boolean => {
-    if (!tenant) return false;
+    if (!vendor) return false;
 
     const planFeatures: Record<string, string[]> = {
       TRIAL: ['basic_menu', 'basic_orders'],
@@ -101,22 +101,22 @@ export function useTenantFeature() {
       ],
     };
 
-    return planFeatures[tenant.plan]?.includes(feature) || false;
+    return planFeatures[vendor.plan]?.includes(feature) || false;
   };
 
   const canUseFeature = (feature: string): boolean => {
-    if (!tenant) return false;
+    if (!vendor) return false;
 
-    // Check if tenant is active
-    if (tenant.status !== 'ACTIVE' && tenant.status !== 'TRIAL') {
+    // Check if vendor is active
+    if (vendor.status !== 'ACTIVE' && vendor.status !== 'TRIAL') {
       return false;
     }
 
     // Check if trial expired
     if (
-      tenant.status === 'TRIAL' &&
-      tenant.trialEndsAt &&
-      new Date(tenant.trialEndsAt) < new Date()
+      vendor.status === 'TRIAL' &&
+      vendor.trialEndsAt &&
+      new Date(vendor.trialEndsAt) < new Date()
     ) {
       return false;
     }
@@ -127,7 +127,7 @@ export function useTenantFeature() {
   return {
     hasFeature,
     canUseFeature,
-    plan: tenant?.plan || 'TRIAL',
-    status: tenant?.status || 'TRIAL',
+    plan: vendor?.plan || 'TRIAL',
+    status: vendor?.status || 'TRIAL',
   };
 }

@@ -2,15 +2,15 @@
 
 ## ✅ Completed Components
 
-### 1. **Tenant Management Interface**
+### 1. **Vendor Management Interface**
 
-#### Tenant List (`src/components/admin/super-admin/tenant-list.tsx`)
+#### Vendor List (`src/components/admin/super-admin/vendor-list.tsx`)
 
-- Full CRUD operations for tenants
+- Full CRUD operations for vendors
 - Search and filter functionality
 - Status badges (TRIAL, ACTIVE, SUSPENDED, CANCELLED)
 - Plan badges (TRIAL, STARTER, PROFESSIONAL, ENTERPRISE)
-- Dropdown actions menu for each tenant
+- Dropdown actions menu for each vendor
 
 **Features:**
 
@@ -19,9 +19,9 @@
 - ✅ Action menu with Edit, Suspend/Activate, Delete
 - ✅ Loading states and empty states
 
-#### Tenant Form Dialog (`src/components/admin/super-admin/tenant-form-dialog.tsx`)
+#### Vendor Form Dialog (`src/components/admin/super-admin/vendor-form-dialog.tsx`)
 
-- Create and edit tenants
+- Create and edit vendors
 - Full form validation with Zod
 - Color picker for brand colors
 - Plan and status selectors
@@ -39,38 +39,38 @@
 - Email must be valid format
 - Colors must be valid hex codes (#RRGGBB)
 
-### 2. **Tenant Statistics Dashboard** (`src/components/admin/super-admin/tenant-statistics.tsx`)
+### 2. **Vendor Statistics Dashboard** (`src/components/admin/super-admin/vendor-statistics.tsx`)
 
 Comprehensive overview of platform-wide metrics:
 
 **Primary Stats Cards:**
 
-- Total Tenants (with active/trial breakdown)
-- Total Users (across all tenants)
+- Total Vendors (with active/trial breakdown)
+- Total Users (across all vendors)
 - Total Orders (platform-wide)
 - Total Menu Items (catalog size)
 
 **Plan Distribution Chart:**
 
-- Visual breakdown of tenants by plan
+- Visual breakdown of vendors by plan
 - Percentage bars for each plan type
 - Count and percentage display
 
 **Status Overview:**
 
-- Active tenants (green indicator)
-- Trial tenants (blue indicator)
-- Suspended tenants (yellow indicator)
+- Active vendors (green indicator)
+- Trial vendors (blue indicator)
+- Suspended vendors (yellow indicator)
 
-**Top Active Tenants:**
+**Top Active Vendors:**
 
 - Ranked by number of orders
-- Shows tenant branding color
+- Shows vendor branding color
 - Displays subdomain and order count
 
 ### 3. **Dialogs & Confirmations**
 
-#### Delete Tenant Dialog (`src/components/admin/super-admin/delete-tenant-dialog.tsx`)
+#### Delete Vendor Dialog (`src/components/admin/super-admin/delete-vendor-dialog.tsx`)
 
 - Confirmation dialog with warning message
 - Lists what will be deleted (users, menu items, orders, packages)
@@ -78,7 +78,7 @@ Comprehensive overview of platform-wide metrics:
 
 #### Toggle Status Dialog (`src/components/admin/super-admin/toggle-status-dialog.tsx`)
 
-- Suspend/Activate tenant confirmation
+- Suspend/Activate vendor confirmation
 - Context-aware messaging
 - Explains impact on users
 
@@ -87,7 +87,7 @@ Comprehensive overview of platform-wide metrics:
 **Tab Navigation:**
 
 - Overview Tab: Statistics dashboard
-- Tenants Tab: Tenant management list
+- Vendors Tab: Vendor management list
 
 **Access Control:**
 
@@ -108,11 +108,11 @@ Updated main navigation to show:
 
 All components use the existing API endpoints:
 
-- `GET /api/admin/tenants` - List all tenants with counts
-- `POST /api/admin/tenants` - Create new tenant
-- `GET /api/admin/tenants/[id]` - Get single tenant
-- `PATCH /api/admin/tenants/[id]` - Update tenant
-- `DELETE /api/admin/tenants/[id]` - Delete tenant
+- `GET /api/admin/vendors` - List all vendors with counts
+- `POST /api/admin/vendors` - Create new vendor
+- `GET /api/admin/vendors/[id]` - Get single vendor
+- `PATCH /api/admin/vendors/[id]` - Update vendor
+- `DELETE /api/admin/vendors/[id]` - Delete vendor
 
 ## 🎨 UI Components Used
 
@@ -129,7 +129,7 @@ All components use the existing API endpoints:
 
 ## 🔍 Search & Filter
 
-**Tenant Search:**
+**Vendor Search:**
 
 - Searches across name, subdomain, and business email
 - Real-time filtering
@@ -139,25 +139,25 @@ All components use the existing API endpoints:
 
 The dashboard automatically calculates:
 
-- Total counts across all tenants
+- Total counts across all vendors
 - Plan distribution percentages
 - Status breakdowns
 - Top performers by order volume
 
 ## 🎯 Key Features
 
-### Tenant Management
+### Vendor Management
 
-- ✅ Create new tenants with full branding setup
-- ✅ Edit existing tenant information
-- ✅ Delete tenants (with cascade deletion warning)
-- ✅ Suspend/Activate tenants instantly
-- ✅ View tenant statistics and activity
+- ✅ Create new vendors with full branding setup
+- ✅ Edit existing vendor information
+- ✅ Delete vendors (with cascade deletion warning)
+- ✅ Suspend/Activate vendors instantly
+- ✅ View vendor statistics and activity
 
 ### Platform Monitoring
 
-- ✅ Real-time tenant counts
-- ✅ User distribution across tenants
+- ✅ Real-time vendor counts
+- ✅ User distribution across vendors
 - ✅ Order volume tracking
 - ✅ Plan usage analytics
 - ✅ Status distribution
@@ -182,7 +182,7 @@ The dashboard automatically calculates:
 **Data Protection:**
 
 - Confirmation required for destructive actions
-- Cannot delete default tenant (enforced by API)
+- Cannot delete default vendor (enforced by API)
 - Status changes require confirmation
 
 ## 📱 Responsive Design
@@ -202,7 +202,7 @@ navigate('/admin/super-admin');
 // 1. Checks if user is authenticated
 // 2. Verifies SUPER_ADMIN role
 // 3. Redirects if unauthorized
-// 4. Loads tenant data and statistics
+// 4. Loads vendor data and statistics
 ```
 
 ## 📝 Type Safety
@@ -210,7 +210,7 @@ navigate('/admin/super-admin');
 **Updated Types:**
 
 ```typescript
-interface Tenant {
+interface Vendor {
   // ... existing fields
   _count?: {
     users?: number;
@@ -223,9 +223,9 @@ interface Tenant {
 
 ## 🎨 Branding Preview
 
-The tenant list shows:
+The vendor list shows:
 
-- Tenant name and subdomain
+- Vendor name and subdomain
 - Brand colors (visual indicator)
 - Current plan and status
 - Creation date
@@ -242,10 +242,10 @@ The tenant list shows:
 
 **Components:**
 
-- `src/components/admin/super-admin/tenant-list.tsx`
-- `src/components/admin/super-admin/tenant-form-dialog.tsx`
-- `src/components/admin/super-admin/tenant-statistics.tsx`
-- `src/components/admin/super-admin/delete-tenant-dialog.tsx`
+- `src/components/admin/super-admin/vendor-list.tsx`
+- `src/components/admin/super-admin/vendor-form-dialog.tsx`
+- `src/components/admin/super-admin/vendor-statistics.tsx`
+- `src/components/admin/super-admin/delete-vendor-dialog.tsx`
 - `src/components/admin/super-admin/toggle-status-dialog.tsx`
 - `src/components/admin/super-admin/index.ts`
 
@@ -260,18 +260,18 @@ The tenant list shows:
 **Updated:**
 
 - `src/components/navigation/main-nav.tsx` - Added super admin link
-- `src/hooks/use-tenant.ts` - Fixed useTenants return type
-- `src/types/index.ts` - Added \_count to Tenant interface
+- `src/hooks/use-vendor.ts` - Fixed useVendors return type
+- `src/types/index.ts` - Added \_count to Vendor interface
 
 ## ✅ Verification Checklist
 
 - [x] Super admin page accessible at `/admin/super-admin`
 - [x] Only SUPER_ADMIN role can access
 - [x] Statistics display correctly
-- [x] Can create new tenants
-- [x] Can edit existing tenants
-- [x] Can suspend/activate tenants
-- [x] Can delete tenants (with confirmation)
+- [x] Can create new vendors
+- [x] Can edit existing vendors
+- [x] Can suspend/activate vendors
+- [x] Can delete vendors (with confirmation)
 - [x] Search functionality works
 - [x] All dialogs have proper validation
 - [x] Toast notifications show success/error
@@ -281,21 +281,21 @@ The tenant list shows:
 
 ## 🔜 Future Enhancements
 
-- [ ] Bulk operations (suspend multiple tenants)
-- [ ] Export tenant data
-- [ ] Tenant activity logs
-- [ ] Email notifications to tenants
+- [ ] Bulk operations (suspend multiple vendors)
+- [ ] Export vendor data
+- [ ] Vendor activity logs
+- [ ] Email notifications to vendors
 - [ ] Plan billing integration
 - [ ] Custom domain SSL management
-- [ ] Tenant usage analytics over time
+- [ ] Vendor usage analytics over time
 - [ ] Automated trial expiration notifications
 
 ## 🎓 Code Examples
 
-### Create a New Tenant (Programmatic)
+### Create a New Vendor (Programmatic)
 
 ```typescript
-const response = await fetch('/api/admin/tenants', {
+const response = await fetch('/api/admin/vendors', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -312,10 +312,10 @@ const response = await fetch('/api/admin/tenants', {
 });
 ```
 
-### Suspend a Tenant
+### Suspend a Vendor
 
 ```typescript
-const response = await fetch(`/api/admin/tenants/${tenantId}`, {
+const response = await fetch(`/api/admin/vendors/${vendorId}`, {
   method: 'PATCH',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ status: 'SUSPENDED' }),
@@ -324,6 +324,6 @@ const response = await fetch(`/api/admin/tenants/${tenantId}`, {
 
 ## 📖 Related Documentation
 
-- [TENANT_BRANDING_SYSTEM.md](./TENANT_BRANDING_SYSTEM.md) - Phase 3 frontend branding
-- Phase 2 API documentation - Tenant-aware endpoints
-- Phase 1 database schema - Multi-tenant structure
+- [VENDOR_BRANDING_SYSTEM.md](./VENDOR_BRANDING_SYSTEM.md) - Phase 3 frontend branding
+- Phase 2 API documentation - Vendor-aware endpoints
+- Phase 1 database schema - Multi-vendor structure

@@ -31,17 +31,17 @@ export async function resetDatabase(): Promise<void> {
     TRUNCATE TABLE
       order_items, orders, cart_items, carts, subscriptions,
       package_items, packages, customization_options, customizations,
-      menu_items, menu_categories, addresses, users, tenants
+      menu_items, menu_categories, addresses, users, vendors, audit_logs
     RESTART IDENTITY CASCADE
   `);
 }
 
 export interface Fixtures {
-  tenant: { id: string; subdomain: string };
-  otherTenant: { id: string };
-  customer: { id: string; email: string; role: string; tenantId: string };
-  otherCustomer: { id: string; email: string; role: string; tenantId: string };
-  admin: { id: string; email: string; role: string; tenantId: string };
+  vendor: { id: string; subdomain: string };
+  otherVendor: { id: string };
+  customer: { id: string; email: string; role: string; vendorId: string };
+  otherCustomer: { id: string; email: string; role: string; vendorId: string };
+  admin: { id: string; email: string; role: string; vendorId: string };
   address: { id: string };
   /** $18.00, a required RADIO (Pepper) and an optional CHECKBOX (max 2). */
   jollof: {
@@ -61,13 +61,13 @@ export interface Fixtures {
 }
 
 /**
- * Build a complete tenant with a menu, plus a second tenant used to prove
- * cross-tenant isolation.
+ * Build a complete vendor with a menu, plus a second vendor used to prove
+ * cross-vendor isolation.
  */
 export async function seedFixtures(): Promise<Fixtures> {
   assertTestDatabase();
 
-  const tenant = await db.tenant.create({
+  const vendor = await db.vendor.create({
     data: {
       name: 'Test Kitchen',
       subdomain: 'default',
@@ -78,7 +78,7 @@ export async function seedFixtures(): Promise<Fixtures> {
     },
   });
 
-  const otherTenant = await db.tenant.create({
+  const otherVendor = await db.vendor.create({
     data: {
       name: 'Rival Kitchen',
       subdomain: 'rival',
@@ -92,16 +92,16 @@ export async function seedFixtures(): Promise<Fixtures> {
   const passwordHash = await bcrypt.hash('TestPass123', 4); // low cost: tests
   const mkUser = (email: string, role: 'CUSTOMER' | 'ADMIN', tid: string) =>
     db.user.create({
-      data: { email, name: email, passwordHash, role, tenantId: tid },
+      data: { email, name: email, passwordHash, role, vendorId: tid },
     });
 
-  const customer = await mkUser('customer@example.com', 'CUSTOMER', tenant.id);
+  const customer = await mkUser('customer@example.com', 'CUSTOMER', vendor.id);
   const otherCustomer = await mkUser(
     'other@example.com',
     'CUSTOMER',
-    tenant.id
+    vendor.id
   );
-  const admin = await mkUser('admin@example.com', 'ADMIN', tenant.id);
+  const admin = await mkUser('admin@example.com', 'ADMIN', vendor.id);
 
   const address = await db.address.create({
     data: {
@@ -115,7 +115,7 @@ export async function seedFixtures(): Promise<Fixtures> {
   });
 
   const category = await db.menuCategory.create({
-    data: { name: 'Mains', description: 'Mains', tenantId: tenant.id },
+    data: { name: 'Mains', description: 'Mains', vendorId: vendor.id },
   });
 
   const jollofItem = await db.menuItem.create({
@@ -127,7 +127,7 @@ export async function seedFixtures(): Promise<Fixtures> {
       image: '/x.png',
       tags: '[]',
       status: 'ACTIVE',
-      tenantId: tenant.id,
+      vendorId: vendor.id,
       categoryId: category.id,
       customizations: {
         create: [
@@ -178,7 +178,7 @@ export async function seedFixtures(): Promise<Fixtures> {
       image: '/x.png',
       tags: '[]',
       status: 'ACTIVE',
-      tenantId: tenant.id,
+      vendorId: vendor.id,
       categoryId: category.id,
       customizations: {
         create: [
@@ -203,14 +203,14 @@ export async function seedFixtures(): Promise<Fixtures> {
       image: '/x.png',
       tags: '[]',
       status: 'INACTIVE',
-      tenantId: tenant.id,
+      vendorId: vendor.id,
       categoryId: category.id,
     },
   });
 
   return {
-    tenant: { id: tenant.id, subdomain: tenant.subdomain },
-    otherTenant: { id: otherTenant.id },
+    vendor: { id: vendor.id, subdomain: vendor.subdomain },
+    otherVendor: { id: otherVendor.id },
     customer,
     otherCustomer,
     admin,

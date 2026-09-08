@@ -25,7 +25,7 @@ import { db } from '@/lib/db';
 
 const findMany = db.menuItem.findMany as jest.Mock;
 
-const TENANT = 'tenant_1';
+const VENDOR = 'vendor_1';
 
 /** Jollof: $18.00 base, a required RADIO, and an optional CHECKBOX (max 2). */
 function jollof(overrides: Record<string, unknown> = {}) {
@@ -120,7 +120,7 @@ beforeEach(() => {
 
 async function price(line: Record<string, unknown>) {
   const [result] = await priceOrderLines({
-    tenantId: TENANT,
+    vendorId: VENDOR,
     items: [{ menuItemId: 'item_jollof', quantity: 1, ...line } as never],
   });
   return result;
@@ -193,7 +193,7 @@ describe('priceOrderLines — pricing', () => {
 
   it('issues one query regardless of line count', async () => {
     await priceOrderLines({
-      tenantId: TENANT,
+      vendorId: VENDOR,
       items: [
         { menuItemId: 'item_jollof', quantity: 1, customizations: REQUIRED },
         { menuItemId: 'item_plantain', quantity: 2 },
@@ -203,16 +203,16 @@ describe('priceOrderLines — pricing', () => {
     expect(findMany).toHaveBeenCalledTimes(1);
   });
 
-  it('scopes the query to the tenant', async () => {
+  it('scopes the query to the vendor', async () => {
     await price({ customizations: REQUIRED });
     expect(findMany.mock.calls[0][0].where).toMatchObject({
-      tenantId: TENANT,
+      vendorId: VENDOR,
     });
   });
 });
 
 describe('priceOrderLines — rejects what the menu does not allow', () => {
-  it('rejects an item outside the tenant', async () => {
+  it('rejects an item outside the vendor', async () => {
     findMany.mockResolvedValue([]);
     await expectReject({ customizations: REQUIRED }, 'UNKNOWN_ITEM');
   });

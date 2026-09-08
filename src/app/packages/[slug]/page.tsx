@@ -25,8 +25,8 @@ import { RelatedItems, RelatedPackages } from '@/components/ui/related-items';
 import { PackagePageSkeleton } from '@/components/ui/detail-page-skeleton';
 import { PackageAnalyticsWrapper } from '@/components/analytics/package-analytics-wrapper';
 import type { Package, MenuItem } from '@/types';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
+import { forVendor } from '@/lib/db-scoped';
+import { getCurrentVendorId } from '@/lib/vendor-context';
 import { logger } from '@/lib/logger';
 
 interface PackagePageProps {
@@ -81,13 +81,14 @@ async function getAllMenuItems(): Promise<MenuItem[]> {
     // Query directly rather than fetching our own API over HTTP. The self-fetch
     // guessed a base URL from NEXT_PUBLIC_BASE_URL (defaulting to localhost:3000),
     // so it failed on every build — the log carried "Error fetching packages:
-    // fetch failed" — and it could not resolve the tenant from a request host
+    // fetch failed" — and it could not resolve the vendor from a request host
     // anyway.
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) return [];
+    const vendorId = await getCurrentVendorId();
+    if (!vendorId) return [];
+    const db = forVendor(vendorId);
 
     const items = await db.menuItem.findMany({
-      where: { tenantId, status: 'ACTIVE' },
+      where: { status: 'ACTIVE' },
       include: { category: true },
       orderBy: { name: 'asc' },
     });
@@ -110,9 +111,9 @@ async function getAllMenuItems(): Promise<MenuItem[]> {
 /**
  * Nothing is prerendered at build time.
  *
- * Which package a slug refers to depends on the tenant, resolved from the
+ * Which package a slug refers to depends on the vendor, resolved from the
  * request host — unavailable during the build. Prerendering one page per slug
- * across all tenants would serve one store's package on another's domain.
+ * across all vendors would serve one store's package on another's domain.
  */
 export async function generateStaticParams() {
   return [];

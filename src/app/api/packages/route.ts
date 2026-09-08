@@ -1,17 +1,11 @@
+import { withVendor } from '@/lib/request-context';
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 
-export async function GET() {
+export const GET = withVendor({}, async (_request, { db }) => {
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
     // Fetch active packages from database
     const packages = await db.package.findMany({
-      where: { tenantId, isActive: true },
+      where: { isActive: true },
       take: 100,
       include: {
         includedItems: {
@@ -61,4 +55,4 @@ export async function GET() {
       { status: 500 }
     );
   }
-}
+});

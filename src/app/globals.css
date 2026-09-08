@@ -119,10 +119,10 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 
-  /* Tenant-specific colors - dynamically injected by TenantProvider */
-  --tenant-primary: #ef4444;
-  --tenant-secondary: #f97316;
-  --tenant-accent: #eab308;
+  /* Vendor-specific colors - dynamically injected by VendorProvider */
+  --vendor-primary: #ef4444;
+  --vendor-secondary: #f97316;
+  --vendor-accent: #eab308;
 }
 
 .dark {

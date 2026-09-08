@@ -1,65 +1,85 @@
 import { headers } from 'next/headers';
-import { getTenantFromHostname, isTenantActive } from '@/lib/tenant';
-import type { Tenant } from '@/types';
+
+import { getVendorFromHostname } from '@/lib/vendor';
+import { canServe, type VendorSurface } from '@/lib/vendor-access';
+import type { Vendor } from '@/types';
 
 /**
- * Get current tenant from request headers (Server Components & API Routes)
- * This reads the x-tenant-subdomain header set by middleware
+ * Vendor accessors for Server Components and for route handlers that have not
+ * moved to `withVendor()` yet.
+ *
+ * These read the hostname header middleware set, resolve the vendor, and apply
+ * the access table in `vendor-access.ts` — the same table `getAuthUser` uses,
+ * so the two cannot disagree about whether a suspended vendor is being served.
+ *
+ * Prefer `withVendor()` in new route handlers: it resolves the vendor, the user
+ * and a vendor-bound Prisma client together, which removes the step where a
+ * handler resolves the vendor id and then forgets to filter by it.
  */
-export async function getCurrentTenant(): Promise<Tenant | null> {
+
+/**
+ * The current vendor, or null if there is none for this host or it is closed on
+ * `surface`.
+ *
+ * The surface defaults to `storefront` because that is what a Server Component
+ * rendering a public page needs, and because defaulting the other way would
+ * quietly serve a suspended store's menu.
+ */
+export async function getCurrentVendor(
+  surface: VendorSurface = 'storefront'
+): Promise<Vendor | null> {
   try {
     const headersList = await headers();
-    const hostname = headersList.get('x-tenant-hostname') || 'localhost';
+    const hostname = headersList.get('x-vendor-hostname') || 'localhost';
 
-    // Get tenant from database
-    const tenant = await getTenantFromHostname(hostname);
+    const vendor = await getVendorFromHostname(hostname);
 
-    if (!tenant) {
-      console.warn(`Tenant not found for hostname: ${hostname}`);
+    if (!vendor) {
+      console.warn(`Vendor not found for hostname: ${hostname}`);
       return null;
     }
 
-    // Validate tenant is active
-    if (!isTenantActive(tenant)) {
+    if (!canServe(vendor, surface)) {
       console.warn(
-        `Tenant ${tenant.subdomain} is not active (status: ${tenant.status})`
+        `Vendor ${vendor.subdomain} is closed on the ${surface} surface ` +
+          `(status: ${vendor.status})`
       );
       return null;
     }
 
-    return tenant;
+    return vendor;
   } catch (error) {
-    console.error('Error getting current tenant:', error);
+    console.error('Error getting current vendor:', error);
     return null;
   }
 }
 
-/**
- * Get current tenant ID (convenience method)
- */
-export async function getCurrentTenantId(): Promise<string | null> {
-  const tenant = await getCurrentTenant();
-  return tenant?.id || null;
+/** The current vendor's id. See `getCurrentVendor` for the surface default. */
+export async function getCurrentVendorId(
+  surface: VendorSurface = 'storefront'
+): Promise<string | null> {
+  const vendor = await getCurrentVendor(surface);
+  return vendor?.id || null;
 }
 
 /**
- * Require tenant - throws error if tenant not found
- * Use this in API routes that must have a valid tenant
+ * Require a vendor — throws if there is none or it is closed.
+ * Use in code paths where a missing vendor is a programming error.
  */
-export async function requireTenant(): Promise<Tenant> {
-  const tenant = await getCurrentTenant();
+export async function requireVendor(
+  surface: VendorSurface = 'storefront'
+): Promise<Vendor> {
+  const vendor = await getCurrentVendor(surface);
 
-  if (!tenant) {
-    throw new Error('Tenant not found or inactive');
+  if (!vendor) {
+    throw new Error('Vendor not found or inactive');
   }
 
-  return tenant;
+  return vendor;
 }
 
-/**
- * Get tenant subdomain from headers (lightweight check without DB query)
- */
-export async function getTenantSubdomain(): Promise<string> {
+/** The subdomain from headers, without a database query. */
+export async function getVendorSubdomain(): Promise<string> {
   const headersList = await headers();
-  return headersList.get('x-tenant-subdomain') || 'default';
+  return headersList.get('x-vendor-subdomain') || 'default';
 }

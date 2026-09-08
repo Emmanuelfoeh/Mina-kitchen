@@ -1,20 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, ApiError } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { Tenant } from '@/types';
+import type { Vendor } from '@/types';
 
 /**
- * Hook to get current tenant information from the server.
- * Primarily used for displaying tenant branding in the UI.
+ * Hook to get current vendor information from the server.
+ * Primarily used for displaying vendor branding in the UI.
  */
-export function useTenant() {
-  return useQuery<Tenant | null>({
-    queryKey: queryKeys.tenant.current(),
+export function useVendor() {
+  return useQuery<Vendor | null>({
+    queryKey: queryKeys.vendor.current(),
     queryFn: async ({ signal }) => {
       try {
-        return await apiGet<Tenant>('/api/tenant/current', { signal });
+        return await apiGet<Vendor>('/api/vendor/current', { signal });
       } catch (error) {
-        // No tenant resolved for this host is an expected state, not an error.
+        // No vendor resolved for this host is an expected state, not an error.
         if (error instanceof ApiError && error.status === 404) {
           return null;
         }
@@ -27,38 +27,38 @@ export function useTenant() {
 }
 
 /**
- * Hook to get tenant branding (colors, logo, etc.)
+ * Hook to get vendor branding (colors, logo, etc.)
  */
-export function useTenantBranding() {
-  const { data: tenant, isLoading } = useTenant();
+export function useVendorBranding() {
+  const { data: vendor, isLoading } = useVendor();
 
   return {
     isLoading,
-    branding: tenant
+    branding: vendor
       ? {
-          name: tenant.name,
-          logo: tenant.logo,
-          primaryColor: tenant.primaryColor,
-          secondaryColor: tenant.secondaryColor,
-          accentColor: tenant.accentColor,
-          businessEmail: tenant.businessEmail,
-          businessPhone: tenant.businessPhone,
+          name: vendor.name,
+          logo: vendor.logo,
+          primaryColor: vendor.primaryColor,
+          secondaryColor: vendor.secondaryColor,
+          accentColor: vendor.accentColor,
+          businessEmail: vendor.businessEmail,
+          businessPhone: vendor.businessPhone,
         }
       : null,
   };
 }
 
 /**
- * Hook for super admins to list all tenants.
+ * Hook for super admins to list all vendors.
  */
-export function useTenants() {
-  return useQuery<Tenant[]>({
-    queryKey: queryKeys.tenant.list(),
+export function useVendors() {
+  return useQuery<Vendor[]>({
+    queryKey: queryKeys.vendor.list(),
     queryFn: async ({ signal }) => {
-      const data = await apiGet<{ tenants: Tenant[] }>('/api/admin/tenants', {
+      const data = await apiGet<{ vendors: Vendor[] }>('/api/admin/vendors', {
         signal,
       });
-      return data.tenants;
+      return data.vendors;
     },
     staleTime: 2 * 60 * 1000, // Cache for 2 minutes
   });

@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
         name: true,
         phone: true,
         role: true,
-        tenantId: true,
+        vendorId: true,
         createdAt: true,
         updatedAt: true,
         addresses: true,

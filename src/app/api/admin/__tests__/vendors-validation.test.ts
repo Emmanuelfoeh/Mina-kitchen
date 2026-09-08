@@ -17,7 +17,7 @@ import {
 } from '@/test/db';
 import { makeRequest, signTestToken, readJson } from '@/test/request';
 
-import { POST as createTenant } from '../tenants/route';
+import { POST as createVendor } from '../vendors/route';
 
 jest.setTimeout(30_000);
 
@@ -34,7 +34,7 @@ beforeEach(async () => {
       name: 'Super',
       passwordHash: 'x',
       role: 'SUPER_ADMIN',
-      tenantId: f.tenant.id,
+      vendorId: f.vendor.id,
     },
   });
   superToken = await signTestToken(superAdmin);
@@ -51,8 +51,8 @@ const valid = {
 
 async function create(body: unknown, token: string | null = superToken) {
   return readJson(
-    await createTenant(
-      makeRequest('/api/admin/tenants', {
+    await createVendor(
+      makeRequest('/api/admin/vendors', {
         method: 'POST',
         body,
         token: token ?? undefined,
@@ -61,33 +61,33 @@ async function create(body: unknown, token: string | null = superToken) {
   );
 }
 
-describe('POST /api/admin/tenants — access', () => {
+describe('POST /api/admin/vendors — access', () => {
   it('requires a super admin', async () => {
     const adminToken = await signTestToken(f.admin);
     expect((await create(valid, adminToken)).status).toBe(403);
   });
 
-  it('creates a tenant for a super admin', async () => {
+  it('creates a vendor for a super admin', async () => {
     const { status } = await create(valid);
     expect(status).toBe(200);
     expect(
-      await db.tenant.findUnique({ where: { subdomain: 'jollofhub' } })
+      await db.vendor.findUnique({ where: { subdomain: 'jollofhub' } })
     ).not.toBeNull();
   });
 });
 
 describe('reserved subdomains', () => {
   it.each(['www', 'api', 'admin', 'app', 'mail', 'default', 'staging'])(
-    'refuses to let a tenant claim %p',
+    'refuses to let a vendor claim %p',
     async subdomain => {
       // Claiming these either shadows platform routing or breaks mail and TLS
       // for the apex domain.
-      const before = await db.tenant.count();
+      const before = await db.vendor.count();
       const { status } = await create({ ...valid, subdomain });
       expect(status).toBe(400);
-      // Count rather than absence: the fixture tenant already occupies
+      // Count rather than absence: the fixture vendor already occupies
       // "default", so asserting no such row would fail for the wrong reason.
-      expect(await db.tenant.count()).toBe(before);
+      expect(await db.vendor.count()).toBe(before);
     }
   );
 
@@ -129,10 +129,10 @@ describe('colour validation', () => {
 
   it('defaults the colours when none are supplied', async () => {
     await create(valid);
-    const tenant = await db.tenant.findUniqueOrThrow({
+    const vendor = await db.vendor.findUniqueOrThrow({
       where: { subdomain: 'jollofhub' },
     });
-    expect(tenant.primaryColor).toMatch(/^#[0-9a-fA-F]{6}$/);
+    expect(vendor.primaryColor).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
 });
 

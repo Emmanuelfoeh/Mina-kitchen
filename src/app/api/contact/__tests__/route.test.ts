@@ -80,7 +80,7 @@ describe('POST /api/contact', () => {
       email: 'ada@example.com',
       subject: 'Catering for 40 people',
       status: 'NEW',
-      tenantId: f.tenant.id,
+      vendorId: f.vendor.id,
     });
     expect(inquiry.message).toContain('cater office events');
   });
@@ -93,7 +93,7 @@ describe('POST /api/contact', () => {
     await runAfterCallbacks();
     expect(sendInquiryNotification).toHaveBeenCalledTimes(1);
     expect(sendInquiryNotification.mock.calls[0][0]).toMatchObject({
-      to: 'test@example.com', // the tenant's businessEmail
+      to: 'test@example.com', // the vendor's businessEmail
     });
   });
 
@@ -160,10 +160,10 @@ describe('POST /api/contact', () => {
     expect(statuses.filter(s => s === 429)).toHaveLength(2);
   });
 
-  it('scopes the enquiry to the requesting tenant', async () => {
+  it('scopes the enquiry to the requesting vendor', async () => {
     await submit(valid);
     const inquiry = await db.inquiry.findFirstOrThrow();
-    expect(inquiry.tenantId).toBe(f.tenant.id);
-    expect(inquiry.tenantId).not.toBe(f.otherTenant.id);
+    expect(inquiry.vendorId).toBe(f.vendor.id);
+    expect(inquiry.vendorId).not.toBe(f.otherVendor.id);
   });
 });

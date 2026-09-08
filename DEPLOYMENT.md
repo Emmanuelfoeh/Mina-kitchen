@@ -49,7 +49,7 @@ RESEND_FROM_EMAIL="Mina's Kitchen <onboarding@resend.dev>"
 
 ```bash
 # Public site URL, used as the fallback when a request host does not resolve
-# to a known tenant.
+# to a known vendor.
 NEXT_PUBLIC_SITE_URL="https://minakitchen.ca"
 NEXT_PUBLIC_BASE_URL="https://minakitchen.ca"
 
@@ -94,8 +94,8 @@ openssl rand -hex 32
 
 ## Creating the First Super Admin
 
-The platform-management area at `/admin/super-admin` — tenant CRUD, plan and
-status changes, cross-tenant statistics — requires the `SUPER_ADMIN` role.
+The platform-management area at `/admin/super-admin` — vendor CRUD, plan and
+status changes, cross-vendor statistics — requires the `SUPER_ADMIN` role.
 
 **Nothing in the application can grant that role.** The user schema restricts
 `role` to `CUSTOMER` and `ADMIN` specifically so the privilege cannot be
@@ -115,14 +115,14 @@ pnpm super-admin:create existing-admin@example.com
 
 Running it requires database credentials, so it grants no access the operator
 did not already have — it just does the job correctly (proper bcrypt cost,
-tenant binding, password-policy validation) instead of by hand-written SQL.
+vendor binding, password-policy validation) instead of by hand-written SQL.
 
 It is idempotent: re-run it to promote someone, or pass a new password to reset
 theirs. Supplying a password stamps `passwordChangedAt`, which signs that user
 out everywhere else.
 
-A `SUPER_ADMIN` still belongs to a tenant row (the default one) to satisfy the
-foreign key, but `getAuthUser` exempts the role from tenant binding, so it
+A `SUPER_ADMIN` still belongs to a vendor row (the default one) to satisfy the
+foreign key, but `getAuthUser` exempts the role from vendor binding, so it
 operates across every store on the platform.
 
 ## Continuous Integration

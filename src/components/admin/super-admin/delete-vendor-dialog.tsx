@@ -11,44 +11,44 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Tenant } from '@/types';
+import { Vendor } from '@/types';
 import { toast } from 'sonner';
 
-interface DeleteTenantDialogProps {
-  tenant: Tenant | null;
+interface DeleteVendorDialogProps {
+  vendor: Vendor | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
 }
 
-export function DeleteTenantDialog({
-  tenant,
+export function DeleteVendorDialog({
+  vendor,
   open,
   onOpenChange,
   onSuccess,
-}: DeleteTenantDialogProps) {
+}: DeleteVendorDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleDelete = async () => {
-    if (!tenant) return;
+    if (!vendor) return;
 
     setIsLoading(true);
     try {
-      const response = await fetch(`/api/admin/tenants/${tenant.id}`, {
+      const response = await fetch(`/api/admin/vendors/${vendor.id}`, {
         method: 'DELETE',
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error || 'Failed to delete tenant');
+        throw new Error(error.error || 'Failed to delete vendor');
       }
 
-      toast.success('Tenant deleted successfully');
+      toast.success('Vendor deleted successfully');
       onSuccess();
       onOpenChange(false);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : 'Failed to delete tenant'
+        error instanceof Error ? error.message : 'Failed to delete vendor'
       );
     } finally {
       setIsLoading(false);
@@ -62,7 +62,7 @@ export function DeleteTenantDialog({
           <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
           <AlertDialogDescription>
             This action cannot be undone. This will permanently delete{' '}
-            <strong>{tenant?.name}</strong> and remove all associated data
+            <strong>{vendor?.name}</strong> and remove all associated data
             including users, menu items, orders, and packages.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -73,7 +73,7 @@ export function DeleteTenantDialog({
             disabled={isLoading}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {isLoading ? 'Deleting...' : 'Delete Tenant'}
+            {isLoading ? 'Deleting...' : 'Delete Vendor'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

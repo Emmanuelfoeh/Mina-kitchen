@@ -30,10 +30,10 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Tenant, TenantPlan, TenantStatus } from '@/types';
+import { Vendor, VendorPlan, VendorStatus } from '@/types';
 import { toast } from 'sonner';
 
-const tenantFormSchema = z.object({
+const vendorFormSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   subdomain: z
     .string()
@@ -54,38 +54,38 @@ const tenantFormSchema = z.object({
   status: z.enum(['TRIAL', 'ACTIVE', 'SUSPENDED', 'CANCELLED']),
 });
 
-type TenantFormValues = z.infer<typeof tenantFormSchema>;
+type VendorFormValues = z.infer<typeof vendorFormSchema>;
 
-interface TenantFormDialogProps {
-  tenant?: Tenant | null;
+interface VendorFormDialogProps {
+  vendor?: Vendor | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
 }
 
-export function TenantFormDialog({
-  tenant,
+export function VendorFormDialog({
+  vendor,
   open,
   onOpenChange,
   onSuccess,
-}: TenantFormDialogProps) {
+}: VendorFormDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const isEdit = !!tenant;
+  const isEdit = !!vendor;
 
-  const form = useForm<TenantFormValues>({
-    resolver: zodResolver(tenantFormSchema),
-    defaultValues: tenant
+  const form = useForm<VendorFormValues>({
+    resolver: zodResolver(vendorFormSchema),
+    defaultValues: vendor
       ? {
-          name: tenant.name,
-          subdomain: tenant.subdomain,
-          customDomain: tenant.customDomain || '',
-          businessEmail: tenant.businessEmail,
-          businessPhone: tenant.businessPhone,
-          primaryColor: tenant.primaryColor,
-          secondaryColor: tenant.secondaryColor,
-          accentColor: tenant.accentColor,
-          plan: tenant.plan,
-          status: tenant.status,
+          name: vendor.name,
+          subdomain: vendor.subdomain,
+          customDomain: vendor.customDomain || '',
+          businessEmail: vendor.businessEmail,
+          businessPhone: vendor.businessPhone,
+          primaryColor: vendor.primaryColor,
+          secondaryColor: vendor.secondaryColor,
+          accentColor: vendor.accentColor,
+          plan: vendor.plan,
+          status: vendor.status,
         }
       : {
           name: '',
@@ -96,17 +96,17 @@ export function TenantFormDialog({
           primaryColor: '#ef4444',
           secondaryColor: '#f97316',
           accentColor: '#eab308',
-          plan: 'TRIAL' as TenantPlan,
-          status: 'TRIAL' as TenantStatus,
+          plan: 'TRIAL' as VendorPlan,
+          status: 'TRIAL' as VendorStatus,
         },
   });
 
-  const onSubmit = async (data: TenantFormValues) => {
+  const onSubmit = async (data: VendorFormValues) => {
     setIsLoading(true);
     try {
       const url = isEdit
-        ? `/api/admin/tenants/${tenant.id}`
-        : '/api/admin/tenants';
+        ? `/api/admin/vendors/${vendor.id}`
+        : '/api/admin/vendors';
       const method = isEdit ? 'PATCH' : 'POST';
 
       const response = await fetch(url, {
@@ -117,18 +117,18 @@ export function TenantFormDialog({
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error || 'Failed to save tenant');
+        throw new Error(error.error || 'Failed to save vendor');
       }
 
       toast.success(
-        isEdit ? 'Tenant updated successfully' : 'Tenant created successfully'
+        isEdit ? 'Vendor updated successfully' : 'Vendor created successfully'
       );
       onSuccess();
       onOpenChange(false);
       form.reset();
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : 'Failed to save tenant'
+        error instanceof Error ? error.message : 'Failed to save vendor'
       );
     } finally {
       setIsLoading(false);
@@ -140,12 +140,12 @@ export function TenantFormDialog({
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? 'Edit Tenant' : 'Create New Tenant'}
+            {isEdit ? 'Edit Vendor' : 'Create New Vendor'}
           </DialogTitle>
           <DialogDescription>
             {isEdit
-              ? 'Update tenant information and settings'
-              : 'Add a new tenant to your platform'}
+              ? 'Update vendor information and settings'
+              : 'Add a new vendor to your platform'}
           </DialogDescription>
         </DialogHeader>
 
@@ -201,7 +201,7 @@ export function TenantFormDialog({
                       <Input placeholder="www.jollofhub.com" {...field} />
                     </FormControl>
                     <FormDescription>
-                      Optional custom domain for this tenant
+                      Optional custom domain for this vendor
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

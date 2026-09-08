@@ -1,10 +1,10 @@
 import { MetadataRoute } from 'next';
-import { db } from '@/lib/db';
-import { getRequestBaseUrl } from '@/lib/tenant-metadata';
-import { getCurrentTenantId } from '@/lib/tenant-context';
+import { forVendor } from '@/lib/db-scoped';
+import { getRequestBaseUrl } from '@/lib/vendor-metadata';
+import { getCurrentVendorId } from '@/lib/vendor-context';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Per-tenant: derive the base URL from the request host so each tenant's
+  // Per-vendor: derive the base URL from the request host so each vendor's
   // sitemap references its own domain.
   const baseUrl = await getRequestBaseUrl();
 
@@ -43,22 +43,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
+    const vendorId = await getCurrentVendorId();
+    if (!vendorId) {
       return staticPages;
     }
+    const db = forVendor(vendorId);
 
     // Query directly rather than fetching our own API over HTTP: the extra
     // hop can deadlock during build or ISR, when the server is not yet
     // accepting connections.
     const [menuItems, packages] = await Promise.all([
       db.menuItem.findMany({
-        where: { tenantId, status: 'ACTIVE' },
+        where: { status: 'ACTIVE' },
         select: { slug: true, updatedAt: true },
       }),
       db.package.findMany({
         // Package.slug is nullable; a null one would render as /packages/null.
-        where: { tenantId, isActive: true, slug: { not: null } },
+        where: { vendorId, isActive: true, slug: { not: null } },
         select: { slug: true, updatedAt: true },
       }),
     ]);

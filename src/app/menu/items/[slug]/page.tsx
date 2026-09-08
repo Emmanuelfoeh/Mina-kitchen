@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
+import { forVendor } from '@/lib/db-scoped';
+import { getCurrentVendorId } from '@/lib/vendor-context';
 import { BreadcrumbGenerator } from '@/lib/navigation';
 import {
   DetailPageLayout,
@@ -24,18 +24,20 @@ interface MenuItemPageProps {
 // Get menu item by slug from database
 async function getMenuItemBySlug(slug: string): Promise<MenuItem | null> {
   try {
-    // Every query on this page must be tenant-scoped: the same slug means a
-    // different dish on a different store.
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
+    // Every query on this page must be vendor-scoped: the same slug means a
+    // different dish on a different store. This page is where that once went
+    // wrong, so it reads through a client that cannot be asked otherwise.
+    const vendorId = await getCurrentVendorId();
+    if (!vendorId) {
       return null;
     }
+    const db = forVendor(vendorId);
 
     // Look up by the stored slug; the name-based lookup is a fallback for
     // links minted before slugs were stored.
     const menuItem =
       (await db.menuItem.findFirst({
-        where: { tenantId, slug },
+        where: { slug },
         include: {
           category: true,
           customizations: { include: { options: true } },
@@ -43,7 +45,6 @@ async function getMenuItemBySlug(slug: string): Promise<MenuItem | null> {
       })) ??
       (await db.menuItem.findFirst({
         where: {
-          tenantId,
           name: { equals: slug.replace(/-/g, ' '), mode: 'insensitive' },
         },
         include: {
@@ -89,13 +90,14 @@ async function getMenuItemBySlug(slug: string): Promise<MenuItem | null> {
 async function getRelatedItems(
   currentItemId: string,
   categoryId: string,
-  tenantId: string
+  vendorId: string
 ): Promise<MenuItem[]> {
   try {
+    const db = forVendor(vendorId);
+
     // Find related items from the same category, excluding the current item
     const relatedItems = await db.menuItem.findMany({
       where: {
-        tenantId,
         AND: [
           { categoryId: categoryId },
           { id: { not: currentItemId } },
@@ -120,7 +122,6 @@ async function getRelatedItems(
     if (relatedItems.length < 4) {
       const additionalItems = await db.menuItem.findMany({
         where: {
-          tenantId,
           AND: [
             { categoryId: { not: categoryId } },
             { id: { not: currentItemId } },
@@ -176,9 +177,9 @@ async function getRelatedItems(
 /**
  * No pages are prerendered at build time.
  *
- * Which item a slug refers to depends on the tenant, which is resolved from
+ * Which item a slug refers to depends on the vendor, which is resolved from
  * the request host — unavailable during the build. Prerendering one page per
- * slug across all tenants would serve one store's dish on another's domain.
+ * slug across all vendors would serve one store's dish on another's domain.
  * `dynamicParams` defaults to true, so each page renders on first request and
  * is then cached per host.
  */
@@ -247,7 +248,7 @@ export default async function MenuItemPage({ params }: MenuItemPageProps) {
   const relatedItems = await getRelatedItems(
     item.id,
     item.category.id,
-    item.tenantId
+    item.vendorId
   );
 
   // Generate breadcrumbs

@@ -1,4 +1,4 @@
-import type { Tenant } from '@/types';
+import type { Vendor } from '@/types';
 import { Metadata } from 'next';
 
 export interface SEOConfig {
@@ -11,7 +11,7 @@ export interface SEOConfig {
   author?: string;
   publishedTime?: string;
   modifiedTime?: string;
-  /** Per-request/tenant base URL; falls back to the configured site URL. */
+  /** Per-request/vendor base URL; falls back to the configured site URL. */
   baseUrl?: string;
 }
 
@@ -38,8 +38,8 @@ export function generateMetadata(config: SEOConfig): Metadata {
     baseUrl,
   } = config;
 
-  // Prefer the per-tenant base URL when provided so canonical/OG URLs point at
-  // the tenant's own domain rather than a single hardcoded site.
+  // Prefer the per-vendor base URL when provided so canonical/OG URLs point at
+  // the vendor's own domain rather than a single hardcoded site.
   const siteUrl = baseUrl || defaultConfig.siteUrl;
 
   const fullTitle = title.includes(defaultConfig.siteName)
@@ -124,30 +124,30 @@ export function generateMetadata(config: SEOConfig): Metadata {
 
 // Structured Data Generators
 /**
- * Restaurant structured data for the tenant being served.
+ * Restaurant structured data for the vendor being served.
  *
  * Everything was previously hardcoded to one restaurant — name, postal address,
  * phone, founder, social profiles — so on a white-label platform every store
  * published Mina's address and "Chef Adebayo" as its founder to search engines.
  *
- * Fields a tenant has not configured are omitted rather than filled in with a
+ * Fields a vendor has not configured are omitted rather than filled in with a
  * default: no address at all is correct, someone else's address is not.
  */
 export function generateOrganizationSchema(
-  tenant: Tenant,
+  vendor: Vendor,
   baseUrl: string
 ): Record<string, unknown> {
-  const settings = tenant.settings ?? {};
+  const settings = vendor.settings ?? {};
 
   return {
     '@context': 'https://schema.org',
     '@type': 'Restaurant',
-    name: tenant.name,
-    ...(tenant.description ? { description: tenant.description } : {}),
+    name: vendor.name,
+    ...(vendor.description ? { description: vendor.description } : {}),
     url: baseUrl,
-    ...(tenant.logo ? { logo: tenant.logo, image: tenant.logo } : {}),
-    ...(tenant.businessPhone ? { telephone: tenant.businessPhone } : {}),
-    ...(tenant.businessEmail ? { email: tenant.businessEmail } : {}),
+    ...(vendor.logo ? { logo: vendor.logo, image: vendor.logo } : {}),
+    ...(vendor.businessPhone ? { telephone: vendor.businessPhone } : {}),
+    ...(vendor.businessEmail ? { email: vendor.businessEmail } : {}),
     ...(settings.address
       ? { address: { '@type': 'PostalAddress', ...settings.address } }
       : {}),
@@ -302,13 +302,13 @@ export function generateArticleSchema(article: {
 }
 
 export function generateWebsiteSchema(
-  tenant: Tenant,
+  vendor: Vendor,
   baseUrl: string
 ): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: tenant.name,
+    name: vendor.name,
     url: baseUrl,
     potentialAction: {
       '@type': 'SearchAction',

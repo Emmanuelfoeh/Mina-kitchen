@@ -1,17 +1,10 @@
+import { withVendor } from '@/lib/request-context';
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 
-export async function GET() {
+export const GET = withVendor({}, async (_request, { db }) => {
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
     const categories = await db.menuCategory.findMany({
       where: {
-        tenantId,
         isActive: true,
       },
       orderBy: {
@@ -33,4 +26,4 @@ export async function GET() {
       { status: 500 }
     );
   }
-}
+});

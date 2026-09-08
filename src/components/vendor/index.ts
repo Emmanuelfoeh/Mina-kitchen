@@ -1,9 +1,9 @@
-// Tenant Components
+// Vendor Components
 export {
-  TenantProvider,
-  useTenantContext,
-  useTenantFeature,
-} from './tenant-provider';
-export { TenantLogo } from './tenant-logo';
+  VendorProvider,
+  useVendorContext,
+  useVendorFeature,
+} from './vendor-provider';
+export { VendorLogo } from './vendor-logo';
 export { FeatureGate, useFeatureGate } from './feature-gate';
-export { TenantDashboardFeatures } from './tenant-dashboard-features';
+export { VendorDashboardFeatures } from './vendor-dashboard-features';

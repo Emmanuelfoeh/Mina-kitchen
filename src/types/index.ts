@@ -1,7 +1,7 @@
 // Core Data Models for Food Ordering Platform
 
-// Tenant Model (Multi-Tenant/White-Label Support)
-export interface Tenant {
+// Vendor Model (Multi-Vendor/White-Label Support)
+export interface Vendor {
   id: string;
   name: string; // Restaurant name
   subdomain: string; // e.g., "jollofhub"
@@ -19,13 +19,13 @@ export interface Tenant {
   description?: string;
 
   // Features & Billing
-  plan: TenantPlan;
-  status: TenantStatus;
+  plan: VendorPlan;
+  status: VendorStatus;
   trialEndsAt?: Date;
   billingCycle: BillingCycle;
 
   // Settings
-  settings: TenantSettings;
+  settings: VendorSettings;
 
   // Counts (for super admin stats)
   _count?: {
@@ -39,11 +39,11 @@ export interface Tenant {
   updatedAt: Date;
 }
 
-export type TenantPlan = 'TRIAL' | 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE';
-export type TenantStatus = 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
+export type VendorPlan = 'TRIAL' | 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE';
+export type VendorStatus = 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
 export type BillingCycle = 'MONTHLY' | 'ANNUAL';
 
-export interface TenantSettings {
+export interface VendorSettings {
   allowCustomDomain?: boolean;
   maxMenuItems?: number;
   maxOrders?: number;
@@ -82,8 +82,8 @@ export interface User {
   name: string;
   phone?: string;
   role: 'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN';
-  tenantId?: string; // Optional for backwards compatibility
-  tenant?: Tenant; // Populated tenant data
+  vendorId?: string; // Optional for backwards compatibility
+  vendor?: Vendor; // Populated vendor data
   addresses: Address[];
   createdAt: Date;
   updatedAt: Date;
@@ -120,7 +120,7 @@ export interface MenuItem {
   customizations: Customization[];
   tags: string[];
   relatedItemIds?: string[]; // Related product IDs
-  tenantId: string; // Multi-tenant support
+  vendorId: string; // Multi-vendor support
   createdAt: Date;
   updatedAt: Date;
 }
@@ -131,7 +131,7 @@ export interface MenuCategory {
   description: string;
   displayOrder: number;
   isActive: boolean;
-  tenantId: string; // Multi-tenant support
+  vendorId: string; // Multi-vendor support
 }
 
 export interface Customization {
@@ -168,7 +168,7 @@ export interface Package {
   isActive: boolean;
   features: string[];
   relatedPackageIds?: string[]; // Related package IDs
-  tenantId: string; // Multi-tenant support
+  vendorId: string; // Multi-vendor support
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -223,7 +223,7 @@ export interface Order {
   estimatedDelivery?: Date;
   paymentStatus: PaymentStatus;
   specialInstructions?: string;
-  tenantId: string; // Multi-tenant support
+  vendorId: string; // Multi-vendor support
   createdAt: Date;
   updatedAt: Date;
 }

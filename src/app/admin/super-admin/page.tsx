@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Tenant } from '@/types';
-import { TenantStatistics } from '@/components/admin/super-admin/tenant-statistics';
-import { TenantList } from '@/components/admin/super-admin/tenant-list';
-import { TenantFormDialog } from '@/components/admin/super-admin/tenant-form-dialog';
-import { DeleteTenantDialog } from '@/components/admin/super-admin/delete-tenant-dialog';
+import { Vendor } from '@/types';
+import { VendorStatistics } from '@/components/admin/super-admin/vendor-statistics';
+import { VendorList } from '@/components/admin/super-admin/vendor-list';
+import { VendorFormDialog } from '@/components/admin/super-admin/vendor-form-dialog';
+import { DeleteVendorDialog } from '@/components/admin/super-admin/delete-vendor-dialog';
 import { ToggleStatusDialog } from '@/components/admin/super-admin/toggle-status-dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
@@ -18,7 +18,7 @@ export default function SuperAdminPage() {
   const { user, isAuthenticated } = useUserStore();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
+  const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
   const [formDialogOpen, setFormDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -45,26 +45,26 @@ export default function SuperAdminPage() {
   }
 
   const handleSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.tenant.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.vendor.all });
   };
 
-  const handleCreateTenant = () => {
-    setSelectedTenant(null);
+  const handleCreateVendor = () => {
+    setSelectedVendor(null);
     setFormDialogOpen(true);
   };
 
-  const handleEditTenant = (tenant: Tenant) => {
-    setSelectedTenant(tenant);
+  const handleEditVendor = (vendor: Vendor) => {
+    setSelectedVendor(vendor);
     setFormDialogOpen(true);
   };
 
-  const handleDeleteTenant = (tenant: Tenant) => {
-    setSelectedTenant(tenant);
+  const handleDeleteVendor = (vendor: Vendor) => {
+    setSelectedVendor(vendor);
     setDeleteDialogOpen(true);
   };
 
-  const handleToggleStatus = (tenant: Tenant) => {
-    setSelectedTenant(tenant);
+  const handleToggleStatus = (vendor: Vendor) => {
+    setSelectedVendor(vendor);
     setStatusDialogOpen(true);
   };
 
@@ -75,47 +75,47 @@ export default function SuperAdminPage() {
           Super Admin Dashboard
         </h1>
         <p className="text-muted-foreground">
-          Manage tenants, monitor platform statistics, and oversee operations
+          Manage vendors, monitor platform statistics, and oversee operations
         </p>
       </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="tenants">Tenants</TabsTrigger>
+          <TabsTrigger value="vendors">Vendors</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <TenantStatistics />
+          <VendorStatistics />
         </TabsContent>
 
-        <TabsContent value="tenants" className="space-y-6">
-          <TenantList
-            onCreateTenant={handleCreateTenant}
-            onEditTenant={handleEditTenant}
-            onDeleteTenant={handleDeleteTenant}
+        <TabsContent value="vendors" className="space-y-6">
+          <VendorList
+            onCreateVendor={handleCreateVendor}
+            onEditVendor={handleEditVendor}
+            onDeleteVendor={handleDeleteVendor}
             onToggleStatus={handleToggleStatus}
           />
         </TabsContent>
       </Tabs>
 
       {/* Dialogs */}
-      <TenantFormDialog
-        tenant={selectedTenant}
+      <VendorFormDialog
+        vendor={selectedVendor}
         open={formDialogOpen}
         onOpenChange={setFormDialogOpen}
         onSuccess={handleSuccess}
       />
 
-      <DeleteTenantDialog
-        tenant={selectedTenant}
+      <DeleteVendorDialog
+        vendor={selectedVendor}
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         onSuccess={handleSuccess}
       />
 
       <ToggleStatusDialog
-        tenant={selectedTenant}
+        vendor={selectedVendor}
         open={statusDialogOpen}
         onOpenChange={setStatusDialogOpen}
         onSuccess={handleSuccess}

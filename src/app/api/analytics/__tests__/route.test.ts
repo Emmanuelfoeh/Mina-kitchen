@@ -155,7 +155,7 @@ describe('OPTIONS /api/analytics', () => {
     expect(response.headers.get('access-control-allow-origin')).toBeNull();
   });
 
-  it('allows the tenant’s own origin', async () => {
+  it('allows the vendor’s own origin', async () => {
     const response = await preflight(
       makeRequest('/api/analytics', {
         method: 'OPTIONS',

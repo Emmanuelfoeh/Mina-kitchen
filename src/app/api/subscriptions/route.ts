@@ -1,8 +1,6 @@
+import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { requireAuth } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const frequencyEnum = z.enum(['daily', 'weekly', 'monthly']);
@@ -58,87 +56,83 @@ function serialize(sub: SubscriptionWithPackage) {
 }
 
 // GET /api/subscriptions - list the authenticated user's subscriptions
-export const GET = requireAuth(async (request: NextRequest, user) => {
-  try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
+export const GET = withVendor(
+  { auth: 'required' },
+  async (request: NextRequest, { db, user }) => {
+    try {
+      const subscriptions = await db.subscription.findMany({
+        where: { userId: user.id },
+        include: { package: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+      });
 
-    const subscriptions = await db.subscription.findMany({
-      where: { tenantId, userId: user.id },
-      include: { package: { select: { name: true } } },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    return NextResponse.json({
-      success: true,
-      data: subscriptions.map(serialize),
-    });
-  } catch (error) {
-    console.error('List subscriptions error:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch subscriptions' },
-      { status: 500 }
-    );
-  }
-});
-
-// POST /api/subscriptions - create a subscription for the authenticated user
-export const POST = requireAuth(async (request: NextRequest, user) => {
-  try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
-    const body = await request.json();
-    const data = createSubscriptionSchema.parse(body);
-
-    // The package must belong to this tenant, be active, and it is the source
-    // of the subscription price.
-    const pkg = await db.package.findFirst({
-      where: { id: data.packageId, tenantId },
-      select: { id: true, price: true, isActive: true },
-    });
-    if (!pkg || !pkg.isActive) {
-      return NextResponse.json({ error: 'Invalid package' }, { status: 400 });
-    }
-
-    const created = await db.subscription.create({
-      data: {
-        tenantId,
-        userId: user.id,
-        packageId: data.packageId,
-        price: pkg.price,
-        frequency: data.deliverySchedule.frequency.toUpperCase() as
-          | 'DAILY'
-          | 'WEEKLY'
-          | 'MONTHLY',
-        startDate: data.startDate,
-        nextDelivery: data.nextDelivery,
-        deliverySchedule: JSON.stringify(data.deliverySchedule),
-        deliveryAddress: JSON.stringify(data.deliveryAddress),
-        customizations: JSON.stringify(data.customizations),
-      },
-      include: { package: { select: { name: true } } },
-    });
-
-    return NextResponse.json(
-      { success: true, data: serialize(created) },
-      { status: 201 }
-    );
-  } catch (error) {
-    if (error instanceof z.ZodError) {
+      return NextResponse.json({
+        success: true,
+        data: subscriptions.map(serialize),
+      });
+    } catch (error) {
+      console.error('List subscriptions error:', error);
       return NextResponse.json(
-        { error: 'Invalid request data', details: error.issues },
-        { status: 400 }
+        { error: 'Failed to fetch subscriptions' },
+        { status: 500 }
       );
     }
-    console.error('Create subscription error:', error);
-    return NextResponse.json(
-      { error: 'Failed to create subscription' },
-      { status: 500 }
-    );
   }
-});
+);
+
+// POST /api/subscriptions - create a subscription for the authenticated user
+export const POST = withVendor(
+  { auth: 'required' },
+  async (request: NextRequest, { db, vendor, user }) => {
+    try {
+      const body = await request.json();
+      const data = createSubscriptionSchema.parse(body);
+
+      // The package must belong to this vendor, be active, and it is the source
+      // of the subscription price.
+      const pkg = await db.package.findFirst({
+        where: { id: data.packageId },
+        select: { id: true, price: true, isActive: true },
+      });
+      if (!pkg || !pkg.isActive) {
+        return NextResponse.json({ error: 'Invalid package' }, { status: 400 });
+      }
+
+      const created = await db.subscription.create({
+        data: {
+          vendorId: vendor.id,
+          userId: user.id,
+          packageId: data.packageId,
+          price: pkg.price,
+          frequency: data.deliverySchedule.frequency.toUpperCase() as
+            | 'DAILY'
+            | 'WEEKLY'
+            | 'MONTHLY',
+          startDate: data.startDate,
+          nextDelivery: data.nextDelivery,
+          deliverySchedule: JSON.stringify(data.deliverySchedule),
+          deliveryAddress: JSON.stringify(data.deliveryAddress),
+          customizations: JSON.stringify(data.customizations),
+        },
+        include: { package: { select: { name: true } } },
+      });
+
+      return NextResponse.json(
+        { success: true, data: serialize(created) },
+        { status: 201 }
+      );
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return NextResponse.json(
+          { error: 'Invalid request data', details: error.issues },
+          { status: 400 }
+        );
+      }
+      console.error('Create subscription error:', error);
+      return NextResponse.json(
+        { error: 'Failed to create subscription' },
+        { status: 500 }
+      );
+    }
+  }
+);

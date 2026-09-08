@@ -48,11 +48,11 @@ export const queryKeys = {
     current: () => [...queryKeys.cart.all, 'current'] as const,
   },
 
-  // Tenant related queries
-  tenant: {
-    all: ['tenant'] as const,
-    current: () => [...queryKeys.tenant.all, 'current'] as const,
-    list: () => [...queryKeys.tenant.all, 'list'] as const,
+  // Vendor related queries
+  vendor: {
+    all: ['vendor'] as const,
+    current: () => [...queryKeys.vendor.all, 'current'] as const,
+    list: () => [...queryKeys.vendor.all, 'list'] as const,
   },
 
   // Admin queries

@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
 import { db } from '@/lib/db';
 import { getJwtSecret } from '@/lib/auth';
-import { getTenantFromHostname } from '@/lib/tenant';
+import { getVendorFromHostname } from '@/lib/vendor';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
 import {
   getFailureCount,
@@ -59,14 +59,14 @@ export async function POST(request: NextRequest) {
     const { email, password } = loginSchema.parse(body);
     const normalizedEmail = email.toLowerCase();
 
-    // Resolve the tenant (store) this login is being made against.
+    // Resolve the vendor (store) this login is being made against.
     const hostname =
-      request.headers.get('x-tenant-hostname') ||
+      request.headers.get('x-vendor-hostname') ||
       request.headers.get('host') ||
       '';
-    const tenant = await getTenantFromHostname(hostname);
+    const vendor = await getVendorFromHostname(hostname);
 
-    if (!tenant) {
+    if (!vendor) {
       return SecurityHeaders.applyHeaders(
         NextResponse.json({ error: 'Store not found' }, { status: 404 })
       );
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     // Lock out per account, not per IP. The IP limit above throttles a single
     // source; this stops credential stuffing against one account from a
     // rotating pool of addresses.
-    const accountKey = `login:${tenant.id}:${normalizedEmail}`;
+    const accountKey = `login:${vendor.id}:${normalizedEmail}`;
     const failures = await getFailureCount(accountKey);
 
     if (failures >= MAX_ACCOUNT_FAILURES) {
@@ -89,9 +89,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Find user scoped to this tenant (email is unique per tenant).
+    // Find user scoped to this vendor (email is unique per vendor).
     const user = await db.user.findFirst({
-      where: { tenantId: tenant.id, email: normalizedEmail },
+      where: { vendorId: vendor.id, email: normalizedEmail },
       include: {
         addresses: true,
       },
@@ -119,13 +119,13 @@ export async function POST(request: NextRequest) {
     await clearFailures(accountKey);
 
     // Generate JWT token with shorter expiry for security using jose.
-    // tenantId binds the token to the store it was issued for.
+    // vendorId binds the token to the store it was issued for.
     const secret = getJwtSecret();
     const token = await new SignJWT({
       userId: user.id,
       email: user.email,
       role: user.role,
-      tenantId: user.tenantId,
+      vendorId: user.vendorId,
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
     delete (userResponse as { passwordHash?: string }).passwordHash;
 
     // Security audit trail. Identifiers only — never the email or token.
-    logger.info('auth.login', { userId: user.id, tenantId: user.tenantId });
+    logger.info('auth.login', { userId: user.id, vendorId: user.vendorId });
 
     // Create response with httpOnly cookie
     const response = NextResponse.json({

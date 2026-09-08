@@ -11,34 +11,34 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Tenant, TenantStatus } from '@/types';
+import { Vendor, VendorStatus } from '@/types';
 import { toast } from 'sonner';
 
 interface ToggleStatusDialogProps {
-  tenant: Tenant | null;
+  vendor: Vendor | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
 }
 
 export function ToggleStatusDialog({
-  tenant,
+  vendor,
   open,
   onOpenChange,
   onSuccess,
 }: ToggleStatusDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
 
-  if (!tenant) return null;
+  if (!vendor) return null;
 
-  const isActive = tenant.status === 'ACTIVE' || tenant.status === 'TRIAL';
-  const newStatus: TenantStatus = isActive ? 'SUSPENDED' : 'ACTIVE';
+  const isActive = vendor.status === 'ACTIVE' || vendor.status === 'TRIAL';
+  const newStatus: VendorStatus = isActive ? 'SUSPENDED' : 'ACTIVE';
   const action = isActive ? 'suspend' : 'activate';
 
   const handleToggle = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch(`/api/admin/tenants/${tenant.id}`, {
+      const response = await fetch(`/api/admin/vendors/${vendor.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
@@ -46,15 +46,15 @@ export function ToggleStatusDialog({
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error || `Failed to ${action} tenant`);
+        throw new Error(error.error || `Failed to ${action} vendor`);
       }
 
-      toast.success(`Tenant ${action}d successfully`);
+      toast.success(`Vendor ${action}d successfully`);
       onSuccess();
       onOpenChange(false);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : `Failed to ${action} tenant`
+        error instanceof Error ? error.message : `Failed to ${action} vendor`
       );
     } finally {
       setIsLoading(false);
@@ -66,18 +66,18 @@ export function ToggleStatusDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {isActive ? 'Suspend' : 'Activate'} Tenant
+            {isActive ? 'Suspend' : 'Activate'} Vendor
           </AlertDialogTitle>
           <AlertDialogDescription>
             {isActive ? (
               <>
-                Are you sure you want to suspend <strong>{tenant.name}</strong>?
+                Are you sure you want to suspend <strong>{vendor.name}</strong>?
                 Their users will not be able to access the platform until
                 reactivated.
               </>
             ) : (
               <>
-                Are you sure you want to activate <strong>{tenant.name}</strong>
+                Are you sure you want to activate <strong>{vendor.name}</strong>
                 ? Their users will regain access to the platform.
               </>
             )}

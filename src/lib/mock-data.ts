@@ -6,7 +6,7 @@
  */
 import type { MenuItem, MenuCategory, Package } from '@/types';
 
-const TENANT_ID = 'tenant_default';
+const VENDOR_ID = 'vendor_default';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 
 const mainDishes: MenuCategory = {
@@ -15,7 +15,7 @@ const mainDishes: MenuCategory = {
   description: 'Hearty West African mains',
   displayOrder: 1,
   isActive: true,
-  tenantId: TENANT_ID,
+  vendorId: VENDOR_ID,
 };
 
 const soups: MenuCategory = {
@@ -24,7 +24,7 @@ const soups: MenuCategory = {
   description: 'Traditional soups',
   displayOrder: 2,
   isActive: true,
-  tenantId: TENANT_ID,
+  vendorId: VENDOR_ID,
 };
 
 export const mockMenuItems: MenuItem[] = [
@@ -55,7 +55,7 @@ export const mockMenuItems: MenuItem[] = [
       },
     ],
     tags: ['popular', 'spicy'],
-    tenantId: TENANT_ID,
+    vendorId: VENDOR_ID,
     createdAt: NOW,
     updatedAt: NOW,
   },
@@ -70,7 +70,7 @@ export const mockMenuItems: MenuItem[] = [
     status: 'active',
     customizations: [],
     tags: ['traditional'],
-    tenantId: TENANT_ID,
+    vendorId: VENDOR_ID,
     createdAt: NOW,
     updatedAt: NOW,
   },
@@ -85,7 +85,7 @@ export const mockMenuItems: MenuItem[] = [
     status: 'active',
     customizations: [],
     tags: ['grilled', 'spicy'],
-    tenantId: TENANT_ID,
+    vendorId: VENDOR_ID,
     createdAt: NOW,
     updatedAt: NOW,
   },
@@ -114,7 +114,7 @@ export const mockPackages: Package[] = [
     slug: 'family-feast',
     isActive: true,
     features: ['Free delivery', 'Serves 4'],
-    tenantId: TENANT_ID,
+    vendorId: VENDOR_ID,
     createdAt: NOW,
     updatedAt: NOW,
   },
@@ -135,7 +135,7 @@ export const mockPackages: Package[] = [
     slug: 'solo-weekday',
     isActive: true,
     features: ['Weekday lunches'],
-    tenantId: TENANT_ID,
+    vendorId: VENDOR_ID,
     createdAt: NOW,
     updatedAt: NOW,
   },

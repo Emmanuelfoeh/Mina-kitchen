@@ -20,11 +20,11 @@ import {
   generateOrganizationSchema,
   generateWebsiteSchema,
 } from '@/lib/metadata';
-import { getRequestBaseUrl } from '@/lib/tenant-metadata';
-import { getCurrentTenant } from '@/lib/tenant-context';
+import { getRequestBaseUrl } from '@/lib/vendor-metadata';
+import { getCurrentVendor } from '@/lib/vendor-context';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { ErrorBoundary } from '@/components/error-boundary';
-import { TenantProvider } from '@/components/tenant/tenant-provider';
+import { VendorProvider } from '@/components/vendor/vendor-provider';
 import './globals.css';
 
 const geistSans = Geist({
@@ -40,17 +40,17 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  // Title, description and OG image come from the tenant being served. This
+  // Title, description and OG image come from the vendor being served. This
   // was hardcoded to one restaurant, so every store on the platform shipped
   // "Mina Kitchen — Authentic African Cuisine in Toronto" as its own title.
-  const [baseUrl, tenant] = await Promise.all([
+  const [baseUrl, vendor] = await Promise.all([
     getRequestBaseUrl(),
-    getCurrentTenant(),
+    getCurrentVendor(),
   ]);
 
-  const name = tenant?.name ?? 'Mina Kitchen';
+  const name = vendor?.name ?? 'Mina Kitchen';
   const description =
-    tenant?.description ??
+    vendor?.description ??
     `Order online from ${name}. Fresh ingredients, bold flavours, delivered to your door.`;
 
   return buildMetadata({
@@ -60,7 +60,7 @@ export async function generateMetadata(): Promise<Metadata> {
     url: '/',
     type: 'website',
     baseUrl,
-    ...(tenant?.logo ? { image: tenant.logo } : {}),
+    ...(vendor?.logo ? { image: vendor.logo } : {}),
   });
 }
 
@@ -69,18 +69,18 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [baseUrl, tenant] = await Promise.all([
+  const [baseUrl, vendor] = await Promise.all([
     getRequestBaseUrl(),
-    getCurrentTenant(),
+    getCurrentVendor(),
   ]);
 
   // Structured data describes the store actually being served. Emitted only
-  // when the tenant resolves — publishing another restaurant's address and
+  // when the vendor resolves — publishing another restaurant's address and
   // founder to search engines is worse than publishing none.
-  const organizationSchema = tenant
-    ? generateOrganizationSchema(tenant, baseUrl)
+  const organizationSchema = vendor
+    ? generateOrganizationSchema(vendor, baseUrl)
     : null;
-  const websiteSchema = tenant ? generateWebsiteSchema(tenant, baseUrl) : null;
+  const websiteSchema = vendor ? generateWebsiteSchema(vendor, baseUrl) : null;
 
   // Middleware mints a nonce per response and names it in the CSP. Every
   // inline script below has to carry it or the browser will refuse to run it
@@ -127,7 +127,7 @@ export default async function RootLayout({
         <SkipLink href="#main-content">Skip to main content</SkipLink>
         <AccessibilityProvider>
           <QueryProvider>
-            <TenantProvider>
+            <VendorProvider>
               <ErrorBoundary>
                 <AnalyticsProvider>
                   <AuthProvider>
@@ -144,7 +144,7 @@ export default async function RootLayout({
                   </AuthProvider>
                 </AnalyticsProvider>
               </ErrorBoundary>
-            </TenantProvider>
+            </VendorProvider>
           </QueryProvider>
         </AccessibilityProvider>
       </body>

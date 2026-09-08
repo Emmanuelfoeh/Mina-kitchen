@@ -18,14 +18,14 @@ if (!mutableGlobalThis.Response) {
 }
 
 const findUnique = jest.fn();
-const getTenantFromHostname = jest.fn();
+const getVendorFromHostname = jest.fn();
 const jwtVerify = jest.fn();
 
 jest.mock('@/lib/db', () => ({
   db: { user: { findUnique: (...args: unknown[]) => findUnique(...args) } },
 }));
-jest.mock('@/lib/tenant', () => ({
-  getTenantFromHostname: (...args: unknown[]) => getTenantFromHostname(...args),
+jest.mock('@/lib/vendor', () => ({
+  getVendorFromHostname: (...args: unknown[]) => getVendorFromHostname(...args),
 }));
 jest.mock('jose', () => ({
   jwtVerify: (...args: unknown[]) => jwtVerify(...args),
@@ -45,7 +45,7 @@ function makeRequest(token?: string, host = 'shop.example.com'): NextRequest {
     cookies: { get: () => (token ? { value: token } : undefined) },
     headers: {
       get: (k: string) =>
-        k === 'x-tenant-hostname' || k === 'host' ? host : null,
+        k === 'x-vendor-hostname' || k === 'host' ? host : null,
     },
   } as unknown as NextRequest;
 }
@@ -75,76 +75,76 @@ describe('getJwtSecret', () => {
   });
 });
 
-describe('getAuthUser tenant binding', () => {
+describe('getAuthUser vendor binding', () => {
   it('returns null without a token', async () => {
     expect(await getAuthUser(makeRequest(undefined))).toBeNull();
   });
 
-  it('returns the user when token, user, and request tenant all match', async () => {
-    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', tenantId: 't1' } });
+  it('returns the user when token, user, and request vendor all match', async () => {
+    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', vendorId: 't1' } });
     findUnique.mockResolvedValue({
       id: 'u1',
       email: 'e',
       name: 'n',
       role: 'CUSTOMER',
-      tenantId: 't1',
+      vendorId: 't1',
     });
-    getTenantFromHostname.mockResolvedValue({ id: 't1' });
+    getVendorFromHostname.mockResolvedValue({ id: 't1' });
 
     expect(await getAuthUser(makeRequest('tok'))).toMatchObject({
       id: 'u1',
-      tenantId: 't1',
+      vendorId: 't1',
     });
   });
 
-  it('rejects a token presented against a different tenant', async () => {
-    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', tenantId: 't1' } });
+  it('rejects a token presented against a different vendor', async () => {
+    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', vendorId: 't1' } });
     findUnique.mockResolvedValue({
       id: 'u1',
       email: 'e',
       name: 'n',
       role: 'CUSTOMER',
-      tenantId: 't1',
+      vendorId: 't1',
     });
-    getTenantFromHostname.mockResolvedValue({ id: 't2' });
+    getVendorFromHostname.mockResolvedValue({ id: 't2' });
 
     expect(await getAuthUser(makeRequest('tok'))).toBeNull();
   });
 
-  it('rejects when the token tenant does not match the user tenant', async () => {
-    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', tenantId: 'tX' } });
+  it('rejects when the token vendor does not match the user vendor', async () => {
+    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', vendorId: 'tX' } });
     findUnique.mockResolvedValue({
       id: 'u1',
       email: 'e',
       name: 'n',
       role: 'CUSTOMER',
-      tenantId: 't1',
+      vendorId: 't1',
     });
-    getTenantFromHostname.mockResolvedValue({ id: 't1' });
+    getVendorFromHostname.mockResolvedValue({ id: 't1' });
 
     expect(await getAuthUser(makeRequest('tok'))).toBeNull();
   });
 
-  it('exempts SUPER_ADMIN from tenant binding', async () => {
+  it('exempts SUPER_ADMIN from vendor binding', async () => {
     jwtVerify.mockResolvedValue({
-      payload: { userId: 'sa', tenantId: 'home' },
+      payload: { userId: 'sa', vendorId: 'home' },
     });
     findUnique.mockResolvedValue({
       id: 'sa',
       email: 'e',
       name: 'n',
       role: 'SUPER_ADMIN',
-      tenantId: 'home',
+      vendorId: 'home',
     });
 
     const user = await getAuthUser(makeRequest('tok'));
     expect(user).toMatchObject({ role: 'SUPER_ADMIN' });
-    // Super admin short-circuits before resolving the request tenant.
-    expect(getTenantFromHostname).not.toHaveBeenCalled();
+    // Super admin short-circuits before resolving the request vendor.
+    expect(getVendorFromHostname).not.toHaveBeenCalled();
   });
 
   it('returns null when the user no longer exists', async () => {
-    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', tenantId: 't1' } });
+    jwtVerify.mockResolvedValue({ payload: { userId: 'u1', vendorId: 't1' } });
     findUnique.mockResolvedValue(null);
     expect(await getAuthUser(makeRequest('tok'))).toBeNull();
   });
@@ -156,16 +156,16 @@ describe('getAuthUser tenant binding', () => {
 });
 
 describe('requireAdmin / requireSuperAdmin', () => {
-  const asAdmin = (role: string, tenantId = 't1') => {
-    jwtVerify.mockResolvedValue({ payload: { userId: 'x', tenantId } });
+  const asAdmin = (role: string, vendorId = 't1') => {
+    jwtVerify.mockResolvedValue({ payload: { userId: 'x', vendorId } });
     findUnique.mockResolvedValue({
       id: 'x',
       email: 'e',
       name: 'n',
       role,
-      tenantId,
+      vendorId,
     });
-    getTenantFromHostname.mockResolvedValue({ id: tenantId });
+    getVendorFromHostname.mockResolvedValue({ id: vendorId });
   };
 
   it('requireAdmin returns 401 without a token', async () => {

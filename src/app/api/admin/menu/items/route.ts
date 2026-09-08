@@ -1,7 +1,5 @@
+import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { generateUniqueSlug } from '@/lib/slug';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -52,45 +50,138 @@ const menuItemSchema = z.object({
 });
 
 // GET /api/admin/menu/items - List all menu items
-export const GET = requireAdmin(async (request: NextRequest) => {
-  try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+export const GET = withVendor(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db }) => {
+    try {
+      const { searchParams } = new URL(request.url);
+      const pagination = parsePagination(searchParams, 50);
+      const { limit, skip } = pagination;
+      const search = searchParams.get('search') || '';
+      const categoryId = searchParams.get('categoryId') || '';
+      const status = searchParams.get('status') || '';
+
+      // Build where clause with vendor filter
+      const where: Prisma.MenuItemWhereInput = {};
+
+      if (search) {
+        where.OR = [
+          { name: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+        ];
+      }
+
+      if (categoryId && categoryId !== 'all') {
+        where.categoryId = categoryId;
+      }
+
+      if (status && status !== 'all') {
+        where.status = status as Prisma.MenuItemWhereInput['status'];
+      }
+
+      const [items, totalCount] = await Promise.all([
+        db.menuItem.findMany({
+          where,
+          skip,
+          take: limit,
+          include: {
+            category: true,
+            customizations: {
+              include: {
+                options: true,
+              },
+            },
+          },
+          orderBy: {
+            createdAt: 'desc',
+          },
+        }),
+        db.menuItem.count({ where }),
+      ]);
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          items,
+          pagination: paginationMeta(pagination, totalCount),
+        },
+      });
+    } catch (error) {
+      console.error('Get menu items error:', error);
+      return NextResponse.json(
+        { error: 'Failed to fetch menu items' },
+        { status: 500 }
+      );
     }
+  }
+);
 
-    const { searchParams } = new URL(request.url);
-    const pagination = parsePagination(searchParams, 50);
-    const { limit, skip } = pagination;
-    const search = searchParams.get('search') || '';
-    const categoryId = searchParams.get('categoryId') || '';
-    const status = searchParams.get('status') || '';
+// POST /api/admin/menu/items - Create new menu item
+export const POST = withVendor(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db, vendor }) => {
+    try {
+      const body = await request.json();
+      const validatedData = menuItemSchema.parse(body);
 
-    // Build where clause with tenant filter
-    const where: Prisma.MenuItemWhereInput = {
-      tenantId,
-    };
+      // The category must belong to this vendor. Without the check an admin of
+      // one store could attach an item to another store's category — the single
+      // cross-vendor reference the rest of the isolation work prevents.
+      const category = await db.menuCategory.findFirst({
+        where: { id: validatedData.categoryId },
+        select: { id: true },
+      });
 
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-      ];
-    }
+      if (!category) {
+        return NextResponse.json(
+          { error: 'Category not found' },
+          { status: 400 }
+        );
+      }
 
-    if (categoryId && categoryId !== 'all') {
-      where.categoryId = categoryId;
-    }
+      // The slug is the item's public URL identity. It is set once, here, and
+      // deliberately not regenerated on rename so existing links keep working.
+      const slug = await generateUniqueSlug({
+        model: 'menuItem',
+        name: validatedData.name,
+        vendorId: vendor.id,
+      });
 
-    if (status && status !== 'all') {
-      where.status = status as Prisma.MenuItemWhereInput['status'];
-    }
-
-    const [items, totalCount] = await Promise.all([
-      db.menuItem.findMany({
-        where,
-        skip,
-        take: limit,
+      // Create menu item with related data
+      const menuItem = await db.menuItem.create({
+        data: {
+          name: validatedData.name,
+          slug,
+          description: validatedData.description,
+          basePrice: validatedData.basePrice,
+          categoryId: validatedData.categoryId,
+          vendorId: vendor.id,
+          status: validatedData.status,
+          image: validatedData.image || '/placeholder-food.svg',
+          tags: JSON.stringify(validatedData.tags),
+          chefNotes: validatedData.chefNotes,
+          preparationTime: validatedData.preparationTime,
+          allergens: validatedData.allergens,
+          seoTitle: validatedData.seoTitle,
+          seoDescription: validatedData.seoDescription,
+          // Create customizations if provided
+          ...(validatedData.customizations.length > 0 && {
+            customizations: {
+              create: validatedData.customizations.map(custom => ({
+                name: custom.name,
+                type: custom.type.toUpperCase() as
+                  | 'RADIO'
+                  | 'CHECKBOX'
+                  | 'TEXT',
+                required: custom.required,
+                maxSelections: custom.maxSelections,
+                options: {
+                  create: custom.options,
+                },
+              })),
+            },
+          }),
+        },
         include: {
           category: true,
           customizations: {
@@ -99,125 +190,29 @@ export const GET = requireAdmin(async (request: NextRequest) => {
             },
           },
         },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      }),
-      db.menuItem.count({ where }),
-    ]);
+      });
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        items,
-        pagination: paginationMeta(pagination, totalCount),
-      },
-    });
-  } catch (error) {
-    console.error('Get menu items error:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch menu items' },
-      { status: 500 }
-    );
-  }
-});
+      return NextResponse.json({
+        success: true,
+        data: menuItem,
+        message: 'Menu item created successfully',
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return NextResponse.json(
+          {
+            error: 'Validation failed',
+            details: error.issues,
+          },
+          { status: 400 }
+        );
+      }
 
-// POST /api/admin/menu/items - Create new menu item
-export const POST = requireAdmin(async (request: NextRequest) => {
-  try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
-    const body = await request.json();
-    const validatedData = menuItemSchema.parse(body);
-
-    // The category must belong to this tenant. Without the check an admin of
-    // one store could attach an item to another store's category — the single
-    // cross-tenant reference the rest of the isolation work prevents.
-    const category = await db.menuCategory.findFirst({
-      where: { id: validatedData.categoryId, tenantId },
-      select: { id: true },
-    });
-
-    if (!category) {
+      console.error('Create menu item error:', error);
       return NextResponse.json(
-        { error: 'Category not found' },
-        { status: 400 }
+        { error: 'Failed to create menu item' },
+        { status: 500 }
       );
     }
-
-    // The slug is the item's public URL identity. It is set once, here, and
-    // deliberately not regenerated on rename so existing links keep working.
-    const slug = await generateUniqueSlug({
-      model: 'menuItem',
-      name: validatedData.name,
-      tenantId,
-    });
-
-    // Create menu item with related data
-    const menuItem = await db.menuItem.create({
-      data: {
-        name: validatedData.name,
-        slug,
-        description: validatedData.description,
-        basePrice: validatedData.basePrice,
-        categoryId: validatedData.categoryId,
-        tenantId,
-        status: validatedData.status,
-        image: validatedData.image || '/placeholder-food.svg',
-        tags: JSON.stringify(validatedData.tags),
-        chefNotes: validatedData.chefNotes,
-        preparationTime: validatedData.preparationTime,
-        allergens: validatedData.allergens,
-        seoTitle: validatedData.seoTitle,
-        seoDescription: validatedData.seoDescription,
-        // Create customizations if provided
-        ...(validatedData.customizations.length > 0 && {
-          customizations: {
-            create: validatedData.customizations.map(custom => ({
-              name: custom.name,
-              type: custom.type.toUpperCase() as 'RADIO' | 'CHECKBOX' | 'TEXT',
-              required: custom.required,
-              maxSelections: custom.maxSelections,
-              options: {
-                create: custom.options,
-              },
-            })),
-          },
-        }),
-      },
-      include: {
-        category: true,
-        customizations: {
-          include: {
-            options: true,
-          },
-        },
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      data: menuItem,
-      message: 'Menu item created successfully',
-    });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        {
-          error: 'Validation failed',
-          details: error.issues,
-        },
-        { status: 400 }
-      );
-    }
-
-    console.error('Create menu item error:', error);
-    return NextResponse.json(
-      { error: 'Failed to create menu item' },
-      { status: 500 }
-    );
   }
-});
+);

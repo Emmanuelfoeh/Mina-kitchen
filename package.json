@@ -23,7 +23,7 @@
     "db:reset": "prisma migrate reset --force",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "db:verify-isolation": "tsx scripts/verify-tenant-isolation.ts",
+    "db:verify-isolation": "tsx scripts/verify-vendor-isolation.ts",
     "super-admin:create": "tsx scripts/create-super-admin.ts",
     "analyze": "npm run build:analyze && npx @next/bundle-analyzer .next",
     "perf:audit": "lighthouse http://localhost:3000 --output=html --output-path=./lighthouse-report.html",

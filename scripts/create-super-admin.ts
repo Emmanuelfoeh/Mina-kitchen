@@ -9,7 +9,7 @@
  * grant SUPER_ADMIN — `userSchema` restricts role to CUSTOMER/ADMIN precisely
  * so the privilege cannot be self-assigned over HTTP. Running this requires
  * database credentials, so it confers no access the operator did not already
- * have; it just does the job correctly (proper bcrypt cost, tenant binding,
+ * have; it just does the job correctly (proper bcrypt cost, vendor binding,
  * password validation) instead of by hand-written SQL.
  *
  * Idempotent: run it again on the same email to promote, or to reset the
@@ -54,21 +54,21 @@ async function main(): Promise<void> {
     );
   }
 
-  // A SUPER_ADMIN still needs a tenant row to satisfy the foreign key, but is
-  // exempt from tenant binding in getAuthUser, so it operates across all of
-  // them. The default tenant is the natural home.
-  const tenant =
-    (await db.tenant.findUnique({ where: { subdomain: 'default' } })) ??
-    (await db.tenant.findFirst({ orderBy: { createdAt: 'asc' } }));
+  // A SUPER_ADMIN still needs a vendor row to satisfy the foreign key, but is
+  // exempt from vendor binding in getAuthUser, so it operates across all of
+  // them. The default vendor is the natural home.
+  const vendor =
+    (await db.vendor.findUnique({ where: { subdomain: 'default' } })) ??
+    (await db.vendor.findFirst({ orderBy: { createdAt: 'asc' } }));
 
-  if (!tenant) {
+  if (!vendor) {
     throw new Error(
-      'No tenant exists yet. Run `pnpm db:seed` first, then re-run this.'
+      'No vendor exists yet. Run `pnpm db:seed` first, then re-run this.'
     );
   }
 
   const existing = await db.user.findFirst({
-    where: { tenantId: tenant.id, email },
+    where: { vendorId: vendor.id, email },
     select: { id: true, role: true },
   });
 
@@ -101,7 +101,7 @@ async function main(): Promise<void> {
         passwordHash,
         role: 'SUPER_ADMIN',
         isVerified: true,
-        tenantId: tenant.id,
+        vendorId: vendor.id,
       },
     });
 
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`Tenant: ${tenant.name} (${tenant.subdomain})`);
+  console.log(`Vendor: ${vendor.name} (${vendor.subdomain})`);
   console.log('Sign in, then open /admin/super-admin');
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { useTenantFeature } from './tenant-provider';
+import { useVendorFeature } from './vendor-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Lock } from 'lucide-react';
 
@@ -13,7 +13,7 @@ interface FeatureGateProps {
 }
 
 /**
- * Component that conditionally renders content based on tenant's plan
+ * Component that conditionally renders content based on vendor's plan
  */
 export function FeatureGate({
   feature,
@@ -21,7 +21,7 @@ export function FeatureGate({
   fallback,
   showUpgradeMessage = true,
 }: FeatureGateProps) {
-  const { canUseFeature, plan } = useTenantFeature();
+  const { canUseFeature, plan } = useVendorFeature();
 
   if (canUseFeature(feature)) {
     return <>{children}</>;
@@ -51,6 +51,6 @@ export function FeatureGate({
  * Hook-based feature gate for conditional logic
  */
 export function useFeatureGate(feature: string): boolean {
-  const { canUseFeature } = useTenantFeature();
+  const { canUseFeature } = useVendorFeature();
   return canUseFeature(feature);
 }

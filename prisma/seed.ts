@@ -37,12 +37,12 @@ async function getDefaultCustomizations(
 }
 
 async function main() {
-  // Get or create the default tenant
-  const defaultTenant = await db.tenant.upsert({
+  // Get or create the default vendor
+  const defaultVendor = await db.vendor.upsert({
     where: { subdomain: 'default' },
     update: {},
     create: {
-      id: 'default_tenant_id',
+      id: 'default_vendor_id',
       name: 'Mina Kitchen',
       subdomain: 'default',
       businessEmail: 'admin@minakitchen.com',
@@ -53,7 +53,7 @@ async function main() {
     },
   });
 
-  console.log('Default tenant created/found:', defaultTenant.name);
+  console.log('Default vendor created/found:', defaultVendor.name);
 
   // Hash passwords
   const adminPasswordHash = await bcrypt.hash('admin123', 12);
@@ -62,8 +62,8 @@ async function main() {
   // Create admin user
   const adminUser = await db.user.upsert({
     where: {
-      tenantId_email: {
-        tenantId: defaultTenant.id,
+      vendorId_email: {
+        vendorId: defaultVendor.id,
         email: 'admin@minakitchen.ca',
       },
     },
@@ -74,7 +74,7 @@ async function main() {
       passwordHash: adminPasswordHash,
       role: 'ADMIN',
       isVerified: true,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
     },
   });
 
@@ -83,8 +83,8 @@ async function main() {
   // Create customer user
   const customerUser = await db.user.upsert({
     where: {
-      tenantId_email: {
-        tenantId: defaultTenant.id,
+      vendorId_email: {
+        vendorId: defaultVendor.id,
         email: 'customer@minakitchen.ca',
       },
     },
@@ -95,7 +95,7 @@ async function main() {
       passwordHash: customerPasswordHash,
       role: 'CUSTOMER',
       isVerified: true,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
     },
   });
 
@@ -104,8 +104,8 @@ async function main() {
   // Create menu categories
   const mainDishes = await db.menuCategory.upsert({
     where: {
-      tenantId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_name: {
+        vendorId: defaultVendor.id,
         name: 'Main Dishes',
       },
     },
@@ -114,14 +114,14 @@ async function main() {
       name: 'Main Dishes',
       description: 'Hearty traditional African main courses',
       displayOrder: 1,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
     },
   });
 
   const soups = await db.menuCategory.upsert({
     where: {
-      tenantId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_name: {
+        vendorId: defaultVendor.id,
         name: 'Soups',
       },
     },
@@ -130,14 +130,14 @@ async function main() {
       name: 'Soups',
       description: 'Rich and flavorful African soups',
       displayOrder: 2,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
     },
   });
 
   const sides = await db.menuCategory.upsert({
     where: {
-      tenantId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_name: {
+        vendorId: defaultVendor.id,
         name: 'Sides',
       },
     },
@@ -146,14 +146,14 @@ async function main() {
       name: 'Sides',
       description: 'Perfect accompaniments to your meal',
       displayOrder: 3,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
     },
   });
 
   const starters = await db.menuCategory.upsert({
     where: {
-      tenantId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_name: {
+        vendorId: defaultVendor.id,
         name: 'Starters',
       },
     },
@@ -162,15 +162,15 @@ async function main() {
       name: 'Starters',
       description: 'Light bites to start your meal',
       displayOrder: 4,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
     },
   });
 
   // Create menu items
   const jollofRice = await db.menuItem.upsert({
     where: {
-      tenantId_categoryId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_categoryId_name: {
+        vendorId: defaultVendor.id,
         categoryId: mainDishes.id,
         name: 'Smokey Jollof Rice',
       },
@@ -183,7 +183,7 @@ async function main() {
         'Fire-wood smoked rice served with spicy grilled chicken and fried plantain.',
       basePrice: 18.0,
       categoryId: mainDishes.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1546833999-b9f581a1996d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2340&q=80',
       tags: JSON.stringify(['spicy', 'popular', 'chicken']),
@@ -228,8 +228,8 @@ async function main() {
 
   const egusiSoup = await db.menuItem.upsert({
     where: {
-      tenantId_categoryId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_categoryId_name: {
+        vendorId: defaultVendor.id,
         categoryId: soups.id,
         name: 'Egusi Soup & Yam',
       },
@@ -242,7 +242,7 @@ async function main() {
         'Rich melon seed soup with spinach and assorted meat, served with pounded yam.',
       basePrice: 22.0,
       categoryId: soups.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1585032226651-759b368d7246?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
       tags: JSON.stringify(['traditional', 'soup', 'meat']),
@@ -281,8 +281,8 @@ async function main() {
 
   const beefSuya = await db.menuItem.upsert({
     where: {
-      tenantId_categoryId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_categoryId_name: {
+        vendorId: defaultVendor.id,
         categoryId: starters.id,
         name: 'Beef Suya Platter',
       },
@@ -295,7 +295,7 @@ async function main() {
         'Thinly sliced beef marinated in spicy peanut blend, grilled to perfection with onions.',
       basePrice: 24.0,
       categoryId: starters.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1529042410759-befb1204b468?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
       tags: JSON.stringify(['spicy', 'grilled', 'beef', 'popular']),
@@ -333,8 +333,8 @@ async function main() {
 
   const friedPlantain = await db.menuItem.upsert({
     where: {
-      tenantId_categoryId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_categoryId_name: {
+        vendorId: defaultVendor.id,
         categoryId: sides.id,
         name: 'Sweet Fried Plantain',
       },
@@ -347,7 +347,7 @@ async function main() {
         'Golden fried ripe plantains, perfectly caramelized and sweet.',
       basePrice: 8.0,
       categoryId: sides.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1606491956689-2ea866880c84?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
       tags: JSON.stringify(['vegetarian', 'sweet', 'side']),
@@ -372,8 +372,8 @@ async function main() {
 
   const pepperSoup = await db.menuItem.upsert({
     where: {
-      tenantId_categoryId_name: {
-        tenantId: defaultTenant.id,
+      vendorId_categoryId_name: {
+        vendorId: defaultVendor.id,
         categoryId: soups.id,
         name: 'Goat Meat Pepper Soup',
       },
@@ -386,7 +386,7 @@ async function main() {
         'Spicy and aromatic soup with tender goat meat and traditional African spices.',
       basePrice: 19.0,
       categoryId: soups.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1547592166-23ac45744acd?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
       tags: JSON.stringify(['spicy', 'soup', 'goat', 'traditional']),
@@ -426,8 +426,8 @@ async function main() {
   // Create packages
   const dailyPackage = await db.package.upsert({
     where: {
-      tenantId_slug: {
-        tenantId: defaultTenant.id,
+      vendorId_slug: {
+        vendorId: defaultVendor.id,
         slug: 'daily-meal-package',
       },
     },
@@ -439,7 +439,7 @@ async function main() {
         'Perfect for trying our authentic African cuisine with a complete meal for one day.',
       type: 'DAILY',
       price: 35.0,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1546833999-b9f581a1996d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2340&q=80',
       isActive: true,
@@ -492,8 +492,8 @@ async function main() {
 
   const weeklyPackage = await db.package.upsert({
     where: {
-      tenantId_slug: {
-        tenantId: defaultTenant.id,
+      vendorId_slug: {
+        vendorId: defaultVendor.id,
         slug: 'weekly-meal-package',
       },
     },
@@ -505,7 +505,7 @@ async function main() {
         "A week's worth of delicious African meals with variety and convenience.",
       type: 'WEEKLY',
       price: 220.0,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1585032226651-759b368d7246?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
       isActive: true,
@@ -574,8 +574,8 @@ async function main() {
 
   const monthlyPackage = await db.package.upsert({
     where: {
-      tenantId_slug: {
-        tenantId: defaultTenant.id,
+      vendorId_slug: {
+        vendorId: defaultVendor.id,
         slug: 'monthly-meal-package',
       },
     },
@@ -587,7 +587,7 @@ async function main() {
         'The ultimate African cuisine experience with a full month of diverse, authentic meals.',
       type: 'MONTHLY',
       price: 850.0,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       image:
         'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
       isActive: true,
@@ -679,7 +679,7 @@ async function main() {
     data: {
       orderNumber: 'ORD-001',
       customerId: customerUser.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       status: 'PENDING',
       deliveryType: 'DELIVERY',
       subtotal: 45.0,
@@ -731,7 +731,7 @@ async function main() {
     data: {
       orderNumber: 'ORD-002',
       customerId: customerUser.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       status: 'CONFIRMED',
       deliveryType: 'PICKUP',
       subtotal: 28.0,
@@ -770,7 +770,7 @@ async function main() {
     data: {
       orderNumber: 'ORD-003',
       customerId: customerUser.id,
-      tenantId: defaultTenant.id,
+      vendorId: defaultVendor.id,
       status: 'PREPARING',
       deliveryType: 'DELIVERY',
       subtotal: 35.0,

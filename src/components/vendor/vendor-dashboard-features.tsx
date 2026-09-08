@@ -1,6 +1,6 @@
 'use client';
 
-import { FeatureGate, useFeatureGate } from '@/components/tenant/feature-gate';
+import { FeatureGate, useFeatureGate } from '@/components/vendor/feature-gate';
 import {
   Card,
   CardContent,
@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { useTenantFeature } from '@/components/tenant/tenant-provider';
+import { useVendorFeature } from '@/components/vendor/vendor-provider';
 import {
   LineChart,
   BarChart3,
@@ -19,8 +19,8 @@ import {
   DollarSign,
 } from 'lucide-react';
 
-export function TenantDashboardFeatures() {
-  const { plan, status } = useTenantFeature();
+export function VendorDashboardFeatures() {
+  const { plan, status } = useVendorFeature();
   const hasMarketingTools = useFeatureGate('marketing');
   const hasAdvancedReports = useFeatureGate('advanced_reports');
 

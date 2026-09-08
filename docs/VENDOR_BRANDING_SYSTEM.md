@@ -1,42 +1,42 @@
-# Tenant Branding System
+# Vendor Branding System
 
 ## Overview
 
-The Multi-Tenant Branded Frontend enables each restaurant/franchise to have their own unique branding, theme, and feature set based on their subscription plan. This system provides:
+The Multi-Vendor Branded Frontend enables each restaurant/franchise to have their own unique branding, theme, and feature set based on their subscription plan. This system provides:
 
-- **Dynamic Theme Colors**: Each tenant can customize primary, secondary, and accent colors
-- **Custom Logos**: Tenants can upload and display their own logo
-- **Conditional Feature Access**: Features are enabled/disabled based on tenant's plan
-- **SEO Optimization**: Dynamic metadata and favicon per tenant
+- **Dynamic Theme Colors**: Each vendor can customize primary, secondary, and accent colors
+- **Custom Logos**: Vendors can upload and display their own logo
+- **Conditional Feature Access**: Features are enabled/disabled based on vendor's plan
+- **SEO Optimization**: Dynamic metadata and favicon per vendor
 
 ## Architecture
 
-### 1. Tenant Provider (`TenantProvider`)
+### 1. Vendor Provider (`VendorProvider`)
 
-The `TenantProvider` wraps the entire application and provides tenant context to all components.
+The `VendorProvider` wraps the entire application and provides vendor context to all components.
 
-**Location**: `src/components/tenant/tenant-provider.tsx`
+**Location**: `src/components/vendor/vendor-provider.tsx`
 
 **Features**:
 
-- Fetches tenant data based on current subdomain
-- Injects CSS variables for tenant colors
-- Provides hooks for accessing tenant data
+- Fetches vendor data based on current subdomain
+- Injects CSS variables for vendor colors
+- Provides hooks for accessing vendor data
 
 **Usage**:
 
 ```tsx
 // Already integrated in app/layout.tsx
-<TenantProvider>
+<VendorProvider>
   <YourApp />
-</TenantProvider>
+</VendorProvider>
 ```
 
-### 2. Tenant Logo Component
+### 2. Vendor Logo Component
 
-**Location**: `src/components/tenant/tenant-logo.tsx`
+**Location**: `src/components/vendor/vendor-logo.tsx`
 
-Displays tenant's custom logo or falls back to a default icon with tenant's primary color.
+Displays vendor's custom logo or falls back to a default icon with vendor's primary color.
 
 **Props**:
 
@@ -47,16 +47,16 @@ Displays tenant's custom logo or falls back to a default icon with tenant's prim
 **Usage**:
 
 ```tsx
-import { TenantLogo } from '@/components/tenant';
+import { VendorLogo } from '@/components/vendor';
 
-<TenantLogo size="lg" showName={true} />;
+<VendorLogo size="lg" showName={true} />;
 ```
 
 ### 3. Feature Gate
 
-**Location**: `src/components/tenant/feature-gate.tsx`
+**Location**: `src/components/vendor/feature-gate.tsx`
 
-Conditionally render components based on tenant's plan.
+Conditionally render components based on vendor's plan.
 
 **Plan Features**:
 
@@ -75,7 +75,7 @@ Conditionally render components based on tenant's plan.
 **Component Usage**:
 
 ```tsx
-import { FeatureGate } from '@/components/tenant';
+import { FeatureGate } from '@/components/vendor';
 
 <FeatureGate feature="analytics" showUpgradeMessage={true}>
   <AnalyticsDashboard />
@@ -85,7 +85,7 @@ import { FeatureGate } from '@/components/tenant';
 **Hook Usage**:
 
 ```tsx
-import { useFeatureGate } from '@/components/tenant';
+import { useFeatureGate } from '@/components/vendor';
 
 const hasMarketing = useFeatureGate('marketing');
 
@@ -94,19 +94,19 @@ if (hasMarketing) {
 }
 ```
 
-### 4. Tenant Context Hook
+### 4. Vendor Context Hook
 
-**Location**: `src/components/tenant/tenant-provider.tsx`
+**Location**: `src/components/vendor/vendor-provider.tsx`
 
-Access tenant data and branding in any component.
+Access vendor data and branding in any component.
 
 **Usage**:
 
 ```tsx
-import { useTenantContext } from '@/components/tenant';
+import { useVendorContext } from '@/components/vendor';
 
 function MyComponent() {
-  const { tenant, branding, isLoading } = useTenantContext();
+  const { vendor, branding, isLoading } = useVendorContext();
 
   return (
     <div style={{ color: branding?.primaryColor }}>
@@ -116,22 +116,22 @@ function MyComponent() {
 }
 ```
 
-### 5. Tenant Feature Hook
+### 5. Vendor Feature Hook
 
-Access tenant plan and feature availability.
+Access vendor plan and feature availability.
 
 **Usage**:
 
 ```tsx
-import { useTenantFeature } from '@/components/tenant';
+import { useVendorFeature } from '@/components/vendor';
 
 function MyComponent() {
-  const { plan, status, hasFeature, canUseFeature } = useTenantFeature();
+  const { plan, status, hasFeature, canUseFeature } = useVendorFeature();
 
   // Check if feature exists in plan
   const hasApi = hasFeature('api_access');
 
-  // Check if tenant can use feature (includes status and trial checks)
+  // Check if vendor can use feature (includes status and trial checks)
   const canUseApi = canUseFeature('api_access');
 
   return <div>Current plan: {plan}</div>;
@@ -144,9 +144,9 @@ The system automatically injects CSS variables that you can use in your styleshe
 
 ```css
 :root {
-  --tenant-primary: #ef4444; /* Tenant's primary color */
-  --tenant-secondary: #f97316; /* Tenant's secondary color */
-  --tenant-accent: #eab308; /* Tenant's accent color */
+  --vendor-primary: #ef4444; /* Vendor's primary color */
+  --vendor-secondary: #f97316; /* Vendor's secondary color */
+  --vendor-accent: #eab308; /* Vendor's accent color */
 }
 ```
 
@@ -154,8 +154,8 @@ The system automatically injects CSS variables that you can use in your styleshe
 
 ```tsx
 <div
-  className="bg-[var(--tenant-primary)] text-white"
-  style={{ borderColor: 'var(--tenant-accent)' }}
+  className="bg-[var(--vendor-primary)] text-white"
+  style={{ borderColor: 'var(--vendor-accent)' }}
 >
   Branded Content
 </div>
@@ -163,85 +163,85 @@ The system automatically injects CSS variables that you can use in your styleshe
 
 ## Dynamic Metadata
 
-**Location**: `src/lib/tenant-metadata.ts`
+**Location**: `src/lib/vendor-metadata.ts`
 
-Generate tenant-specific SEO metadata for pages.
+Generate vendor-specific SEO metadata for pages.
 
 **Usage**:
 
 ```tsx
 import { Metadata } from 'next';
-import { generateTenantMetadata } from '@/lib/tenant-metadata';
+import { generateVendorMetadata } from '@/lib/vendor-metadata';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return generateTenantMetadata('Custom Page Title', 'Custom page description');
+  return generateVendorMetadata('Custom Page Title', 'Custom page description');
 }
 ```
 
 **Generated Metadata Includes**:
 
-- Title with tenant name
-- Description with tenant context
-- OpenGraph tags with tenant logo
-- Twitter card with tenant branding
-- Dynamic favicon from tenant settings
+- Title with vendor name
+- Description with vendor context
+- OpenGraph tags with vendor logo
+- Twitter card with vendor branding
+- Dynamic favicon from vendor settings
 
 ## Navigation Integration
 
-The navigation components have been updated to use tenant branding:
+The navigation components have been updated to use vendor branding:
 
 **Main Navigation** (`src/components/navigation/main-nav.tsx`):
 
-- Uses `TenantLogo` component
-- Displays tenant's logo and name
+- Uses `VendorLogo` component
+- Displays vendor's logo and name
 
 **Footer** (`src/components/navigation/footer.tsx`):
 
-- Shows tenant's business contact information
-- Displays tenant name in copyright notice
+- Shows vendor's business contact information
+- Displays vendor name in copyright notice
 
 ## Example: Admin Dashboard
 
 **Location**: `src/app/admin/dashboard/page.tsx`
 
-Shows how to combine multiple tenant features:
+Shows how to combine multiple vendor features:
 
 - Dynamic page metadata
 - Feature-gated components
 - Plan-based UI rendering
 
 ```tsx
-import { TenantDashboardFeatures } from '@/components/tenant';
+import { VendorDashboardFeatures } from '@/components/vendor';
 
 export default function AdminDashboard() {
-  return <TenantDashboardFeatures />;
+  return <VendorDashboardFeatures />;
 }
 ```
 
 ## Subdomain Routing
 
-The system uses middleware to extract the tenant subdomain:
+The system uses middleware to extract the vendor subdomain:
 
 **Middleware** (`middleware.ts`):
 
 - Extracts subdomain from hostname
-- Sets `x-tenant-subdomain` header
-- Makes tenant information available to all routes
+- Sets `x-vendor-subdomain` header
+- Makes vendor information available to all routes
 
 **Example Subdomains**:
 
-- `app.yourdomain.com` → Default tenant
-- `jollofhub.yourdomain.com` → JollofHub tenant
-- `localhost` → Default tenant (for development)
+- `app.yourdomain.com` → Default vendor
+- `jollofhub.yourdomain.com` → JollofHub vendor
+- `localhost` → Default vendor (for development)
 
-## Testing Tenant Branding
+## Testing Vendor Branding
 
 ### Development Setup
 
-1. **Create Test Tenants**: Use the tenant management API to create test tenants
+1. **Create Test Vendors**: Use the vendor management API to create test vendors
 
    ```bash
-   curl -X POST http://localhost:3000/api/admin/tenants \
+   curl -X POST http://localhost:3000/api/admin/vendors \
      -H "Authorization: Bearer YOUR_SUPER_ADMIN_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{
@@ -262,58 +262,58 @@ The system uses middleware to extract the tenant subdomain:
    127.0.0.1 app.localhost
    ```
 
-3. **Access Tenant Sites**:
-   - http://app.localhost:3000 → Default tenant
-   - http://jollofhub.localhost:3000 → JollofHub tenant
+3. **Access Vendor Sites**:
+   - http://app.localhost:3000 → Default vendor
+   - http://jollofhub.localhost:3000 → JollofHub vendor
 
 ### Verification Checklist
 
-- [ ] Logo changes based on tenant
+- [ ] Logo changes based on vendor
 - [ ] Primary color reflects in navigation
-- [ ] Footer shows tenant contact info
+- [ ] Footer shows vendor contact info
 - [ ] CSS variables are updated
 - [ ] Features are gated based on plan
-- [ ] Metadata includes tenant name
+- [ ] Metadata includes vendor name
 - [ ] Trial expiration is enforced
 
 ## Best Practices
 
-1. **Always Use Context**: Access tenant data through `useTenantContext()` instead of direct API calls
+1. **Always Use Context**: Access vendor data through `useVendorContext()` instead of direct API calls
 
 2. **Feature Gates**: Wrap premium features in `<FeatureGate>` components
 
-3. **CSS Variables**: Use `var(--tenant-primary)` for dynamic theming instead of hardcoded colors
+3. **CSS Variables**: Use `var(--vendor-primary)` for dynamic theming instead of hardcoded colors
 
-4. **Loading States**: TenantProvider handles loading, but check `isLoading` in your components
+4. **Loading States**: VendorProvider handles loading, but check `isLoading` in your components
 
-5. **Fallbacks**: Always provide fallback values for tenant data
+5. **Fallbacks**: Always provide fallback values for vendor data
 
    ```tsx
-   const tenantName = branding?.name || 'Mina Kitchen';
+   const vendorName = branding?.name || 'Mina Kitchen';
    ```
 
-6. **Server Components**: Use `getCurrentTenant()` from `src/lib/tenant-context.ts` in Server Components
+6. **Server Components**: Use `getCurrentVendor()` from `src/lib/vendor-context.ts` in Server Components
 
 ## API Endpoints
 
-### Public Tenant API
+### Public Vendor API
 
-- `GET /api/tenant/current` - Get current tenant branding (public)
+- `GET /api/vendor/current` - Get current vendor branding (public)
 
 ### Super Admin APIs
 
-- `GET /api/admin/tenants` - List all tenants
-- `POST /api/admin/tenants` - Create new tenant
-- `GET /api/admin/tenants/[id]` - Get tenant details
-- `PATCH /api/admin/tenants/[id]` - Update tenant
-- `DELETE /api/admin/tenants/[id]` - Delete tenant
+- `GET /api/admin/vendors` - List all vendors
+- `POST /api/admin/vendors` - Create new vendor
+- `GET /api/admin/vendors/[id]` - Get vendor details
+- `PATCH /api/admin/vendors/[id]` - Update vendor
+- `DELETE /api/admin/vendors/[id]` - Delete vendor
 
 ## Future Enhancements
 
-- [ ] Custom CSS per tenant
+- [ ] Custom CSS per vendor
 - [ ] Custom font uploads
 - [ ] Email template branding
 - [ ] White-label mobile apps
-- [ ] Tenant-specific translations
+- [ ] Vendor-specific translations
 - [ ] Custom domain SSL management
-- [ ] Tenant analytics dashboard
+- [ ] Vendor analytics dashboard

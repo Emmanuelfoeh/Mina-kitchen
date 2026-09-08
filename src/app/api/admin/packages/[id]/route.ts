@@ -1,14 +1,13 @@
+import { withVendor } from '@/lib/request-context';
+import type { ScopedDb } from '@/lib/db-scoped';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdmin, AuthUser } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 import { generateSlug } from '@/lib/utils';
 
 // Helper function to generate unique slug (excluding current package)
 async function generateUniqueSlug(
+  db: ScopedDb,
   name: string,
-  tenantId: string,
   excludeId?: string
 ): Promise<string> {
   const baseSlug = generateSlug(name);
@@ -18,7 +17,7 @@ async function generateUniqueSlug(
   // Ensure slug is unique
   while (true) {
     const existingPackage = await db.package.findFirst({
-      where: { slug, tenantId },
+      where: { slug },
     });
 
     if (!existingPackage || (excludeId && existingPackage.id === excludeId)) {
@@ -59,12 +58,9 @@ type PackageItemInput = NonNullable<
 >[number];
 
 // GET /api/admin/packages/[id] - Get single package for admin
-export const GET = requireAdmin(
-  async (
-    _request: NextRequest,
-    _user: AuthUser,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const GET = withVendor<{ params: Promise<{ id: string }> }>(
+  { role: 'ADMIN' },
+  async (_request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
         return NextResponse.json(
@@ -75,16 +71,8 @@ export const GET = requireAdmin(
 
       const { id } = await context.params;
 
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
-
       const packageData = await db.package.findFirst({
-        where: { id, tenantId },
+        where: { id },
         include: {
           includedItems: {
             include: {
@@ -140,12 +128,9 @@ export const GET = requireAdmin(
 );
 
 // PUT /api/admin/packages/[id] - Update package
-export const PUT = requireAdmin(
-  async (
-    request: NextRequest,
-    _user: AuthUser,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const PUT = withVendor<{ params: Promise<{ id: string }> }>(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
         return NextResponse.json(
@@ -156,20 +141,12 @@ export const PUT = requireAdmin(
 
       const { id } = await context.params;
 
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
-
       const body = await request.json();
       const validatedData = packageUpdateSchema.parse(body);
 
       // Check if package exists
       const existingPackage = await db.package.findFirst({
-        where: { id, tenantId },
+        where: { id },
         include: { includedItems: true },
       });
 
@@ -201,11 +178,7 @@ export const PUT = requireAdmin(
             validatedData.name &&
             validatedData.name !== existingPackage.name
           ) {
-            newSlug = await generateUniqueSlug(
-              validatedData.name,
-              tenantId,
-              id
-            );
+            newSlug = await generateUniqueSlug(db, validatedData.name, id);
           }
 
           // Update package
@@ -313,12 +286,9 @@ export const PUT = requireAdmin(
 );
 
 // PATCH /api/admin/packages/[id] - Partial update (e.g., status change)
-export const PATCH = requireAdmin(
-  async (
-    request: NextRequest,
-    _user: AuthUser,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
         return NextResponse.json(
@@ -329,19 +299,11 @@ export const PATCH = requireAdmin(
 
       const { id } = await context.params;
 
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
-
       const body = await request.json();
 
       // Verify package ownership before updating
       const existingPackage = await db.package.findFirst({
-        where: { id, tenantId },
+        where: { id },
       });
 
       if (!existingPackage) {
@@ -352,7 +314,7 @@ export const PATCH = requireAdmin(
       }
 
       // Whitelist allowed fields only - never trust raw body (prevents
-      // mass-assignment of id, tenantId, createdAt, updatedAt, etc.)
+      // mass-assignment of id, vendorId, createdAt, updatedAt, etc.)
       const allowedFields = [
         'name',
         'slug',
@@ -433,12 +395,9 @@ export const PATCH = requireAdmin(
 );
 
 // DELETE /api/admin/packages/[id] - Delete package
-export const DELETE = requireAdmin(
-  async (
-    _request: NextRequest,
-    _user: AuthUser,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const DELETE = withVendor<{ params: Promise<{ id: string }> }>(
+  { role: 'ADMIN' },
+  async (_request: NextRequest, { db }, context) => {
     try {
       if (!context?.params) {
         return NextResponse.json(
@@ -449,17 +408,9 @@ export const DELETE = requireAdmin(
 
       const { id } = await context.params;
 
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
-
       // Check if package exists
       const existingPackage = await db.package.findFirst({
-        where: { id, tenantId },
+        where: { id },
       });
 
       if (!existingPackage) {

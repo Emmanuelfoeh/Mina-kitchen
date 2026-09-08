@@ -1,7 +1,6 @@
+import { withVendor } from '@/lib/request-context';
+import type { ScopedDb } from '@/lib/db-scoped';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 import { generateSlug } from '@/lib/utils';
 import { parsePagination, paginationMeta } from '@/lib/query-params';
@@ -28,20 +27,16 @@ const packageSchema = z.object({
 });
 
 // Helper function to generate unique slug
-async function generateUniqueSlug(
-  name: string,
-  tenantId: string
-): Promise<string> {
+async function generateUniqueSlug(db: ScopedDb, name: string): Promise<string> {
   const baseSlug = generateSlug(name);
   let slug = baseSlug;
   let counter = 1;
 
-  // Ensure slug is unique within tenant
+  // Ensure slug is unique within vendor
   while (true) {
     const existingPackage = await db.package.findFirst({
       where: {
         slug,
-        tenantId,
       },
     });
 
@@ -57,53 +52,144 @@ async function generateUniqueSlug(
 }
 
 // GET /api/admin/packages - List all packages for admin
-export const GET = requireAdmin(async (request: NextRequest) => {
-  try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+export const GET = withVendor(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db }) => {
+    try {
+      const { searchParams } = new URL(request.url);
+      const pagination = parsePagination(searchParams, 50);
+      const { limit, skip } = pagination;
+      const search = searchParams.get('search') || '';
+      const status = searchParams.get('status') || '';
+      const type = searchParams.get('type') || '';
+
+      // Build where clause with vendor filter
+      const where: {
+        OR?: Array<{
+          name?: { contains: string; mode: 'insensitive' };
+          description?: { contains: string; mode: 'insensitive' };
+        }>;
+        isActive?: boolean;
+        type?: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+      } = {};
+
+      if (search) {
+        where.OR = [
+          { name: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+        ];
+      }
+
+      if (status && status !== 'all') {
+        where.isActive = status === 'active';
+      }
+
+      if (type && type !== 'all') {
+        where.type = type.toUpperCase() as 'DAILY' | 'WEEKLY' | 'MONTHLY';
+      }
+
+      const [packages, totalCount] = await Promise.all([
+        db.package.findMany({
+          where,
+          skip,
+          take: limit,
+          include: {
+            includedItems: {
+              include: {
+                menuItem: {
+                  include: {
+                    category: true,
+                  },
+                },
+              },
+            },
+          },
+          orderBy: {
+            createdAt: 'desc',
+          },
+        }),
+        db.package.count({ where }),
+      ]);
+
+      // Transform packages to match frontend expectations
+      const transformedPackages = packages.map(
+        (pkg: (typeof packages)[number]) => ({
+          ...pkg,
+          type: pkg.type.toLowerCase() as 'daily' | 'weekly' | 'monthly',
+          features:
+            typeof pkg.features === 'string'
+              ? JSON.parse(pkg.features)
+              : pkg.features,
+          includedItems: pkg.includedItems.map(
+            (item: (typeof pkg.includedItems)[number]) => ({
+              menuItemId: item.menuItemId,
+              quantity: item.quantity,
+              includedCustomizations:
+                typeof item.includedCustomizations === 'string'
+                  ? JSON.parse(item.includedCustomizations)
+                  : item.includedCustomizations,
+            })
+          ),
+        })
+      );
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          packages: transformedPackages,
+          pagination: paginationMeta(pagination, totalCount),
+        },
+      });
+    } catch (error) {
+      console.error('Get packages error:', error);
+      return NextResponse.json(
+        { error: 'Failed to fetch packages' },
+        { status: 500 }
+      );
     }
+  }
+);
 
-    const { searchParams } = new URL(request.url);
-    const pagination = parsePagination(searchParams, 50);
-    const { limit, skip } = pagination;
-    const search = searchParams.get('search') || '';
-    const status = searchParams.get('status') || '';
-    const type = searchParams.get('type') || '';
+// POST /api/admin/packages - Create new package
+export const POST = withVendor(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db, vendor }) => {
+    try {
+      const body = await request.json();
+      const validatedData = packageSchema.parse(body);
 
-    // Build where clause with tenant filter
-    const where: {
-      tenantId: string;
-      OR?: Array<{
-        name?: { contains: string; mode: 'insensitive' };
-        description?: { contains: string; mode: 'insensitive' };
-      }>;
-      isActive?: boolean;
-      type?: 'DAILY' | 'WEEKLY' | 'MONTHLY';
-    } = {
-      tenantId,
-    };
+      // Generate unique slug for this vendor
+      const slug = await generateUniqueSlug(db, validatedData.name);
 
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-      ];
-    }
-
-    if (status && status !== 'all') {
-      where.isActive = status === 'active';
-    }
-
-    if (type && type !== 'all') {
-      where.type = type.toUpperCase() as 'DAILY' | 'WEEKLY' | 'MONTHLY';
-    }
-
-    const [packages, totalCount] = await Promise.all([
-      db.package.findMany({
-        where,
-        skip,
-        take: limit,
+      // Create package with related data
+      const packageData = await db.package.create({
+        data: {
+          name: validatedData.name,
+          vendorId: vendor.id,
+          slug: slug,
+          description: validatedData.description,
+          type: validatedData.type,
+          price: validatedData.price,
+          ...(validatedData.image && { image: validatedData.image }),
+          isActive: validatedData.isActive,
+          features: JSON.stringify(validatedData.features),
+          ...(validatedData.seoTitle && { seoTitle: validatedData.seoTitle }),
+          ...(validatedData.seoDescription && {
+            seoDescription: validatedData.seoDescription,
+          }),
+          // Create package items if provided
+          ...(validatedData.includedItems.length > 0 && {
+            includedItems: {
+              create: validatedData.includedItems.map(item => ({
+                menuItemId: item.menuItemId,
+                quantity: item.quantity,
+                includedCustomizations: JSON.stringify(
+                  item.includedCustomizations
+                ),
+              })),
+            },
+          }),
+        },
         include: {
           includedItems: {
             include: {
@@ -115,143 +201,45 @@ export const GET = requireAdmin(async (request: NextRequest) => {
             },
           },
         },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      }),
-      db.package.count({ where }),
-    ]);
+      });
 
-    // Transform packages to match frontend expectations
-    const transformedPackages = packages.map(
-      (pkg: (typeof packages)[number]) => ({
-        ...pkg,
-        type: pkg.type.toLowerCase() as 'daily' | 'weekly' | 'monthly',
-        features:
-          typeof pkg.features === 'string'
-            ? JSON.parse(pkg.features)
-            : pkg.features,
-        includedItems: pkg.includedItems.map(
-          (item: (typeof pkg.includedItems)[number]) => ({
+      // Transform response to match frontend expectations
+      const transformedPackage = {
+        ...packageData,
+        type: packageData.type.toLowerCase() as 'daily' | 'weekly' | 'monthly',
+        features: JSON.parse(packageData.features as string),
+        includedItems: packageData.includedItems.map(
+          (item: (typeof packageData.includedItems)[number]) => ({
             menuItemId: item.menuItemId,
             quantity: item.quantity,
-            includedCustomizations:
-              typeof item.includedCustomizations === 'string'
-                ? JSON.parse(item.includedCustomizations)
-                : item.includedCustomizations,
+            includedCustomizations: JSON.parse(
+              item.includedCustomizations as string
+            ),
           })
         ),
-      })
-    );
+      };
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        packages: transformedPackages,
-        pagination: paginationMeta(pagination, totalCount),
-      },
-    });
-  } catch (error) {
-    console.error('Get packages error:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch packages' },
-      { status: 500 }
-    );
-  }
-});
-
-// POST /api/admin/packages - Create new package
-export const POST = requireAdmin(async (request: NextRequest) => {
-  try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
-    const body = await request.json();
-    const validatedData = packageSchema.parse(body);
-
-    // Generate unique slug for this tenant
-    const slug = await generateUniqueSlug(validatedData.name, tenantId);
-
-    // Create package with related data
-    const packageData = await db.package.create({
-      data: {
-        name: validatedData.name,
-        slug: slug,
-        tenantId,
-        description: validatedData.description,
-        type: validatedData.type,
-        price: validatedData.price,
-        ...(validatedData.image && { image: validatedData.image }),
-        isActive: validatedData.isActive,
-        features: JSON.stringify(validatedData.features),
-        ...(validatedData.seoTitle && { seoTitle: validatedData.seoTitle }),
-        ...(validatedData.seoDescription && {
-          seoDescription: validatedData.seoDescription,
-        }),
-        // Create package items if provided
-        ...(validatedData.includedItems.length > 0 && {
-          includedItems: {
-            create: validatedData.includedItems.map(item => ({
-              menuItemId: item.menuItemId,
-              quantity: item.quantity,
-              includedCustomizations: JSON.stringify(
-                item.includedCustomizations
-              ),
-            })),
+      return NextResponse.json({
+        success: true,
+        data: transformedPackage,
+        message: 'Package created successfully',
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return NextResponse.json(
+          {
+            error: 'Validation failed',
+            details: error.issues,
           },
-        }),
-      },
-      include: {
-        includedItems: {
-          include: {
-            menuItem: {
-              include: {
-                category: true,
-              },
-            },
-          },
-        },
-      },
-    });
+          { status: 400 }
+        );
+      }
 
-    // Transform response to match frontend expectations
-    const transformedPackage = {
-      ...packageData,
-      type: packageData.type.toLowerCase() as 'daily' | 'weekly' | 'monthly',
-      features: JSON.parse(packageData.features as string),
-      includedItems: packageData.includedItems.map(
-        (item: (typeof packageData.includedItems)[number]) => ({
-          menuItemId: item.menuItemId,
-          quantity: item.quantity,
-          includedCustomizations: JSON.parse(
-            item.includedCustomizations as string
-          ),
-        })
-      ),
-    };
-
-    return NextResponse.json({
-      success: true,
-      data: transformedPackage,
-      message: 'Package created successfully',
-    });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
+      console.error('Create package error:', error);
       return NextResponse.json(
-        {
-          error: 'Validation failed',
-          details: error.issues,
-        },
-        { status: 400 }
+        { error: 'Failed to create package' },
+        { status: 500 }
       );
     }
-
-    console.error('Create package error:', error);
-    return NextResponse.json(
-      { error: 'Failed to create package' },
-      { status: 500 }
-    );
   }
-});
+);

@@ -9,8 +9,8 @@ datasource db {
   provider = "postgresql"
 }
 
-// Tenant Model (White-Label/Franchise)
-model Tenant {
+// Vendor Model (White-Label/Franchise)
+model Vendor {
   id           String  @id @default(cuid())
   name         String // Restaurant name
   subdomain    String  @unique // e.g., "jollofhub"
@@ -28,13 +28,13 @@ model Tenant {
   description   String?
 
   // Features & Billing
-  plan         TenantPlan   @default(STARTER)
-  status       TenantStatus @default(TRIAL)
+  plan         VendorPlan   @default(STARTER)
+  status       VendorStatus @default(TRIAL)
   trialEndsAt  DateTime?
   billingCycle BillingCycle @default(MONTHLY)
 
   // Settings
-  // JSON object for tenant-specific settings. The default is declared here to
+  // JSON object for vendor-specific settings. The default is declared here to
   // match what add_multi_tenant_support actually created; without it Prisma
   // reads the live column as drift and would try to drop the default.
   settings String @default("{}")
@@ -52,7 +52,7 @@ model Tenant {
   subscriptions  Subscription[]
   inquiries      Inquiry[]
 
-  @@map("tenants")
+  @@map("vendors")
 }
 
 /// A message sent through the public contact form.
@@ -70,10 +70,10 @@ model Inquiry {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId, createdAt])
+  @@index([vendorId, createdAt])
   @@map("inquiries")
 }
 
@@ -101,9 +101,9 @@ model User {
   // instead of leaving them valid until the 24h expiry.
   passwordChangedAt DateTime?
 
-  // Tenant relation
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Vendor relation
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
   addresses     Address[]
@@ -111,8 +111,8 @@ model User {
   cart          Cart?
   subscriptions Subscription[]
 
-  @@unique([tenantId, email]) // Email unique per tenant
-  @@index([tenantId, createdAt]) // Admin user listing (filter tenant, sort recent)
+  @@unique([vendorId, email]) // Email unique per vendor
+  @@index([vendorId, createdAt]) // Admin user listing (filter vendor, sort recent)
   @@map("users")
 }
 
@@ -146,14 +146,14 @@ model MenuCategory {
   displayOrder Int     @default(0)
   isActive     Boolean @default(true)
 
-  // Tenant relation
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Vendor relation
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
   menuItems MenuItem[]
 
-  @@unique([tenantId, name]) // Category name unique per tenant
+  @@unique([vendorId, name]) // Category name unique per vendor
   @@map("menu_categories")
 }
 
@@ -174,9 +174,9 @@ model MenuItem {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  // Tenant relation
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Vendor relation
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
   categoryId String
@@ -187,9 +187,9 @@ model MenuItem {
   packageItems   PackageItem[]
   cartItems      CartItem[]
 
-  @@unique([tenantId, categoryId, name]) // Menu item name unique per category per tenant
-  @@unique([tenantId, slug]) // Slug unique per tenant — the public URL identity
-  @@index([tenantId, createdAt]) // Admin menu listing (filter tenant, sort recent)
+  @@unique([vendorId, categoryId, name]) // Menu item name unique per category per vendor
+  @@unique([vendorId, slug]) // Slug unique per vendor — the public URL identity
+  @@index([vendorId, createdAt]) // Admin menu listing (filter vendor, sort recent)
   @@index([categoryId]) // FK lookup / category filtering
   @@map("menu_items")
 }
@@ -243,16 +243,16 @@ model Package {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  // Tenant relation
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Vendor relation
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
   includedItems PackageItem[]
   subscriptions Subscription[]
 
-  @@unique([tenantId, slug]) // Slug unique per tenant
-  @@index([tenantId, createdAt]) // Admin package listing (filter tenant, sort recent)
+  @@unique([vendorId, slug]) // Slug unique per vendor
+  @@index([vendorId, createdAt]) // Admin package listing (filter vendor, sort recent)
   @@map("packages")
 }
 
@@ -280,9 +280,9 @@ model Cart {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Tenant relation
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Vendor relation
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
   items CartItem[]
@@ -329,9 +329,9 @@ model Order {
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
-  // Tenant relation
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Vendor relation
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
   customerId        String
@@ -341,8 +341,8 @@ model Order {
 
   items OrderItem[]
 
-  @@unique([tenantId, orderNumber]) // Order number unique per tenant
-  @@index([tenantId, createdAt]) // Admin order listing + stats (filter tenant, sort recent)
+  @@unique([vendorId, orderNumber]) // Order number unique per vendor
+  @@index([vendorId, createdAt]) // Admin order listing + stats (filter vendor, sort recent)
   @@index([customerId]) // Customer order history
   @@index([deliveryAddressId]) // FK lookup
   @@map("orders")
@@ -384,9 +384,9 @@ model Subscription {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Tenant relation
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Vendor relation
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
   userId    String
@@ -394,26 +394,76 @@ model Subscription {
   packageId String
   package   Package @relation(fields: [packageId], references: [id])
 
-  @@index([tenantId, userId])
+  @@index([vendorId, userId])
   @@index([packageId])
   @@map("subscriptions")
+}
+
+/// Append-only record of every privileged action.
+///
+/// Deliberately NOT a foreign key to `Vendor` or `User`. The log's whole
+/// purpose is to survive the thing it describes: deleting a vendor cascades
+/// its orders, users and menu away, and a `onDelete: Cascade` here would take
+/// the evidence of the deletion with it, while `SetNull` would erase *which*
+/// vendor was deleted. So the ids are plain columns, and the human-readable
+/// snapshots beside them stay readable after the referent is gone.
+///
+/// Nothing in the application ever updates or deletes a row in this table.
+model AuditLog {
+  id String @id @default(cuid())
+
+  // Who. `actorId` is null for system-originated actions (jobs, webhooks).
+  actorId    String?
+  actorEmail String?
+  actorRole  UserRole?
+
+  /// True when a platform admin was acting as the vendor. `actorId` remains
+  /// the real person, never the account being impersonated.
+  impersonating Boolean @default(false)
+
+  /// Dotted action name, e.g. 'vendor.suspended', 'vendor.plan_changed'.
+  action      String
+  targetType  String
+  targetId    String
+  /// Human-readable label for the target, captured at write time so the entry
+  /// still reads correctly once the target no longer exists.
+  targetLabel String?
+
+  /// State before and after, already redacted of secrets by the caller.
+  before Json?
+  after  Json?
+
+  ip        String?
+  userAgent String?
+
+  /// The vendor the action concerned; null for platform-wide actions.
+  vendorId        String?
+  vendorSubdomain String?
+
+  createdAt DateTime @default(now())
+
+  @@index([vendorId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 // Enums
 enum UserRole {
   CUSTOMER
   ADMIN
-  SUPER_ADMIN // For platform admin managing all tenants
+  SUPER_ADMIN // For platform admin managing all vendors
 }
 
-enum TenantPlan {
+enum VendorPlan {
   TRIAL
   STARTER
   PROFESSIONAL
   ENTERPRISE
 }
 
-enum TenantStatus {
+enum VendorStatus {
   TRIAL
   ACTIVE
   SUSPENDED

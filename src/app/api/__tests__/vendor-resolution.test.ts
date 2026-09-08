@@ -9,8 +9,9 @@ jest.mock('next/headers', () => ({
 }));
 
 import { db } from '@/lib/db';
-import { getTenantFromHostname, isTenantActive } from '@/lib/tenant';
-import { getCurrentTenantId } from '@/lib/tenant-context';
+import { getVendorFromHostname } from '@/lib/vendor';
+import { canServe } from '@/lib/vendor-access';
+import { getCurrentVendorId } from '@/lib/vendor-context';
 import { getAuthUser } from '@/lib/auth';
 import {
   resetDatabase,
@@ -31,13 +32,13 @@ beforeEach(async () => {
 
 afterAll(disconnect);
 
-/** Count queries against the tenants table while `run` executes. */
-async function countTenantQueries(
+/** Count queries against the vendors table while `run` executes. */
+async function countVendorQueries(
   run: () => Promise<unknown>
 ): Promise<number> {
-  const findMany = jest.spyOn(db.tenant, 'findMany');
-  const findUnique = jest.spyOn(db.tenant, 'findUnique');
-  const findFirst = jest.spyOn(db.tenant, 'findFirst');
+  const findMany = jest.spyOn(db.vendor, 'findMany');
+  const findUnique = jest.spyOn(db.vendor, 'findUnique');
+  const findFirst = jest.spyOn(db.vendor, 'findFirst');
   try {
     await run();
     return (
@@ -52,18 +53,18 @@ async function countTenantQueries(
   }
 }
 
-describe('tenant resolution cost', () => {
+describe('vendor resolution cost', () => {
   it('resolves a host in a single query', async () => {
     // Previously two: findUnique(customDomain), then findUnique(subdomain)
     // after the first missed — and the subdomain path is the common case.
-    const count = await countTenantQueries(() =>
-      getTenantFromHostname('localhost')
+    const count = await countVendorQueries(() =>
+      getVendorFromHostname('localhost')
     );
     expect(count).toBe(1);
   });
 
   it('costs one query per resolution across the several callers', async () => {
-    // getAuthUser resolves the tenant, then handlers call getCurrentTenantId,
+    // getAuthUser resolves the vendor, then handlers call getCurrentVendorId,
     // which resolves it again. Four resolutions here.
     //
     // This asserts the halving only. The other half of the fix — React's
@@ -74,86 +75,86 @@ describe('tenant resolution cost', () => {
     const token = await signTestToken(f.customer);
     const request = makeRequest('/api/orders', { token });
 
-    const count = await countTenantQueries(async () => {
+    const count = await countVendorQueries(async () => {
       await getAuthUser(request);
-      await getCurrentTenantId();
-      await getCurrentTenantId();
-      await getTenantFromHostname('localhost');
+      await getCurrentVendorId();
+      await getCurrentVendorId();
+      await getVendorFromHostname('localhost');
     });
 
     expect(count).toBe(4); // was 8 before: two queries per resolution
   });
 });
 
-describe('tenant resolution correctness', () => {
-  it('resolves the default tenant from localhost', async () => {
-    const tenant = await getTenantFromHostname('localhost');
-    expect(tenant?.id).toBe(f.tenant.id);
+describe('vendor resolution correctness', () => {
+  it('resolves the default vendor from localhost', async () => {
+    const vendor = await getVendorFromHostname('localhost');
+    expect(vendor?.id).toBe(f.vendor.id);
   });
 
   it('ignores the port', async () => {
-    const tenant = await getTenantFromHostname('localhost:3000');
-    expect(tenant?.id).toBe(f.tenant.id);
+    const vendor = await getVendorFromHostname('localhost:3000');
+    expect(vendor?.id).toBe(f.vendor.id);
   });
 
   it('resolves a subdomain', async () => {
-    const tenant = await getTenantFromHostname('rival.minakitchen.com');
-    expect(tenant?.id).toBe(f.otherTenant.id);
+    const vendor = await getVendorFromHostname('rival.minakitchen.com');
+    expect(vendor?.id).toBe(f.otherVendor.id);
   });
 
   it('prefers a custom domain over a matching subdomain', async () => {
     // Both rows match this host: one by customDomain, one by subdomain. The
     // single OR query returns them in no defined order, so precedence has to
     // be resolved explicitly.
-    await db.tenant.update({
-      where: { id: f.otherTenant.id },
+    await db.vendor.update({
+      where: { id: f.otherVendor.id },
       data: { customDomain: 'shop.example.com' },
     });
-    await db.tenant.update({
-      where: { id: f.tenant.id },
+    await db.vendor.update({
+      where: { id: f.vendor.id },
       data: { subdomain: 'shop' },
     });
 
-    const tenant = await getTenantFromHostname('shop.example.com');
-    expect(tenant?.id).toBe(f.otherTenant.id);
+    const vendor = await getVendorFromHostname('shop.example.com');
+    expect(vendor?.id).toBe(f.otherVendor.id);
   });
 
   it('returns null for an unknown host', async () => {
-    expect(await getTenantFromHostname('nope.example.com')).toBeNull();
+    expect(await getVendorFromHostname('nope.example.com')).toBeNull();
   });
 
   it('survives a malformed settings blob instead of failing the request', async () => {
     await db.$executeRawUnsafe(
-      `UPDATE tenants SET settings = 'not json' WHERE id = $1`,
-      f.tenant.id
+      `UPDATE vendors SET settings = 'not json' WHERE id = $1`,
+      f.vendor.id
     );
 
-    const tenant = await getTenantFromHostname('localhost');
-    expect(tenant?.id).toBe(f.tenant.id);
-    expect(tenant?.settings).toEqual({});
+    const vendor = await getVendorFromHostname('localhost');
+    expect(vendor?.id).toBe(f.vendor.id);
+    expect(vendor?.settings).toEqual({});
   });
 
   it('returns real Date objects, so trial expiry compares correctly', async () => {
     const expired = new Date(Date.now() - 86_400_000);
-    await db.tenant.update({
-      where: { id: f.tenant.id },
+    await db.vendor.update({
+      where: { id: f.vendor.id },
       data: { status: 'TRIAL', trialEndsAt: expired },
     });
 
-    const tenant = await getTenantFromHostname('localhost');
-    expect(tenant!.trialEndsAt).toBeInstanceOf(Date);
+    const vendor = await getVendorFromHostname('localhost');
+    expect(vendor!.trialEndsAt).toBeInstanceOf(Date);
     // A string here would make the comparison false and keep an expired
     // trial serving traffic.
-    expect(isTenantActive(tenant!)).toBe(false);
+    expect(canServe(vendor!, 'storefront')).toBe(false);
   });
 
-  it('treats a suspended tenant as inactive immediately', async () => {
-    await db.tenant.update({
-      where: { id: f.tenant.id },
+  it('closes a suspended vendor immediately', async () => {
+    await db.vendor.update({
+      where: { id: f.vendor.id },
       data: { status: 'SUSPENDED' },
     });
 
-    const tenant = await getTenantFromHostname('localhost');
-    expect(isTenantActive(tenant!)).toBe(false);
+    const vendor = await getVendorFromHostname('localhost');
+    expect(canServe(vendor!, 'storefront')).toBe(false);
   });
 });

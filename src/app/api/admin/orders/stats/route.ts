@@ -1,15 +1,8 @@
+import { withVendor } from '@/lib/request-context';
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 
-export const GET = requireAdmin(async () => {
+export const GET = withVendor({ role: 'ADMIN' }, async (_request, { db }) => {
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
@@ -24,22 +17,20 @@ export const GET = requireAdmin(async () => {
       todayOrders,
       todayRevenue,
     ] = await Promise.all([
-      db.order.count({ where: { tenantId } }),
-      db.order.count({ where: { tenantId, status: 'PENDING' } }),
+      db.order.count({ where: {} }),
+      db.order.count({ where: { status: 'PENDING' } }),
       db.order.count({
         where: {
-          tenantId,
           status: 'DELIVERED',
           createdAt: { gte: today, lt: tomorrow },
         },
       }),
-      db.order.count({ where: { tenantId, status: 'OUT_FOR_DELIVERY' } }),
+      db.order.count({ where: { status: 'OUT_FOR_DELIVERY' } }),
       db.order.count({
-        where: { tenantId, createdAt: { gte: today, lt: tomorrow } },
+        where: { createdAt: { gte: today, lt: tomorrow } },
       }),
       db.order.aggregate({
         where: {
-          tenantId,
           createdAt: { gte: today, lt: tomorrow },
           status: { not: 'CANCELLED' },
         },
@@ -53,7 +44,7 @@ export const GET = requireAdmin(async () => {
 
     // Calculate average order value
     const avgOrderResult = await db.order.aggregate({
-      where: { tenantId, status: { not: 'CANCELLED' } },
+      where: { status: { not: 'CANCELLED' } },
       _avg: { total: true },
     });
 

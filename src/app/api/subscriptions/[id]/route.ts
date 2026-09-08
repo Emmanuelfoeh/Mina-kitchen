@@ -1,8 +1,6 @@
+import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { requireAuth } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const updateSubscriptionSchema = z.object({
@@ -52,29 +50,19 @@ function serialize(sub: SubscriptionWithPackage) {
 }
 
 // PATCH /api/subscriptions/[id] - update the authenticated user's subscription
-export const PATCH = requireAuth(
-  async (
-    request: NextRequest,
-    user,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
+  { auth: 'required' },
+  async (request: NextRequest, { db, user: user }, context) => {
     try {
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
       if (!context?.params) {
         return NextResponse.json({ error: 'ID is required' }, { status: 400 });
       }
       const { id } = await context.params;
       const updates = updateSubscriptionSchema.parse(await request.json());
 
-      // Verify ownership within tenant before updating.
+      // Verify ownership within vendor before updating.
       const existing = await db.subscription.findFirst({
-        where: { id, tenantId, userId: user.id },
+        where: { id, userId: user.id },
         select: { id: true },
       });
       if (!existing) {
@@ -122,27 +110,17 @@ export const PATCH = requireAuth(
 );
 
 // DELETE /api/subscriptions/[id] - permanently remove a subscription
-export const DELETE = requireAuth(
-  async (
-    request: NextRequest,
-    user,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const DELETE = withVendor<{ params: Promise<{ id: string }> }>(
+  { auth: 'required' },
+  async (request: NextRequest, { db, user: user }, context) => {
     try {
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
       if (!context?.params) {
         return NextResponse.json({ error: 'ID is required' }, { status: 400 });
       }
       const { id } = await context.params;
 
       const result = await db.subscription.deleteMany({
-        where: { id, tenantId, userId: user.id },
+        where: { id, userId: user.id },
       });
       if (result.count === 0) {
         return NextResponse.json(

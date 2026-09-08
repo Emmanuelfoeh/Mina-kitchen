@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { getTenantFromHostname } from '@/lib/tenant';
+import { getVendorFromHostname } from '@/lib/vendor';
 
 /**
  * Derive the absolute base URL for the current request from the host headers
- * set by middleware. This is what makes per-tenant canonical/sitemap/robots
+ * set by middleware. This is what makes per-vendor canonical/sitemap/robots
  * URLs correct instead of all pointing at a single hardcoded domain.
  */
 export async function getRequestBaseUrl(): Promise<string> {
   const headersList = await headers();
   const rawHost =
-    headersList.get('x-tenant-hostname') || headersList.get('host') || '';
+    headersList.get('x-vendor-hostname') || headersList.get('host') || '';
 
   const fallback = process.env.NEXT_PUBLIC_SITE_URL || 'https://minakitchen.ca';
   if (!rawHost) return fallback;
@@ -24,18 +24,18 @@ export async function getRequestBaseUrl(): Promise<string> {
 
   // The Host header is client-controlled. Echoing it into canonical, OG and
   // sitemap URLs let anyone who could reach the origin with a forged Host make
-  // our pages advertise their domain as canonical. Resolve the tenant and
+  // our pages advertise their domain as canonical. Resolve the vendor and
   // rebuild the URL from what we stored, so only a host we recognise is used.
-  const tenant = await getTenantFromHostname(host);
-  if (!tenant) return fallback;
+  const vendor = await getVendorFromHostname(host);
+  if (!vendor) return fallback;
 
-  if (tenant.customDomain && tenant.customDomain === host) {
-    return `https://${tenant.customDomain}`;
+  if (vendor.customDomain && vendor.customDomain === host) {
+    return `https://${vendor.customDomain}`;
   }
 
   const rootDomain = rootDomainFor(host);
   return rootDomain
-    ? `https://${tenant.subdomain}.${rootDomain}`
+    ? `https://${vendor.subdomain}.${rootDomain}`
     : `https://${host}`;
 }
 
@@ -49,21 +49,21 @@ function rootDomainFor(host: string): string | null {
 }
 
 /**
- * Generate tenant-specific metadata for SEO
+ * Generate vendor-specific metadata for SEO
  */
-export async function generateTenantMetadata(
+export async function generateVendorMetadata(
   customTitle?: string,
   customDescription?: string
 ): Promise<Metadata> {
   const headersList = await headers();
   const hostname = headersList.get('host') || '';
 
-  const tenant = await getTenantFromHostname(hostname);
+  const vendor = await getVendorFromHostname(hostname);
 
-  const title = customTitle || tenant?.name || 'Mina Kitchen';
+  const title = customTitle || vendor?.name || 'Mina Kitchen';
   const description =
     customDescription ||
-    `Order delicious food from ${tenant?.name || 'Mina Kitchen'}. Fresh ingredients, authentic flavors, delivered to your door.`;
+    `Order delicious food from ${vendor?.name || 'Mina Kitchen'}. Fresh ingredients, authentic flavors, delivered to your door.`;
 
   return {
     title,
@@ -72,21 +72,21 @@ export async function generateTenantMetadata(
       'food delivery',
       'restaurant',
       'online ordering',
-      tenant?.name || 'Mina Kitchen',
+      vendor?.name || 'Mina Kitchen',
     ],
     openGraph: {
       title,
       description,
       type: 'website',
-      images: tenant?.logo
-        ? [{ url: tenant.logo, width: 1200, height: 630 }]
+      images: vendor?.logo
+        ? [{ url: vendor.logo, width: 1200, height: 630 }]
         : [],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: tenant?.logo ? [tenant.logo] : [],
+      images: vendor?.logo ? [vendor.logo] : [],
     },
     icons: {
       icon: '/favicon.ico',
@@ -97,12 +97,12 @@ export async function generateTenantMetadata(
 }
 
 /**
- * Get tenant-specific theme colors
+ * Get vendor-specific theme colors
  */
-export async function getTenantThemeColor(): Promise<string> {
+export async function getVendorThemeColor(): Promise<string> {
   const headersList = await headers();
   const hostname = headersList.get('host') || '';
 
-  const tenant = await getTenantFromHostname(hostname);
-  return tenant?.primaryColor || '#ef4444';
+  const vendor = await getVendorFromHostname(hostname);
+  return vendor?.primaryColor || '#ef4444';
 }

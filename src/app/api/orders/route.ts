@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { NotificationService } from '@/lib/notifications';
 import {
   SecurityMiddleware,
@@ -7,7 +6,8 @@ import {
   InputSanitizer,
 } from '@/lib/security';
 import { getAuthUser } from '@/lib/auth';
-import { getCurrentTenantId } from '@/lib/tenant-context';
+import { db } from '@/lib/db';
+import { getCurrentVendorId } from '@/lib/vendor-context';
 import {
   priceOrderLines,
   computeTotals,
@@ -98,7 +98,7 @@ const ORDER_NUMBER_ATTEMPTS = 5;
 
 /**
  * True when a write failed because the generated order number was already
- * taken for this tenant (`@@unique([tenantId, orderNumber])`).
+ * taken for this vendor (`@@unique([vendorId, orderNumber])`).
  */
 function isUniqueOrderNumberConflict(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code;
@@ -132,10 +132,10 @@ export async function POST(request: NextRequest) {
       return SecurityHeaders.applyHeaders(response);
     }
 
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
+    const vendorId = await getCurrentVendorId();
+    if (!vendorId) {
       return SecurityHeaders.applyHeaders(
-        NextResponse.json({ error: 'Tenant not found' }, { status: 404 })
+        NextResponse.json({ error: 'Vendor not found' }, { status: 404 })
       );
     }
 
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
     const customerId = authUser.id;
 
     const customer = await db.user.findFirst({
-      where: { id: customerId, tenantId },
+      where: { id: customerId },
       include: { addresses: true },
     });
 
@@ -226,7 +226,7 @@ export async function POST(request: NextRequest) {
     // their customizations — an unpriceable line throws PricingError, which the
     // catch below turns into a 400 naming what was wrong.
     const lines = await priceOrderLines({
-      tenantId,
+      vendorId,
       items: validatedData.items.map(item => ({
         menuItemId: item.menuItemId,
         quantity: item.quantity,
@@ -240,7 +240,7 @@ export async function POST(request: NextRequest) {
     });
 
     const orderData = {
-      tenantId,
+      vendorId,
       customerId,
       subtotal: fromCents(totals.subtotalCents),
       tax: fromCents(totals.taxCents),
@@ -293,13 +293,13 @@ export async function POST(request: NextRequest) {
         });
 
         await tx.cartItem.deleteMany({
-          where: { cart: { userId: customerId, tenantId } },
+          where: { cart: { userId: customerId } },
         });
 
         return created;
       });
 
-    // Order numbers are unique per tenant and the generator can collide, so
+    // Order numbers are unique per vendor and the generator can collide, so
     // retry on P2002 rather than failing a checkout the customer confirmed.
     let order: Awaited<ReturnType<typeof placeOrder>> | null = null;
 
@@ -414,10 +414,10 @@ export async function GET(request: NextRequest) {
       return SecurityHeaders.applyHeaders(response);
     }
 
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
+    const vendorId = await getCurrentVendorId();
+    if (!vendorId) {
       return SecurityHeaders.applyHeaders(
-        NextResponse.json({ error: 'Tenant not found' }, { status: 404 })
+        NextResponse.json({ error: 'Vendor not found' }, { status: 404 })
       );
     }
 
@@ -451,7 +451,7 @@ export async function GET(request: NextRequest) {
 
       // Get specific order
       const order = await db.order.findFirst({
-        where: { id: orderId, tenantId },
+        where: { id: orderId },
         include: {
           items: {
             include: {
@@ -540,7 +540,7 @@ export async function GET(request: NextRequest) {
 
       const [orders, totalCount] = await Promise.all([
         db.order.findMany({
-          where: { customerId, tenantId },
+          where: { customerId },
           include: {
             items: {
               include: {
@@ -560,7 +560,7 @@ export async function GET(request: NextRequest) {
           take: limit,
         }),
         db.order.count({
-          where: { customerId, tenantId },
+          where: { customerId },
         }),
       ]);
 

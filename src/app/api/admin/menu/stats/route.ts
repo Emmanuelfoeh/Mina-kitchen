@@ -1,49 +1,42 @@
+import { withVendor } from '@/lib/request-context';
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 
 // GET /api/admin/menu/stats - Get menu statistics
-export const GET = requireAdmin(async () => {
+export const GET = withVendor({ role: 'ADMIN' }, async (_request, { db }) => {
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
     // Get total menu items count
     const totalItems = await db.menuItem.count({
-      where: { tenantId },
+      where: {},
     });
 
     // Get active items count
     const activeItems = await db.menuItem.count({
-      where: { tenantId, status: 'ACTIVE' },
+      where: { status: 'ACTIVE' },
     });
 
     // Get inactive items count
     const inactiveItems = await db.menuItem.count({
-      where: { tenantId, status: 'INACTIVE' },
+      where: { status: 'INACTIVE' },
     });
 
     // Get sold out items count
     const soldOutItems = await db.menuItem.count({
-      where: { tenantId, status: 'SOLD_OUT' },
+      where: { status: 'SOLD_OUT' },
     });
 
     // Get low stock items count
     const lowStockItems = await db.menuItem.count({
-      where: { tenantId, status: 'LOW_STOCK' },
+      where: { status: 'LOW_STOCK' },
     });
 
     // Get total categories count
     const totalCategories = await db.menuCategory.count({
-      where: { tenantId },
+      where: {},
     });
 
     // Get active categories count
     const activeCategories = await db.menuCategory.count({
-      where: { tenantId, isActive: true },
+      where: { isActive: true },
     });
 
     // Calculate average price
@@ -52,7 +45,6 @@ export const GET = requireAdmin(async () => {
         basePrice: true,
       },
       where: {
-        tenantId,
         status: 'ACTIVE',
       },
     });
@@ -66,14 +58,13 @@ export const GET = requireAdmin(async () => {
         basePrice: true,
       },
       where: {
-        tenantId,
         status: 'ACTIVE',
       },
     });
 
     // Get items by category
     const itemsByCategory = await db.menuCategory.findMany({
-      where: { tenantId },
+      where: {},
       select: {
         id: true,
         name: true,
@@ -94,7 +85,6 @@ export const GET = requireAdmin(async () => {
 
     const recentItems = await db.menuItem.count({
       where: {
-        tenantId,
         createdAt: {
           gte: sevenDaysAgo,
         },

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { contactFormSchema } from '@/lib/validations';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
-import { getCurrentTenant } from '@/lib/tenant-context';
+import { getCurrentVendor } from '@/lib/vendor-context';
 import { NotificationService } from '@/lib/notifications';
 
 /**
@@ -32,8 +32,8 @@ export async function POST(request: NextRequest) {
       return SecurityHeaders.applyHeaders(response);
     }
 
-    const tenant = await getCurrentTenant();
-    if (!tenant) {
+    const vendor = await getCurrentVendor();
+    if (!vendor) {
       return SecurityHeaders.applyHeaders(
         NextResponse.json(
           { success: false, error: 'Store not found' },
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     // the content is only ever rendered as escaped text.
     const inquiry = await db.inquiry.create({
       data: {
-        tenantId: tenant.id,
+        vendorId: vendor.id,
         name: data.name,
         email: data.email,
         phone: data.phone,
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     // SMTP round trip, and a failed send must not lose a stored enquiry.
     after(async () => {
       const sent = await NotificationService.sendInquiryNotification({
-        to: tenant.businessEmail,
+        to: vendor.businessEmail,
         inquiry: {
           id: inquiry.id,
           name: data.name,
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
             level: 'error',
             msg: 'inquiry.notification_failed',
             inquiryId: inquiry.id,
-            tenantId: tenant.id,
+            vendorId: vendor.id,
           })
         );
       }

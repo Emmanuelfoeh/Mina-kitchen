@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 
-// getCurrentTenantId reads next/headers, which needs Next's request context.
+// getCurrentVendorId reads next/headers, which needs Next's request context.
 // Calling a handler directly has none, so serve the headers makeRequest built —
 // the same ones middleware would have set.
 jest.mock('next/headers', () => ({
@@ -190,8 +190,8 @@ describe('POST /api/orders — the server owns every price', () => {
 
   it.each([
     [
-      'an item from another tenant',
-      (f: Fixtures) => ({ menuItemId: f.otherTenant.id }),
+      'an item from another vendor',
+      (f: Fixtures) => ({ menuItemId: f.otherVendor.id }),
     ],
     ['an inactive item', (f: Fixtures) => ({ menuItemId: f.inactiveItem.id })],
   ])('rejects %s', async (_label, patch) => {
@@ -261,7 +261,7 @@ describe('POST /api/orders — the server owns every price', () => {
 describe('POST /api/orders — order and cart consistency', () => {
   it('empties the cart on success', async () => {
     const cart = await db.cart.create({
-      data: { userId: f.customer.id, tenantId: f.tenant.id },
+      data: { userId: f.customer.id, vendorId: f.vendor.id },
     });
     await db.cartItem.create({
       data: {
@@ -281,7 +281,7 @@ describe('POST /api/orders — order and cart consistency', () => {
 
   it('leaves the cart intact when the order is rejected', async () => {
     const cart = await db.cart.create({
-      data: { userId: f.customer.id, tenantId: f.tenant.id },
+      data: { userId: f.customer.id, vendorId: f.vendor.id },
     });
     await db.cartItem.create({
       data: {

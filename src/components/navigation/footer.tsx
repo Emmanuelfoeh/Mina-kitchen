@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { MapPin, Phone, Mail } from 'lucide-react';
-import { TenantLogo } from '@/components/tenant/tenant-logo';
-import { useTenantContext } from '@/components/tenant/tenant-provider';
+import { VendorLogo } from '@/components/vendor/vendor-logo';
+import { useVendorContext } from '@/components/vendor/vendor-provider';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
-  const { branding } = useTenantContext();
+  const { branding } = useVendorContext();
 
   return (
     <footer className="border-t border-[#f4e9e7] bg-[#fcf9f8] pt-12 pb-8">
@@ -16,7 +16,7 @@ export function Footer() {
           {/* Brand Section */}
           <div className="col-span-2 md:col-span-1">
             <div className="mb-4">
-              <TenantLogo size="md" showName={true} />
+              <VendorLogo size="md" showName={true} />
             </div>
             <p className="mb-4 text-sm text-[#5c4a45]">
               Bringing the warmth of African hospitality and the bold flavors of

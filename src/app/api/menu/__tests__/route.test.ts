@@ -48,7 +48,7 @@ describe('GET /api/menu/items/[slug]', () => {
         basePrice: 22,
         image: '/x.png',
         tags: '[]',
-        tenantId: f.tenant.id,
+        vendorId: f.vendor.id,
         categoryId: (await db.menuCategory.findFirstOrThrow()).id,
       },
     });
@@ -71,9 +71,9 @@ describe('GET /api/menu/items/[slug]', () => {
     expect((await fetchItem('no-such-dish')).status).toBe(404);
   });
 
-  it('does not serve an item from another tenant', async () => {
+  it('does not serve an item from another vendor', async () => {
     const category = await db.menuCategory.create({
-      data: { name: 'Rival', description: 'x', tenantId: f.otherTenant.id },
+      data: { name: 'Rival', description: 'x', vendorId: f.otherVendor.id },
     });
     await db.menuItem.create({
       data: {
@@ -83,7 +83,7 @@ describe('GET /api/menu/items/[slug]', () => {
         basePrice: 5,
         image: '/x.png',
         tags: '[]',
-        tenantId: f.otherTenant.id,
+        vendorId: f.otherVendor.id,
         categoryId: category.id,
       },
     });
@@ -142,20 +142,20 @@ describe('GET /api/menu/items', () => {
 });
 
 describe('generateUniqueSlug', () => {
-  it('suffixes on collision within a tenant', async () => {
+  it('suffixes on collision within a vendor', async () => {
     const first = await generateUniqueSlug({
       model: 'menuItem',
       name: 'Smokey Jollof Rice', // already taken by the fixture
-      tenantId: f.tenant.id,
+      vendorId: f.vendor.id,
     });
     expect(first).toBe('smokey-jollof-rice-2');
   });
 
-  it('does not collide across tenants', async () => {
+  it('does not collide across vendors', async () => {
     const slug = await generateUniqueSlug({
       model: 'menuItem',
       name: 'Smokey Jollof Rice',
-      tenantId: f.otherTenant.id,
+      vendorId: f.otherVendor.id,
     });
     expect(slug).toBe('smokey-jollof-rice');
   });
@@ -164,7 +164,7 @@ describe('generateUniqueSlug', () => {
     const slug = await generateUniqueSlug({
       model: 'menuItem',
       name: 'Smokey Jollof Rice',
-      tenantId: f.tenant.id,
+      vendorId: f.vendor.id,
       excludeId: f.jollof.id,
     });
     expect(slug).toBe('smokey-jollof-rice');
@@ -180,7 +180,7 @@ describe('generateUniqueSlug', () => {
         basePrice: 1,
         image: '/x.png',
         tags: '[]',
-        tenantId: f.tenant.id,
+        vendorId: f.vendor.id,
         categoryId: category.id,
       },
     });
@@ -188,7 +188,7 @@ describe('generateUniqueSlug', () => {
     const slug = await generateUniqueSlug({
       model: 'menuItem',
       name: 'Smokey Jollof Rice',
-      tenantId: f.tenant.id,
+      vendorId: f.vendor.id,
     });
     expect(slug).toBe('smokey-jollof-rice-3');
   });

@@ -69,7 +69,7 @@ async function makeOrder(status: string) {
   return db.order.create({
     data: {
       orderNumber: `ORD-TEST-${orderCounter}`,
-      tenantId: f.tenant.id,
+      vendorId: f.vendor.id,
       customerId: f.customer.id,
       subtotal: 18,
       tax: 2.34,
@@ -185,12 +185,12 @@ describe('PATCH /api/admin/orders — status transitions', () => {
     expect(data.skipped.map(s => s.id)).toEqual([terminal.id]);
   });
 
-  it('never touches another tenant’s orders', async () => {
+  it('never touches another vendor’s orders', async () => {
     const mine = await makeOrder('PENDING');
     const theirs = await db.order.create({
       data: {
         orderNumber: 'ORD-RIVAL-1',
-        tenantId: f.otherTenant.id,
+        vendorId: f.otherVendor.id,
         customerId: f.customer.id,
         subtotal: 1,
         tax: 0,

@@ -1,6 +1,6 @@
 // Super Admin Components
-export { TenantList } from './tenant-list';
-export { TenantFormDialog } from './tenant-form-dialog';
-export { TenantStatistics } from './tenant-statistics';
-export { DeleteTenantDialog } from './delete-tenant-dialog';
+export { VendorList } from './vendor-list';
+export { VendorFormDialog } from './vendor-form-dialog';
+export { VendorStatistics } from './vendor-statistics';
+export { DeleteVendorDialog } from './delete-vendor-dialog';
 export { ToggleStatusDialog } from './toggle-status-dialog';

@@ -1,8 +1,6 @@
+import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
-import { requireAdmin } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const menuItemSchema = z.object({
@@ -50,21 +48,10 @@ const menuItemSchema = z.object({
 });
 
 // GET /api/admin/menu/items/[id] - Get single menu item
-export const GET = requireAdmin(
-  async (
-    request: NextRequest,
-    authUser,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const GET = withVendor<{ params: Promise<{ id: string }> }>(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db }, context) => {
     try {
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
-
       if (!context?.params) {
         return NextResponse.json(
           { error: 'Menu item ID is required' },
@@ -77,7 +64,6 @@ export const GET = requireAdmin(
       const menuItem = await db.menuItem.findFirst({
         where: {
           id,
-          tenantId,
         },
         include: {
           category: true,
@@ -111,21 +97,10 @@ export const GET = requireAdmin(
 );
 
 // PATCH /api/admin/menu/items/[id] - Update menu item
-export const PATCH = requireAdmin(
-  async (
-    request: NextRequest,
-    authUser,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db }, context) => {
     try {
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
-
       if (!context?.params) {
         return NextResponse.json(
           { error: 'Menu item ID is required' },
@@ -137,11 +112,10 @@ export const PATCH = requireAdmin(
       const body = await request.json();
       const validatedData = menuItemSchema.parse(body);
 
-      // Check if menu item exists and belongs to tenant
+      // Check if menu item exists and belongs to vendor
       const existingItem = await db.menuItem.findFirst({
         where: {
           id,
-          tenantId,
         },
         include: {
           customizations: {
@@ -159,10 +133,10 @@ export const PATCH = requireAdmin(
         );
       }
 
-      // A moved item must land in a category owned by the same tenant.
+      // A moved item must land in a category owned by the same vendor.
       if (validatedData.categoryId) {
         const category = await db.menuCategory.findFirst({
-          where: { id: validatedData.categoryId, tenantId },
+          where: { id: validatedData.categoryId },
           select: { id: true },
         });
 
@@ -286,21 +260,10 @@ export const PATCH = requireAdmin(
 );
 
 // DELETE /api/admin/menu/items/[id] - Delete menu item
-export const DELETE = requireAdmin(
-  async (
-    request: NextRequest,
-    authUser,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const DELETE = withVendor<{ params: Promise<{ id: string }> }>(
+  { role: 'ADMIN' },
+  async (request: NextRequest, { db }, context) => {
     try {
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return NextResponse.json(
-          { error: 'Tenant not found' },
-          { status: 404 }
-        );
-      }
-
       if (!context?.params) {
         return NextResponse.json(
           { error: 'Menu item ID is required' },
@@ -310,11 +273,10 @@ export const DELETE = requireAdmin(
 
       const { id } = await context.params;
 
-      // Check if menu item exists and belongs to tenant
+      // Check if menu item exists and belongs to vendor
       const existingItem = await db.menuItem.findFirst({
         where: {
           id,
-          tenantId,
         },
       });
 

@@ -1,7 +1,9 @@
 import { jwtVerify } from 'jose';
 import { NextRequest } from 'next/server';
+import type { Vendor } from '@/types';
 import { db } from '@/lib/db';
-import { getTenantFromHostname } from '@/lib/tenant';
+import { getVendorFromHostname } from '@/lib/vendor';
+import { canServe, surfaceForRole } from '@/lib/vendor-access';
 
 /**
  * Returns the signing secret as bytes, failing closed if it is missing or weak.
@@ -32,31 +34,36 @@ export interface AuthUser {
   email: string;
   name: string;
   role: 'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN';
-  tenantId: string;
+  vendorId: string;
 }
 
 /**
- * Resolve the tenant id for the current request from the hostname headers set
- * by middleware (falling back to the raw Host header).
+ * Resolve the vendor for the current request from the hostname headers set by
+ * middleware (falling back to the raw Host header).
+ *
+ * Exported because it is the one resolver: `getCurrentVendor()` in
+ * `vendor-context.ts` and `withVendor()` in `request-context.ts` both go
+ * through here. They used to resolve independently, and only one of them
+ * checked the vendor's status — so whether suspending a vendor actually
+ * stopped it depended on which helper a given handler had reached for.
  */
-async function getRequestTenantId(
+export async function resolveRequestVendor(
   request: NextRequest
-): Promise<string | null> {
+): Promise<Vendor | null> {
   const hostname =
-    request.headers.get('x-tenant-hostname') ||
+    request.headers.get('x-vendor-hostname') ||
     request.headers.get('host') ||
     '';
   if (!hostname) return null;
-  const tenant = await getTenantFromHostname(hostname);
-  return tenant?.id ?? null;
+  return getVendorFromHostname(hostname);
 }
 
 /**
  * Resolve and validate the authenticated user for a request.
  *
- * Authentication is tenant-bound: a token issued on one tenant cannot be
+ * Authentication is vendor-bound: a token issued on one vendor cannot be
  * replayed against another. SUPER_ADMIN is the only role allowed to operate
- * across tenants (it manages the platform), so it is exempt from the binding.
+ * across vendors (it manages the platform), so it is exempt from the binding.
  */
 export async function getAuthUser(
   request: NextRequest
@@ -82,7 +89,7 @@ export async function getAuthUser(
         email: true,
         name: true,
         role: true,
-        tenantId: true,
+        vendorId: true,
         passwordChangedAt: true,
       },
     });
@@ -104,21 +111,32 @@ export async function getAuthUser(
       }
     }
 
-    // SUPER_ADMIN operates across all tenants and is not tenant-bound.
+    // SUPER_ADMIN operates across all vendors and is not vendor-bound.
     if (user.role === 'SUPER_ADMIN') {
       return user;
     }
 
-    // The token must have been issued for this user's tenant.
-    const tokenTenantId = payload.tenantId as string | undefined;
-    if (!tokenTenantId || tokenTenantId !== user.tenantId) {
+    // The token must have been issued for this user's vendor.
+    const tokenVendorId = payload.vendorId as string | undefined;
+    if (!tokenVendorId || tokenVendorId !== user.vendorId) {
       return null;
     }
 
-    // The user may only act on the tenant the request was made against.
-    // Fail closed if the current tenant cannot be resolved or does not match.
-    const currentTenantId = await getRequestTenantId(request);
-    if (!currentTenantId || currentTenantId !== user.tenantId) {
+    // The user may only act on the vendor the request was made against.
+    // Fail closed if the current vendor cannot be resolved or does not match.
+    const vendor = await resolveRequestVendor(request);
+    if (!vendor || vendor.id !== user.vendorId) {
+      return null;
+    }
+
+    // And the vendor must still be open on the surface this role uses. This
+    // check is the reason suspension now means something: previously the
+    // status was consulted only by `getCurrentVendor()`, so a handler that
+    // authenticated but never asked for the vendor id kept serving a suspended
+    // store. A diner is turned away when the storefront closes; the vendor's
+    // own admin stays reachable until the account is cancelled, so they can
+    // still act on whatever caused the suspension.
+    if (!canServe(vendor, surfaceForRole(user.role))) {
       return null;
     }
 
@@ -188,7 +206,7 @@ export function requireAdmin<T = unknown>(
 }
 
 /**
- * Require a platform SUPER_ADMIN. Use for cross-tenant management endpoints.
+ * Require a platform SUPER_ADMIN. Use for cross-vendor management endpoints.
  */
 export function requireSuperAdmin<T = unknown>(
   handler: (

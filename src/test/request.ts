@@ -8,7 +8,7 @@ import { getJwtSecret } from '@/lib/auth';
  *
  * A route handler is just `(NextRequest) => Response`, so it can be invoked
  * without a server — but it expects two things middleware normally provides:
- * the `x-tenant-hostname` header that resolves the tenant, and an `auth-token`
+ * the `x-vendor-hostname` header that resolves the vendor, and an `auth-token`
  * cookie. This module builds both.
  */
 
@@ -17,8 +17,8 @@ export const TEST_HOST = 'localhost';
 /**
  * The headers of the most recent `makeRequest`.
  *
- * Route handlers reach the tenant two ways: via the NextRequest (getAuthUser)
- * and via `headers()` from next/headers (getCurrentTenantId). The latter needs
+ * Route handlers reach the vendor two ways: via the NextRequest (getAuthUser)
+ * and via `headers()` from next/headers (getCurrentVendorId). The latter needs
  * Next's request context, which doesn't exist when a handler is called
  * directly, so tests mock next/headers to return this — which is exactly what
  * middleware would have supplied:
@@ -38,13 +38,13 @@ export async function signTestToken(user: {
   id: string;
   email: string;
   role: string;
-  tenantId: string;
+  vendorId: string;
 }): Promise<string> {
   return new SignJWT({
     userId: user.id,
     email: user.email,
     role: user.role,
-    tenantId: user.tenantId,
+    vendorId: user.vendorId,
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -103,9 +103,9 @@ export function makeRequest(
     'content-type': 'application/json',
     host,
     // Middleware sets these; route handlers and getAuthUser read them to
-    // resolve the tenant.
-    'x-tenant-hostname': host,
-    'x-tenant-subdomain': 'default',
+    // resolve the vendor.
+    'x-vendor-hostname': host,
+    'x-vendor-subdomain': 'default',
     'x-forwarded-for': clientIp,
     ...headers,
   });

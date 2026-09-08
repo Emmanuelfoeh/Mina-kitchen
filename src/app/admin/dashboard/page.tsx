@@ -1,18 +1,18 @@
 import { Metadata } from 'next';
-import { generateTenantMetadata } from '@/lib/tenant-metadata';
-import { TenantDashboardFeatures } from '@/components/tenant';
+import { generateVendorMetadata } from '@/lib/vendor-metadata';
+import { VendorDashboardFeatures } from '@/components/vendor';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return generateTenantMetadata(
-    'Dashboard - Tenant Features',
-    'Manage your restaurant with tenant-specific features'
+  return generateVendorMetadata(
+    'Dashboard - Vendor Features',
+    'Manage your restaurant with vendor-specific features'
   );
 }
 
 export default function AdminDashboard() {
   return (
     <div className="container mx-auto px-4 py-6">
-      <TenantDashboardFeatures />
+      <VendorDashboardFeatures />
     </div>
   );
 }

@@ -101,15 +101,15 @@ export function fromCents(cents: number): number {
  * Resolve every line's price from the database.
  *
  * Throws PricingError on anything the client should not have been able to
- * send: an item outside the tenant, an inactive item, an option belonging to a
+ * send: an item outside the vendor, an inactive item, an option belonging to a
  * different menu item, a sold-out option, a missing required choice, or more
  * options than the customization allows.
  */
 export async function priceOrderLines({
-  tenantId,
+  vendorId,
   items,
 }: {
-  tenantId: string;
+  vendorId: string;
   items: PricingInputLine[];
 }): Promise<PricedLine[]> {
   if (items.length === 0) {
@@ -121,7 +121,7 @@ export async function priceOrderLines({
   // One query for every item on the order, with the customizations and options
   // needed to price and validate the selections.
   const menuItems = await db.menuItem.findMany({
-    where: { id: { in: menuItemIds }, tenantId },
+    where: { id: { in: menuItemIds }, vendorId },
     select: {
       id: true,
       name: true,

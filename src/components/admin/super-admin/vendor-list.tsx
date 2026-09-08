@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTenants } from '@/hooks/use-tenant';
+import { useVendors } from '@/hooks/use-vendor';
 import {
   Card,
   CardContent,
@@ -37,37 +37,37 @@ import {
   Power,
   PowerOff,
 } from 'lucide-react';
-import { Tenant, TenantStatus } from '@/types';
+import { Vendor, VendorStatus } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 
-interface TenantListProps {
-  onCreateTenant: () => void;
-  onEditTenant: (tenant: Tenant) => void;
-  onDeleteTenant: (tenant: Tenant) => void;
-  onToggleStatus: (tenant: Tenant) => void;
+interface VendorListProps {
+  onCreateVendor: () => void;
+  onEditVendor: (vendor: Vendor) => void;
+  onDeleteVendor: (vendor: Vendor) => void;
+  onToggleStatus: (vendor: Vendor) => void;
 }
 
-const statusColors: Record<TenantStatus, string> = {
+const statusColors: Record<VendorStatus, string> = {
   TRIAL: 'bg-blue-100 text-blue-800',
   ACTIVE: 'bg-green-100 text-green-800',
   SUSPENDED: 'bg-yellow-100 text-yellow-800',
   CANCELLED: 'bg-red-100 text-red-800',
 };
 
-export function TenantList({
-  onCreateTenant,
-  onEditTenant,
-  onDeleteTenant,
+export function VendorList({
+  onCreateVendor,
+  onEditVendor,
+  onDeleteVendor,
   onToggleStatus,
-}: TenantListProps) {
-  const { data: tenants, isLoading } = useTenants();
+}: VendorListProps) {
+  const { data: vendors, isLoading } = useVendors();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredTenants = tenants?.filter(
-    tenant =>
-      tenant.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tenant.subdomain.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tenant.businessEmail.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredVendors = vendors?.filter(
+    vendor =>
+      vendor.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      vendor.subdomain.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      vendor.businessEmail.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   if (isLoading) {
@@ -87,14 +87,14 @@ export function TenantList({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Tenants</CardTitle>
+            <CardTitle>Vendors</CardTitle>
             <CardDescription>
-              Manage all tenants in your platform
+              Manage all vendors in your platform
             </CardDescription>
           </div>
-          <Button onClick={onCreateTenant}>
+          <Button onClick={onCreateVendor}>
             <Plus className="mr-2 h-4 w-4" />
-            Add Tenant
+            Add Vendor
           </Button>
         </div>
       </CardHeader>
@@ -104,7 +104,7 @@ export function TenantList({
           <div className="relative">
             <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
             <Input
-              placeholder="Search tenants..."
+              placeholder="Search vendors..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="pl-10"
@@ -126,32 +126,32 @@ export function TenantList({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredTenants && filteredTenants.length > 0 ? (
-                filteredTenants.map(tenant => (
-                  <TableRow key={tenant.id}>
+              {filteredVendors && filteredVendors.length > 0 ? (
+                filteredVendors.map(vendor => (
+                  <TableRow key={vendor.id}>
                     <TableCell className="font-medium">
                       <div>
-                        <div>{tenant.name}</div>
+                        <div>{vendor.name}</div>
                         <div className="text-muted-foreground text-xs">
-                          {tenant.businessEmail}
+                          {vendor.businessEmail}
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
                       <code className="bg-muted rounded px-2 py-1 text-xs">
-                        {tenant.subdomain}
+                        {vendor.subdomain}
                       </code>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{tenant.plan}</Badge>
+                      <Badge variant="outline">{vendor.plan}</Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge className={statusColors[tenant.status]}>
-                        {tenant.status}
+                      <Badge className={statusColors[vendor.status]}>
+                        {vendor.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground text-sm">
-                      {formatDistanceToNow(new Date(tenant.createdAt), {
+                      {formatDistanceToNow(new Date(vendor.createdAt), {
                         addSuffix: true,
                       })}
                     </TableCell>
@@ -166,16 +166,16 @@ export function TenantList({
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            onClick={() => onEditTenant(tenant)}
+                            onClick={() => onEditVendor(vendor)}
                           >
                             <Edit className="mr-2 h-4 w-4" />
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onClick={() => onToggleStatus(tenant)}
+                            onClick={() => onToggleStatus(vendor)}
                           >
-                            {tenant.status === 'ACTIVE' ||
-                            tenant.status === 'TRIAL' ? (
+                            {vendor.status === 'ACTIVE' ||
+                            vendor.status === 'TRIAL' ? (
                               <>
                                 <PowerOff className="mr-2 h-4 w-4" />
                                 Suspend
@@ -189,7 +189,7 @@ export function TenantList({
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            onClick={() => onDeleteTenant(tenant)}
+                            onClick={() => onDeleteVendor(vendor)}
                             className="text-destructive"
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -206,7 +206,7 @@ export function TenantList({
                     colSpan={6}
                     className="text-muted-foreground py-8 text-center"
                   >
-                    No tenants found
+                    No vendors found
                   </TableCell>
                 </TableRow>
               )}

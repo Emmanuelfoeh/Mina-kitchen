@@ -2,10 +2,10 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useTenantContext } from './tenant-provider';
+import { useVendorContext } from './vendor-provider';
 import { Utensils } from 'lucide-react';
 
-interface TenantLogoProps {
+interface VendorLogoProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg';
   showName?: boolean;
@@ -17,12 +17,12 @@ const sizeMap = {
   lg: { width: 48, height: 48, textSize: 'text-2xl' },
 };
 
-export function TenantLogo({
+export function VendorLogo({
   className = '',
   size = 'md',
   showName = true,
-}: TenantLogoProps) {
-  const { branding, isLoading } = useTenantContext();
+}: VendorLogoProps) {
+  const { branding, isLoading } = useVendorContext();
   const { width, height, textSize } = sizeMap[size];
 
   if (isLoading) {

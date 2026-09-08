@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
 import { BCRYPT_COST } from '@/lib/auth';
-import { getTenantFromHostname } from '@/lib/tenant';
+import { getVendorFromHostname } from '@/lib/vendor';
 import { userSchema, passwordSchema } from '@/lib/validations';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
 import { z } from 'zod';
@@ -47,22 +47,22 @@ export async function POST(request: NextRequest) {
     const { email, password, name, phone } = validatedData;
     const normalizedEmail = email.toLowerCase();
 
-    // Resolve the tenant (store) this registration is being made against.
+    // Resolve the vendor (store) this registration is being made against.
     const hostname =
-      request.headers.get('x-tenant-hostname') ||
+      request.headers.get('x-vendor-hostname') ||
       request.headers.get('host') ||
       '';
-    const tenant = await getTenantFromHostname(hostname);
+    const vendor = await getVendorFromHostname(hostname);
 
-    if (!tenant) {
+    if (!vendor) {
       return SecurityHeaders.applyHeaders(
         NextResponse.json({ error: 'Store not found' }, { status: 404 })
       );
     }
 
-    // Check if user already exists within this tenant
+    // Check if user already exists within this vendor
     const existingUser = await db.user.findFirst({
-      where: { tenantId: tenant.id, email: normalizedEmail },
+      where: { vendorId: vendor.id, email: normalizedEmail },
     });
 
     if (existingUser) {
@@ -76,14 +76,14 @@ export async function POST(request: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(password, BCRYPT_COST);
 
-    // Create user scoped to the tenant. role/isVerified are server-controlled.
+    // Create user scoped to the vendor. role/isVerified are server-controlled.
     const user = await db.user.create({
       data: {
         email: normalizedEmail,
         name,
         phone,
         passwordHash: hashedPassword,
-        tenantId: tenant.id,
+        vendorId: vendor.id,
       },
       include: {
         addresses: true,
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     const userResponse = { ...user };
     delete (userResponse as { passwordHash?: string }).passwordHash;
 
-    logger.info('auth.register', { userId: user.id, tenantId: user.tenantId });
+    logger.info('auth.register', { userId: user.id, vendorId: user.vendorId });
 
     return SecurityHeaders.applyHeaders(
       NextResponse.json({

@@ -31,11 +31,11 @@ export function slugify(text: string): string {
   return slug || FALLBACK_SLUG;
 }
 
-/** Models that carry a tenant-unique slug. */
+/** Models that carry a vendor-unique slug. */
 type SluggedModel = 'menuItem' | 'package';
 
 /**
- * Build a slug that is unique within the tenant, suffixing `-2`, `-3`, … on
+ * Build a slug that is unique within the vendor, suffixing `-2`, `-3`, … on
  * collision. `excludeId` lets a record keep its own slug when updating.
  *
  * The unique index is still the real guarantee — this only avoids the common
@@ -44,21 +44,21 @@ type SluggedModel = 'menuItem' | 'package';
 export async function generateUniqueSlug({
   model,
   name,
-  tenantId,
+  vendorId,
   excludeId,
 }: {
   model: SluggedModel;
   name: string;
-  tenantId: string;
+  vendorId: string;
   excludeId?: string;
 }): Promise<string> {
   const base = slugify(name);
 
-  // One query: every slug in this tenant that could collide with the base.
+  // One query: every slug in this vendor that could collide with the base.
   // The two delegates have distinct generic signatures, so branch rather than
   // trying to call a union of them.
   const where = {
-    tenantId,
+    vendorId,
     slug: { startsWith: base },
     ...(excludeId ? { NOT: { id: excludeId } } : {}),
   };

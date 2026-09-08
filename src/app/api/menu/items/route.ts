@@ -1,15 +1,9 @@
+import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 
-export async function GET(request: NextRequest) {
+export const GET = withVendor({}, async (request: NextRequest, { db }) => {
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
     const search = searchParams.get('search');
@@ -18,7 +12,6 @@ export async function GET(request: NextRequest) {
     // filtering is an admin concern and lives on /api/admin/menu/items — taking
     // it from the query string here let anyone read deactivated items.
     const where: Prisma.MenuItemWhereInput = {
-      tenantId,
       status: 'ACTIVE',
     };
 
@@ -95,4 +88,4 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
-}
+});

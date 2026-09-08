@@ -7,8 +7,8 @@
  * here is what stops the cart from showing one total and the server charging
  * another.
  *
- * These are platform-wide today. When they become per-tenant, the server side
- * moves into `@/lib/pricing` and the client reads them from the tenant payload
+ * These are platform-wide today. When they become per-vendor, the server side
+ * moves into `@/lib/pricing` and the client reads them from the vendor payload
  * — this file is the seam.
  */
 

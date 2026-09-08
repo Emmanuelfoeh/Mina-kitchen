@@ -1,7 +1,5 @@
+import { withVendor } from '@/lib/request-context';
 import { NextRequest } from 'next/server';
-import { requireAuth } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 import { z } from 'zod';
 
 const updateItemSchema = z.object({
@@ -11,23 +9,15 @@ const updateItemSchema = z.object({
 });
 
 // PATCH /api/cart/items/[id] - Update cart item
-export const PATCH = requireAuth(
-  async (
-    request: NextRequest,
-    user,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
+  { auth: 'required' },
+  async (request: NextRequest, { db, user: user }, context) => {
     try {
       if (!context?.params) {
         return Response.json(
           { success: false, error: 'Missing parameters' },
           { status: 400 }
         );
-      }
-
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return Response.json({ error: 'Tenant not found' }, { status: 404 });
       }
 
       const { id } = await context.params;
@@ -40,7 +30,6 @@ export const PATCH = requireAuth(
           id,
           cart: {
             userId: user.id,
-            tenantId,
           },
         },
         include: {
@@ -164,23 +153,15 @@ export const PATCH = requireAuth(
 );
 
 // DELETE /api/cart/items/[id] - Remove cart item
-export const DELETE = requireAuth(
-  async (
-    request: NextRequest,
-    user,
-    context?: { params: Promise<{ id: string }> }
-  ) => {
+export const DELETE = withVendor<{ params: Promise<{ id: string }> }>(
+  { auth: 'required' },
+  async (request: NextRequest, { db, user: user }, context) => {
     try {
       if (!context?.params) {
         return Response.json(
           { success: false, error: 'Missing parameters' },
           { status: 400 }
         );
-      }
-
-      const tenantId = await getCurrentTenantId();
-      if (!tenantId) {
-        return Response.json({ error: 'Tenant not found' }, { status: 404 });
       }
 
       const { id } = await context.params;
@@ -191,7 +172,6 @@ export const DELETE = requireAuth(
           id,
           cart: {
             userId: user.id,
-            tenantId,
           },
         },
       });

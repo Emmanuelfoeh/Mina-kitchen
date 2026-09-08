@@ -168,7 +168,7 @@ describe('POST /api/cart/items', () => {
   });
 
   it.each([
-    ['an item from another tenant', () => ({ menuItemId: f.otherTenant.id })],
+    ['an item from another vendor', () => ({ menuItemId: f.otherVendor.id })],
     ['an inactive item', () => ({ menuItemId: f.inactiveItem.id })],
   ])('rejects %s', async (_label, patch) => {
     const { status } = await add({

@@ -2,9 +2,9 @@
  * @jest-environment node
  */
 import { generateOrganizationSchema, generateWebsiteSchema } from '../metadata';
-import type { Tenant } from '@/types';
+import type { Vendor } from '@/types';
 
-function tenant(overrides: Partial<Tenant> = {}): Tenant {
+function vendor(overrides: Partial<Vendor> = {}): Vendor {
   return {
     id: 't1',
     name: 'Jollof Hub',
@@ -21,14 +21,14 @@ function tenant(overrides: Partial<Tenant> = {}): Tenant {
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
-  } as Tenant;
+  } as Vendor;
 }
 
 const BASE = 'https://jollofhub.minakitchen.ca';
 
 describe('generateOrganizationSchema', () => {
-  it('describes the tenant being served, not a hardcoded restaurant', () => {
-    const schema = generateOrganizationSchema(tenant(), BASE);
+  it('describes the vendor being served, not a hardcoded restaurant', () => {
+    const schema = generateOrganizationSchema(vendor(), BASE);
 
     expect(schema).toMatchObject({
       '@type': 'Restaurant',
@@ -40,10 +40,10 @@ describe('generateOrganizationSchema', () => {
   });
 
   it('leaks nothing from the original hardcoded restaurant', () => {
-    // Every tenant used to publish Mina's postal address, phone number and
+    // Every vendor used to publish Mina's postal address, phone number and
     // "Chef Adebayo" as its founder.
     const serialized = JSON.stringify(
-      generateOrganizationSchema(tenant(), BASE)
+      generateOrganizationSchema(vendor(), BASE)
     );
 
     // Note: the platform domain legitimately appears inside the baseUrl the
@@ -61,9 +61,9 @@ describe('generateOrganizationSchema', () => {
     }
   });
 
-  it('omits an address the tenant has not configured', () => {
+  it('omits an address the vendor has not configured', () => {
     // No address at all is correct; someone else's address is not.
-    const schema = generateOrganizationSchema(tenant(), BASE);
+    const schema = generateOrganizationSchema(vendor(), BASE);
     expect(schema).not.toHaveProperty('address');
     expect(schema).not.toHaveProperty('geo');
     expect(schema).not.toHaveProperty('sameAs');
@@ -72,7 +72,7 @@ describe('generateOrganizationSchema', () => {
 
   it('includes a configured address and hours', () => {
     const schema = generateOrganizationSchema(
-      tenant({
+      vendor({
         settings: {
           address: {
             streetAddress: '9 Market St',
@@ -96,13 +96,13 @@ describe('generateOrganizationSchema', () => {
     expect(schema.sameAs).toEqual(['https://instagram.com/jollofhub']);
   });
 
-  it('uses the tenant logo when set and omits it otherwise', () => {
-    expect(generateOrganizationSchema(tenant(), BASE)).not.toHaveProperty(
+  it('uses the vendor logo when set and omits it otherwise', () => {
+    expect(generateOrganizationSchema(vendor(), BASE)).not.toHaveProperty(
       'logo'
     );
     expect(
       generateOrganizationSchema(
-        tenant({ logo: 'https://cdn.example/logo.png' }),
+        vendor({ logo: 'https://cdn.example/logo.png' }),
         BASE
       )
     ).toMatchObject({ logo: 'https://cdn.example/logo.png' });
@@ -110,8 +110,8 @@ describe('generateOrganizationSchema', () => {
 });
 
 describe('generateWebsiteSchema', () => {
-  it('names and links the tenant', () => {
-    const schema = generateWebsiteSchema(tenant(), BASE);
+  it('names and links the vendor', () => {
+    const schema = generateWebsiteSchema(vendor(), BASE);
     expect(schema).toMatchObject({
       '@type': 'WebSite',
       name: 'Jollof Hub',
@@ -119,8 +119,8 @@ describe('generateWebsiteSchema', () => {
     });
   });
 
-  it('points search at the tenant’s own host', () => {
-    const schema = generateWebsiteSchema(tenant(), BASE) as {
+  it('points search at the vendor’s own host', () => {
+    const schema = generateWebsiteSchema(vendor(), BASE) as {
       potentialAction: { target: { urlTemplate: string } };
     };
     expect(schema.potentialAction.target.urlTemplate).toBe(

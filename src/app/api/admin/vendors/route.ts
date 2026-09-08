@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { requireSuperAdmin } from '@/lib/auth';
+import { AuditAction, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { z } from 'zod';
 import {
@@ -11,7 +12,7 @@ import {
 
 /**
  * Subdomains the platform needs for itself, or that would break mail and TLS
- * for the apex domain if a tenant claimed them.
+ * for the apex domain if a vendor claimed them.
  */
 const RESERVED_SUBDOMAINS = new Set([
   'www',
@@ -52,7 +53,7 @@ const hexColor = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a hex colour like #FF6B35');
 
-const tenantSchema = z.object({
+const vendorSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   subdomain: z
     .string()
@@ -92,7 +93,7 @@ const tenantSchema = z.object({
   settings: z.record(z.string(), z.any()).default({}),
 });
 
-// GET /api/admin/tenants - List all tenants (Super Admin only)
+// GET /api/admin/vendors - List all vendors (Super Admin only)
 export const GET = requireSuperAdmin(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
@@ -103,7 +104,7 @@ export const GET = requireSuperAdmin(async (request: NextRequest) => {
     const plan = searchParams.get('plan') || '';
 
     // Build where clause
-    const where: Prisma.TenantWhereInput = {};
+    const where: Prisma.VendorWhereInput = {};
 
     if (search) {
       where.OR = [
@@ -114,15 +115,15 @@ export const GET = requireSuperAdmin(async (request: NextRequest) => {
     }
 
     if (status && status !== 'all') {
-      where.status = status as Prisma.TenantWhereInput['status'];
+      where.status = status as Prisma.VendorWhereInput['status'];
     }
 
     if (plan && plan !== 'all') {
-      where.plan = plan as Prisma.TenantWhereInput['plan'];
+      where.plan = plan as Prisma.VendorWhereInput['plan'];
     }
 
-    const [tenants, totalCount] = await Promise.all([
-      db.tenant.findMany({
+    const [vendors, totalCount] = await Promise.all([
+      db.vendor.findMany({
         where,
         skip,
         take: limit,
@@ -137,40 +138,40 @@ export const GET = requireSuperAdmin(async (request: NextRequest) => {
           },
         },
       }),
-      db.tenant.count({ where }),
+      db.vendor.count({ where }),
     ]);
 
     return NextResponse.json({
       success: true,
       data: {
-        tenants: tenants.map(tenant => ({
-          ...tenant,
-          settings: safeJsonParse(tenant.settings, {}),
+        vendors: vendors.map(vendor => ({
+          ...vendor,
+          settings: safeJsonParse(vendor.settings, {}),
         })),
         pagination: paginationMeta(pagination, totalCount),
       },
     });
   } catch (error) {
-    console.error('Get tenants error:', error);
+    console.error('Get vendors error:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch tenants' },
+      { error: 'Failed to fetch vendors' },
       { status: 500 }
     );
   }
 });
 
-// POST /api/admin/tenants - Create new tenant (Super Admin only)
-export const POST = requireSuperAdmin(async (request: NextRequest) => {
+// POST /api/admin/vendors - Create new vendor (Super Admin only)
+export const POST = requireSuperAdmin(async (request: NextRequest, actor) => {
   try {
     const body = await request.json();
-    const validatedData = tenantSchema.parse(body);
+    const validatedData = vendorSchema.parse(body);
 
     // Check if subdomain already exists
-    const existingTenant = await db.tenant.findUnique({
+    const existingVendor = await db.vendor.findUnique({
       where: { subdomain: validatedData.subdomain },
     });
 
-    if (existingTenant) {
+    if (existingVendor) {
       return NextResponse.json(
         { error: 'Subdomain already exists' },
         { status: 400 }
@@ -179,7 +180,7 @@ export const POST = requireSuperAdmin(async (request: NextRequest) => {
 
     // Check custom domain if provided
     if (validatedData.customDomain) {
-      const existingDomain = await db.tenant.findUnique({
+      const existingDomain = await db.vendor.findUnique({
         where: { customDomain: validatedData.customDomain },
       });
 
@@ -197,8 +198,8 @@ export const POST = requireSuperAdmin(async (request: NextRequest) => {
         ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
         : undefined;
 
-    // Create tenant
-    const tenant = await db.tenant.create({
+    // Create vendor
+    const vendor = await db.vendor.create({
       data: {
         ...validatedData,
         customDomain: validatedData.customDomain || null,
@@ -209,13 +210,29 @@ export const POST = requireSuperAdmin(async (request: NextRequest) => {
       },
     });
 
+    await recordAudit({
+      action: AuditAction.VendorCreated,
+      actor,
+      request,
+      vendor: { id: vendor.id, subdomain: vendor.subdomain },
+      target: { type: 'Vendor', id: vendor.id, label: vendor.name },
+      after: {
+        name: vendor.name,
+        subdomain: vendor.subdomain,
+        customDomain: vendor.customDomain,
+        plan: vendor.plan,
+        status: vendor.status,
+        businessEmail: vendor.businessEmail,
+      },
+    });
+
     return NextResponse.json({
       success: true,
       data: {
-        ...tenant,
-        settings: safeJsonParse(tenant.settings, {}),
+        ...vendor,
+        settings: safeJsonParse(vendor.settings, {}),
       },
-      message: 'Tenant created successfully',
+      message: 'Vendor created successfully',
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -225,9 +242,9 @@ export const POST = requireSuperAdmin(async (request: NextRequest) => {
       );
     }
 
-    console.error('Create tenant error:', error);
+    console.error('Create vendor error:', error);
     return NextResponse.json(
-      { error: 'Failed to create tenant' },
+      { error: 'Failed to create vendor' },
       { status: 500 }
     );
   }

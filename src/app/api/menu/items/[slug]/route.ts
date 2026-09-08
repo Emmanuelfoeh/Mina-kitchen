@@ -1,14 +1,8 @@
+import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 
-export async function GET(request: NextRequest) {
+export const GET = withVendor({}, async (request: NextRequest, { db }) => {
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
     // Extract slug from URL pathname
     const url = new URL(request.url);
     const pathSegments = url.pathname.split('/');
@@ -25,7 +19,7 @@ export async function GET(request: NextRequest) {
     // fallback for links minted before slugs were stored — remove it once
     // those have aged out of search indexes and bookmarks.
     let menuItem = await db.menuItem.findFirst({
-      where: { tenantId, slug },
+      where: { slug },
       include: {
         category: true,
         customizations: {
@@ -39,7 +33,6 @@ export async function GET(request: NextRequest) {
     if (!menuItem) {
       menuItem = await db.menuItem.findFirst({
         where: {
-          tenantId,
           name: { equals: slug.replace(/-/g, ' '), mode: 'insensitive' },
         },
         include: {
@@ -89,4 +82,4 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
-}
+});

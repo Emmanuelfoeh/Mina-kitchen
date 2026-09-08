@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { z } from 'zod';
 
 import { SecurityMiddleware } from '@/lib/security';
-import { getCurrentTenant } from '@/lib/tenant-context';
+import { getCurrentVendor } from '@/lib/vendor-context';
 
 /**
  * Analytics event collection.
@@ -116,17 +116,17 @@ async function forwardEvent(event: AnalyticsEvent): Promise<void> {
 /**
  * CORS preflight.
  *
- * Scoped to the requesting tenant's own origin. The previous handler answered
+ * Scoped to the requesting vendor's own origin. The previous handler answered
  * `Access-Control-Allow-Origin: *`, advertising the endpoint to any site.
  */
 export async function OPTIONS(request: NextRequest) {
   const origin = request.headers.get('origin');
-  const tenant = await getCurrentTenant();
+  const vendor = await getCurrentVendor();
 
   const allowed =
     origin &&
-    tenant &&
-    isTenantOrigin(origin, tenant.subdomain, tenant.customDomain);
+    vendor &&
+    isVendorOrigin(origin, vendor.subdomain, vendor.customDomain);
 
   return new NextResponse(null, {
     status: 204,
@@ -142,7 +142,7 @@ export async function OPTIONS(request: NextRequest) {
   });
 }
 
-function isTenantOrigin(
+function isVendorOrigin(
   origin: string,
   subdomain: string,
   customDomain?: string

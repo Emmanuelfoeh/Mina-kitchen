@@ -1,8 +1,8 @@
 import type { MetadataRoute } from 'next';
-import { getRequestBaseUrl } from '@/lib/tenant-metadata';
+import { getRequestBaseUrl } from '@/lib/vendor-metadata';
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  // Per-tenant: the sitemap reference must point at the requesting tenant's
+  // Per-vendor: the sitemap reference must point at the requesting vendor's
   // own host, not a single hardcoded domain.
   const baseUrl = await getRequestBaseUrl();
 

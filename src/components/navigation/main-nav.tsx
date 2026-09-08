@@ -11,7 +11,7 @@ import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { usePathname, useRouter } from 'next/navigation';
 import { announceToScreenReader } from '@/lib/accessibility';
-import { TenantLogo } from '@/components/tenant/tenant-logo';
+import { VendorLogo } from '@/components/vendor/vendor-logo';
 
 export function MainNav() {
   const { getTotalItems, toggleCart } = useCartSafe();
@@ -56,7 +56,7 @@ export function MainNav() {
 
   return (
     <ResponsiveNav
-      brand={<TenantLogo size="md" showName={true} />}
+      brand={<VendorLogo size="md" showName={true} />}
       actions={
         <div className="flex items-center space-x-4">
           {/* Cart Button */}

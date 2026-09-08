@@ -1,22 +1,15 @@
+import { withVendor } from '@/lib/request-context';
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
-import { db } from '@/lib/db';
-import { getCurrentTenantId } from '@/lib/tenant-context';
 
 // GET /api/admin/packages/stats - Get package statistics
-export const GET = requireAdmin(async () => {
+export const GET = withVendor({ role: 'ADMIN' }, async (_request, { db }) => {
   try {
-    const tenantId = await getCurrentTenantId();
-    if (!tenantId) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
-    }
-
     const [totalPackages, activePackages, packagePrices] = await Promise.all([
-      db.package.count({ where: { tenantId } }),
-      db.package.count({ where: { tenantId, isActive: true } }),
+      db.package.count({ where: {} }),
+      db.package.count({ where: { isActive: true } }),
       db.package.findMany({
         select: { price: true },
-        where: { tenantId, isActive: true },
+        where: { isActive: true },
       }),
     ]);
 

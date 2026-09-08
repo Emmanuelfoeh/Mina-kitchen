@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSuperAdmin } from '@/lib/auth';
+import { AuditAction, changedFields, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { z } from 'zod';
 import { safeJsonParse } from '@/lib/query-params';
@@ -9,7 +10,7 @@ const hexColor = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a hex colour like #FF6B35');
 
-const tenantUpdateSchema = z.object({
+const vendorUpdateSchema = z.object({
   name: z.string().min(1).optional(),
   customDomain: z
     .string()
@@ -21,7 +22,7 @@ const tenantUpdateSchema = z.object({
   logo: z.string().optional(),
   // Hex only: these are written into CSS custom properties, so an arbitrary
   // string could inject declarations, and a malformed one silently breaks the
-  // tenant's theme with no error.
+  // vendor's theme with no error.
   primaryColor: hexColor.optional(),
   secondaryColor: hexColor.optional(),
   accentColor: hexColor.optional(),
@@ -34,7 +35,7 @@ const tenantUpdateSchema = z.object({
   settings: z.record(z.string(), z.any()).optional(),
 });
 
-// GET /api/admin/tenants/[id] - Get single tenant
+// GET /api/admin/vendors/[id] - Get single vendor
 export const GET = requireSuperAdmin(
   async (
     request: NextRequest,
@@ -44,14 +45,14 @@ export const GET = requireSuperAdmin(
     try {
       if (!context?.params) {
         return NextResponse.json(
-          { error: 'Tenant ID is required' },
+          { error: 'Vendor ID is required' },
           { status: 400 }
         );
       }
 
       const { id } = await context.params;
 
-      const tenant = await db.tenant.findUnique({
+      const vendor = await db.vendor.findUnique({
         where: { id },
         include: {
           _count: {
@@ -66,9 +67,9 @@ export const GET = requireSuperAdmin(
         },
       });
 
-      if (!tenant) {
+      if (!vendor) {
         return NextResponse.json(
-          { error: 'Tenant not found' },
+          { error: 'Vendor not found' },
           { status: 404 }
         );
       }
@@ -76,47 +77,47 @@ export const GET = requireSuperAdmin(
       return NextResponse.json({
         success: true,
         data: {
-          ...tenant,
-          settings: safeJsonParse(tenant.settings, {}),
+          ...vendor,
+          settings: safeJsonParse(vendor.settings, {}),
         },
       });
     } catch (error) {
-      console.error('Get tenant error:', error);
+      console.error('Get vendor error:', error);
       return NextResponse.json(
-        { error: 'Failed to fetch tenant' },
+        { error: 'Failed to fetch vendor' },
         { status: 500 }
       );
     }
   }
 );
 
-// PATCH /api/admin/tenants/[id] - Update tenant
+// PATCH /api/admin/vendors/[id] - Update vendor
 export const PATCH = requireSuperAdmin(
   async (
     request: NextRequest,
-    user,
+    actor,
     context?: { params: Promise<{ id: string }> }
   ) => {
     try {
       if (!context?.params) {
         return NextResponse.json(
-          { error: 'Tenant ID is required' },
+          { error: 'Vendor ID is required' },
           { status: 400 }
         );
       }
 
       const { id } = await context.params;
       const body = await request.json();
-      const validatedData = tenantUpdateSchema.parse(body);
+      const validatedData = vendorUpdateSchema.parse(body);
 
-      // Check if tenant exists
-      const existingTenant = await db.tenant.findUnique({
+      // Check if vendor exists
+      const existingVendor = await db.vendor.findUnique({
         where: { id },
       });
 
-      if (!existingTenant) {
+      if (!existingVendor) {
         return NextResponse.json(
-          { error: 'Tenant not found' },
+          { error: 'Vendor not found' },
           { status: 404 }
         );
       }
@@ -124,9 +125,9 @@ export const PATCH = requireSuperAdmin(
       // Check custom domain uniqueness if being updated
       if (
         validatedData.customDomain &&
-        validatedData.customDomain !== existingTenant.customDomain
+        validatedData.customDomain !== existingVendor.customDomain
       ) {
-        const existingDomain = await db.tenant.findUnique({
+        const existingDomain = await db.vendor.findUnique({
           where: { customDomain: validatedData.customDomain },
         });
 
@@ -138,8 +139,8 @@ export const PATCH = requireSuperAdmin(
         }
       }
 
-      // Update tenant
-      const updatedTenant = await db.tenant.update({
+      // Update vendor
+      const updatedVendor = await db.vendor.update({
         where: { id },
         data: {
           ...(validatedData.name && { name: validatedData.name }),
@@ -178,13 +179,42 @@ export const PATCH = requireSuperAdmin(
         },
       });
 
+      // A plan or status change is the entry an operator will go looking for
+      // later, so it gets its own action name rather than hiding inside a
+      // generic `vendor.updated` alongside a colour change.
+      const action =
+        validatedData.status && validatedData.status !== existingVendor.status
+          ? AuditAction.VendorStatusChanged
+          : validatedData.plan && validatedData.plan !== existingVendor.plan
+            ? AuditAction.VendorPlanChanged
+            : AuditAction.VendorUpdated;
+
+      const diff = changedFields(
+        existingVendor as unknown as Record<string, unknown>,
+        updatedVendor as unknown as Record<string, unknown>
+      );
+
+      await recordAudit({
+        action,
+        actor,
+        request,
+        vendor: { id: updatedVendor.id, subdomain: updatedVendor.subdomain },
+        target: {
+          type: 'Vendor',
+          id: updatedVendor.id,
+          label: updatedVendor.name,
+        },
+        before: diff.before,
+        after: diff.after,
+      });
+
       return NextResponse.json({
         success: true,
         data: {
-          ...updatedTenant,
-          settings: safeJsonParse(updatedTenant.settings, {}),
+          ...updatedVendor,
+          settings: safeJsonParse(updatedVendor.settings, {}),
         },
-        message: 'Tenant updated successfully',
+        message: 'Vendor updated successfully',
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -194,64 +224,91 @@ export const PATCH = requireSuperAdmin(
         );
       }
 
-      console.error('Update tenant error:', error);
+      console.error('Update vendor error:', error);
       return NextResponse.json(
-        { error: 'Failed to update tenant' },
+        { error: 'Failed to update vendor' },
         { status: 500 }
       );
     }
   }
 );
 
-// DELETE /api/admin/tenants/[id] - Delete tenant
+// DELETE /api/admin/vendors/[id] - Delete vendor
 export const DELETE = requireSuperAdmin(
   async (
     request: NextRequest,
-    user,
+    actor,
     context?: { params: Promise<{ id: string }> }
   ) => {
     try {
       if (!context?.params) {
         return NextResponse.json(
-          { error: 'Tenant ID is required' },
+          { error: 'Vendor ID is required' },
           { status: 400 }
         );
       }
 
       const { id } = await context.params;
 
-      // Prevent deleting default tenant
-      const tenant = await db.tenant.findUnique({
+      // Prevent deleting default vendor
+      const vendor = await db.vendor.findUnique({
         where: { id },
       });
 
-      if (!tenant) {
+      if (!vendor) {
         return NextResponse.json(
-          { error: 'Tenant not found' },
+          { error: 'Vendor not found' },
           { status: 404 }
         );
       }
 
-      if (tenant.subdomain === 'default') {
+      if (vendor.subdomain === 'default') {
         return NextResponse.json(
-          { error: 'Cannot delete the default tenant' },
+          { error: 'Cannot delete the default vendor' },
           { status: 400 }
         );
       }
 
-      // Delete tenant (cascades to all related entities)
-      await db.tenant.delete({
+      // Counted before the delete, because after it there is nothing left to
+      // count: the cascade takes every user, order and menu item with it. An
+      // entry saying only "a vendor was deleted" would not tell anyone how
+      // much went with it.
+      const scale = await db.vendor.findUnique({
         where: { id },
+        select: {
+          _count: { select: { users: true, orders: true, menuItems: true } },
+        },
+      });
+
+      await db.vendor.delete({
+        where: { id },
+      });
+
+      await recordAudit({
+        action: AuditAction.VendorDeleted,
+        actor,
+        request,
+        vendor: { id: vendor.id, subdomain: vendor.subdomain },
+        target: { type: 'Vendor', id: vendor.id, label: vendor.name },
+        before: {
+          name: vendor.name,
+          subdomain: vendor.subdomain,
+          customDomain: vendor.customDomain,
+          plan: vendor.plan,
+          status: vendor.status,
+          businessEmail: vendor.businessEmail,
+          cascaded: scale?._count,
+        },
       });
 
       return NextResponse.json({
         success: true,
-        message: 'Tenant deleted successfully',
+        message: 'Vendor deleted successfully',
       });
     } catch (error) {
-      console.error('Delete tenant error:', error);
+      console.error('Delete vendor error:', error);
       return NextResponse.json(
-        { error: 'Failed to delete tenant' },
+        { error: 'Failed to delete vendor' },
         { status: 500 }
       );
     }
