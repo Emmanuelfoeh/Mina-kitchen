@@ -496,3 +496,42 @@ On Vercel, add to `vercel.json`:
 No card details, at any point. The vendor is sent to Paystack to pay and comes
 back; this system stores only opaque provider identifiers (`customer_code`,
 `subscription_code`) and the amounts Paystack reports having charged.
+
+## The platform plane
+
+The platform operator's console lives on its own host, separate from every
+vendor domain. Set:
+
+```
+PLATFORM_ADMIN_HOST=admin.yourplatform.com
+```
+
+Point that hostname at the same deployment. It then serves `/platform/*` and
+`/api/platform/*` **and nothing else** — a storefront or a vendor admin does
+not merely fail authorization there, it does not exist. Correspondingly, the
+platform plane 404s on any vendor host, whoever is holding the session.
+
+Leaving `PLATFORM_ADMIN_HOST` unset in production makes the platform plane
+unreachable rather than open. That is deliberate: being misconfigured should
+close a door, not leave one ajar.
+
+In development, `admin.localhost:3000` works without any configuration.
+
+### Bootstrapping
+
+```
+pnpm platform-admin:create you@example.com
+```
+
+Then sign in at `https://admin.yourplatform.com/platform/login`.
+
+### Custom domains
+
+A vendor claims a domain in their own settings, adds the TXT record shown, and
+clicks verify. It appears in `/platform/domains` as VERIFIED. **Activating it
+is what starts routing traffic**, and the server re-checks DNS at that moment
+— a domain verified last week may have changed hands since.
+
+You still need to point the domain at this deployment and provision TLS with
+your host (Vercel: add it as a domain on the project). Activation sets
+`Vendor.customDomain`, which is what the middleware resolves.

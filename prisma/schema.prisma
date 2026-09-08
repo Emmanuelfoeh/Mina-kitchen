@@ -99,6 +99,7 @@ model Vendor {
   invitations    VendorInvitation[]
   usageCounters  UsageCounter[]
   invoices       Invoice[]
+  domains        DomainVerification[]
 
   @@map("vendors")
 }
@@ -633,6 +634,62 @@ model BillingEvent {
   @@map("billing_events")
 }
 
+/// A custom domain a vendor has claimed, and whether they have proved it.
+///
+/// `Vendor.customDomain` is what middleware resolves, and it is only ever set
+/// from a row here that reached ACTIVE. That ordering is the whole point:
+/// until this existed, the custom domain was a free-text field, so a vendor
+/// could type a domain they did not own. On a platform with real traffic that
+/// is a hijacking vector — claim `competitor.com`, and every request Cloudflare
+/// sends us for it resolves to your storefront.
+///
+/// PENDING → VERIFIED → ACTIVE, with FAILED as a recoverable dead end.
+model DomainVerification {
+  id String @id @default(cuid())
+
+  /// Globally unique: two vendors cannot both be claiming the same hostname,
+  /// even before either has proved it.
+  domain String @unique
+
+  /// The value the vendor puts in a TXT record. Random per claim, so proving
+  /// ownership once does not let anyone re-use the proof elsewhere.
+  txtToken String
+
+  status DomainStatus @default(PENDING)
+
+  /// When the TXT record was last seen.
+  verifiedAt  DateTime?
+  /// When the platform switched traffic on.
+  activatedAt DateTime?
+
+  lastCheckedAt DateTime?
+  /// Why the last check failed, shown to the vendor so they can fix it.
+  lastError     String?
+  /// Rate-limits DNS lookups against someone hammering the verify button.
+  checkCount    Int       @default(0)
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([vendorId, createdAt])
+  @@index([status, createdAt])
+  @@map("domain_verifications")
+}
+
+enum DomainStatus {
+  /// Claimed. The TXT record has not been seen yet.
+  PENDING
+  /// Ownership proved. Not yet serving traffic.
+  VERIFIED
+  /// Serving. This is the only state that puts the domain on the vendor.
+  ACTIVE
+  /// Checked and rejected. The vendor can fix the record and try again.
+  FAILED
+}
+
 /// Append-only record of every privileged action.
 ///
 /// Deliberately NOT a foreign key to `Vendor` or `User`. The log's whole
@@ -652,8 +709,12 @@ model AuditLog {
   actorRole  UserRole?
 
   /// True when a platform admin was acting as the vendor. `actorId` remains
-  /// the real person, never the account being impersonated.
+  /// the real person, never the account being impersonated — that is the whole
+  /// reason "view as vendor" is safe to offer.
   impersonating Boolean @default(false)
+
+  /// Who the actor was acting *as*, when impersonating. Null otherwise.
+  impersonatedUserId String?
 
   /// Dotted action name, e.g. 'vendor.suspended', 'vendor.plan_changed'.
   action      String

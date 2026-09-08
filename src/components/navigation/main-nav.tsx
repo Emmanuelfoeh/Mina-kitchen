@@ -82,19 +82,6 @@ export function MainNav() {
           {/* User Menu */}
           {isAuthenticated ? (
             <div className="flex items-center space-x-2">
-              {/* Super Admin Button - Only show for super admin users */}
-              {user?.role === 'PLATFORM_ADMIN' && (
-                <Button variant="default" size="sm" asChild>
-                  <Link
-                    href="/admin/super-admin"
-                    className="flex items-center gap-2"
-                  >
-                    <Settings className="h-4 w-4" />
-                    <span className="hidden sm:inline">Super Admin</span>
-                  </Link>
-                </Button>
-              )}
-
               {/* Admin Button - Show for admin and super admin users */}
               {(user?.role === 'VENDOR_OWNER' ||
                 user?.role === 'PLATFORM_ADMIN') && (

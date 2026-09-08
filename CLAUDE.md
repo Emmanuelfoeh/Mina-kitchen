@@ -114,6 +114,16 @@ Email verification (`src/lib/email-verification.ts`) is also wired into `/api/au
 - **Counting**: menu items, packages and staff are counted from the source — small, bounded, indexed, and a cached number that drifts would lock a paying vendor out. Only `ordersPerMonth` uses `UsageCounter`, because that one grows without bound. Its increment happens **inside the order transaction** (`recordUsage(tx, …)`), so a rolled-back checkout cannot spend the allowance. `pnpm usage:recompute [vendorId]` repairs drift.
 - The client gate (`useVendorFeature`, `FeatureGate`) stays, but only as presentation. Nothing about it is a control.
 
+### The platform plane
+
+The operator and the vendors are **separate hosts**, not separate sections. `PLATFORM_ADMIN_HOST` (e.g. `admin.minakitchen.ca`; `admin.localhost` in dev) serves `/platform/*` and `/api/platform/*` and nothing else; on a vendor host those paths 404 whoever holds the session. `src/lib/platform-host.ts` is the boundary and is Edge-safe. Unset in production means the platform plane is unreachable — the safe way to be misconfigured.
+
+Cross-vendor endpoints stay on `requirePlatformAdmin` + the unscoped `db`. There are deliberately **no links** between the planes; a relative href would 404 and a cross-host one would put them back in one navigation.
+
+- **Custom domains** (`src/lib/domains.ts`, `DomainVerification`): claim → TXT record → verify → _platform_ activates. `Vendor.customDomain` — what middleware resolves — is only ever written by activation, which **re-checks DNS immediately beforehand**. Before this, the field was free text, so a vendor could claim a domain they did not own.
+- **Impersonation** (`src/lib/impersonation.ts`): a separate 30-minute cookie, never replacing the admin's own session. `getAuthUser` resolves the vendor's user so ordinary handlers need no special case, but carries the real actor — so every audit row names the platform admin, not the vendor. **Read-only unless `write: true` was asked for**; `withVendor` blocks unsafe methods otherwise. A reason is required and recorded.
+- **Audit viewer** at `/platform/audit`. The log has been written to since Phase 1; a record nobody can read answers no questions.
+
 ### Billing
 
 Provider-agnostic by construction. `src/lib/billing/provider.ts` is the seam; `paystack.ts` implements it over plain REST (no SDK — Paystack is JSON over HTTPS with an HMAC-signed webhook, and a dependency there would only add supply-chain surface to the part that moves money). `fake.ts` implements the same contract, so the whole pipeline is tested end to end without an account, a key or a network.

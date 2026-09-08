@@ -3,6 +3,11 @@ import type { NextRequest } from 'next/server';
 import { jwtVerify, type JWTPayload } from 'jose';
 
 import { isVendorAdminRole } from '@/lib/permissions';
+import {
+  isPlatformHost,
+  isPlatformPath,
+  platformHostAllows,
+} from '@/lib/platform-host';
 
 /**
  * Edge-safe JWT verification for coarse, page-level route gating.
@@ -41,6 +46,40 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // The platform plane lives on its own host, and the two never share a URL
+  // space. On `admin.` the vendor product does not exist; on a vendor host the
+  // platform product does not exist. Enforced here rather than by
+  // authorization alone, so a leaked platform-admin session on a vendor's
+  // domain still cannot reach anything.
+  const onPlatformHost = isPlatformHost(hostname);
+
+  if (onPlatformHost) {
+    if (!platformHostAllows(pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/platform';
+      return NextResponse.redirect(url);
+    }
+
+    if (isPlatformPath(pathname) && pathname !== '/platform/login') {
+      const token = request.cookies.get('auth-token')?.value;
+      const payload = token ? await verifyToken(token) : null;
+
+      if (payload?.role !== 'PLATFORM_ADMIN') {
+        const url = request.nextUrl.clone();
+        url.pathname = '/platform/login';
+        url.searchParams.set('redirect', pathname);
+        return NextResponse.redirect(url);
+      }
+    }
+  } else if (
+    isPlatformPath(pathname) ||
+    pathname.startsWith('/api/platform/')
+  ) {
+    // The platform plane is not reachable from a vendor's domain, whoever is
+    // holding the session.
+    return new NextResponse('Not found', { status: 404 });
+  }
+
   // Extract subdomain or detect custom domain
   const host = hostname.split(':')[0];
   let subdomain = 'default';
@@ -57,28 +96,23 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Server-side gate for the admin area. The admin login page is exempt so an
-  // unauthenticated user can reach it. Everything else under /admin requires a
-  // token for a role that belongs in the vendor admin at all; /admin/super-admin
-  // requires PLATFORM_ADMIN. This is deliberately coarse — which *parts* of the
-  // admin a role may use is decided per capability in the API layer, not here,
-  // because middleware runs on the Edge and must not query the database.
-  if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
+  // Server-side gate for the vendor admin. The login page is exempt so an
+  // unauthenticated user can reach it. This is deliberately coarse — which
+  // *parts* of the admin a role may use is decided per capability in the API
+  // layer, not here, because middleware runs on the Edge and must not query
+  // the database.
+  if (
+    !onPlatformHost &&
+    pathname.startsWith('/admin') &&
+    pathname !== '/admin/login'
+  ) {
     const token = request.cookies.get('auth-token')?.value;
     const payload = token ? await verifyToken(token) : null;
-    const role = payload?.role as string | undefined;
-    const isAdmin = isVendorAdminRole(role ?? null);
 
-    if (!isAdmin) {
+    if (!isVendorAdminRole((payload?.role as string | undefined) ?? null)) {
       const url = request.nextUrl.clone();
       url.pathname = '/admin/login';
       url.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(url);
-    }
-
-    if (pathname.startsWith('/admin/super-admin') && role !== 'PLATFORM_ADMIN') {
-      const url = request.nextUrl.clone();
-      url.pathname = '/admin';
       return NextResponse.redirect(url);
     }
   }
@@ -87,6 +121,7 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-vendor-subdomain', subdomain);
   requestHeaders.set('x-vendor-hostname', hostname);
+  if (onPlatformHost) requestHeaders.set('x-platform-host', '1');
 
   // A fresh nonce per response, read by the layout so its inline scripts are
   // the only ones the browser will execute.

@@ -9,11 +9,9 @@ import {
   Users,
   LogOut,
   Package,
-  Building2,
   Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useUserStore } from '@/stores/user-store';
 
 const sidebarItems = [
   {
@@ -57,22 +55,11 @@ const sidebarItems = [
 export function AdminSidebar({ className }: { className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useUserStore();
 
-  // Platform-level management, shown only to a super admin. The real guard is
-  // in middleware, which blocks /admin/super-admin for anyone else — this just
-  // stops the link appearing where it would only lead to a redirect.
-  const items =
-    user?.role === 'PLATFORM_ADMIN'
-      ? [
-          ...sidebarItems,
-          {
-            title: 'Platform',
-            href: '/admin/super-admin',
-            icon: Building2,
-          },
-        ]
-      : sidebarItems;
+  // No link to the platform plane. It lives on its own host now, so a relative
+  // href from here would 404 — and a cross-host link would put the two planes
+  // back in one navigation, which is the confusion the split removed.
+  const items = sidebarItems;
 
   const handleLogout = () => {
     // Clear admin token

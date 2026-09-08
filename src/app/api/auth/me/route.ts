@@ -40,7 +40,20 @@ export async function GET(request: NextRequest) {
     }
 
     // `data` is the user itself — the client store reads `result.data` directly.
-    return NextResponse.json({ success: true, data: user });
+    // `impersonation` sits beside it rather than inside: it describes the
+    // *session*, not the person, and the banner is the only thing that reads
+    // it. Never includes anything that would let the vendor's own UI act on
+    // the platform admin's behalf.
+    return NextResponse.json({
+      success: true,
+      data: user,
+      impersonation: authUser.impersonation
+        ? {
+            actorEmail: authUser.impersonation.actorEmail,
+            write: authUser.impersonation.write,
+          }
+        : null,
+    });
   } catch (error) {
     console.error('Auth me error:', error);
     return NextResponse.json(

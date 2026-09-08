@@ -20,9 +20,6 @@ import type { VendorPlan } from '@prisma/client';
  * the vendor's bank statement, and the bank would be right.
  */
 
-/** Minor units — kobo, pesewas, cents. Never a float. */
-export type Subunits = number;
-
 export interface BillingCustomer {
   customerId: string;
 }
@@ -37,7 +34,8 @@ export interface CheckoutSession {
 export interface ProviderPlan {
   planCode: string;
   name: string;
-  amount: Subunits;
+  /** Minor units — kobo, pesewas, cents. Never a float. */
+  amount: number;
   currency: string;
   interval: string;
 }
@@ -76,7 +74,8 @@ export interface NormalisedEvent {
   emailToken?: string;
   reference?: string;
   invoiceId?: string;
-  amount?: Subunits;
+  /** Minor units — kobo, pesewas, cents. Never a float. */
+  amount?: number;
   currency?: string;
   paidAt?: Date;
   periodStart?: Date;
@@ -142,7 +141,8 @@ export interface BillingProvider {
    */
   verifyTransaction(reference: string): Promise<{
     status: 'success' | 'failed' | 'pending';
-    amount: Subunits;
+    /** Minor units — kobo, pesewas, cents. Never a float. */
+    amount: number;
     currency: string;
     paidAt?: Date;
   } | null>;

@@ -68,6 +68,13 @@ function money(amount: number, currency: string): string {
   }
 }
 
+const INVOICE_TONE: Record<Invoice['status'], string> = {
+  PAID: 'text-green-700',
+  FAILED: 'text-red-600',
+  PENDING: 'text-gray-500',
+  REFUNDED: 'text-gray-500',
+};
+
 const day = (value: string | null) =>
   value ? new Date(value).toLocaleDateString() : null;
 
@@ -254,15 +261,7 @@ export function BillingPanel() {
                   <span className="font-medium text-gray-900">
                     {money(invoice.amount, invoice.currency)}
                   </span>
-                  <span
-                    className={
-                      invoice.status === 'PAID'
-                        ? 'text-green-700'
-                        : invoice.status === 'FAILED'
-                          ? 'text-red-600'
-                          : 'text-gray-500'
-                    }
-                  >
+                  <span className={INVOICE_TONE[invoice.status]}>
                     {invoice.status.toLowerCase()}
                   </span>
                 </li>

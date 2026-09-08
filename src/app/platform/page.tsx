@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { Vendor } from '@/types';
-import { VendorStatistics } from '@/components/admin/super-admin/vendor-statistics';
-import { VendorList } from '@/components/admin/super-admin/vendor-list';
-import { VendorFormDialog } from '@/components/admin/super-admin/vendor-form-dialog';
-import { DeleteVendorDialog } from '@/components/admin/super-admin/delete-vendor-dialog';
-import { ToggleStatusDialog } from '@/components/admin/super-admin/toggle-status-dialog';
+import { VendorStatistics } from '@/components/platform/vendor-statistics';
+import { VendorList } from '@/components/platform/vendor-list';
+import { VendorFormDialog } from '@/components/platform/vendor-form-dialog';
+import { DeleteVendorDialog } from '@/components/platform/delete-vendor-dialog';
+import { ToggleStatusDialog } from '@/components/platform/toggle-status-dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -26,7 +26,7 @@ export default function SuperAdminPage() {
   // Protection: Only PLATFORM_ADMIN can access
   useEffect(() => {
     if (!isAuthenticated) {
-      router.push('/auth/login?callbackUrl=/admin/super-admin');
+      router.push('/platform/login?redirect=/platform');
       return;
     }
     if (user?.role !== 'PLATFORM_ADMIN') {

@@ -55,6 +55,14 @@ export const AuditAction = {
   BillingPaymentFailed: 'billing.payment_failed',
   BillingTrialExpired: 'billing.trial_expired',
   BillingGraceExpired: 'billing.grace_expired',
+
+  DomainClaimed: 'domain.claimed',
+  DomainVerified: 'domain.verified',
+  DomainActivated: 'domain.activated',
+  DomainRemoved: 'domain.removed',
+
+  ImpersonationStarted: 'impersonation.started',
+  ImpersonationStopped: 'impersonation.stopped',
 } as const;
 
 export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];
@@ -68,6 +76,8 @@ export interface AuditActor {
    * real person — never the account being impersonated.
    */
   impersonating?: boolean;
+  /** Whose view was being borrowed. Only meaningful with `impersonating`. */
+  impersonatedUserId?: string | null;
 }
 
 export interface AuditTarget {
@@ -204,6 +214,7 @@ export async function recordAudit(entry: AuditEntryInput): Promise<void> {
     actorEmail: entry.actor?.email ?? null,
     actorRole: entry.actor?.role ?? null,
     impersonating: entry.actor?.impersonating ?? false,
+    impersonatedUserId: entry.actor?.impersonatedUserId ?? null,
     action: entry.action,
     targetType: entry.target.type,
     targetId: entry.target.id,

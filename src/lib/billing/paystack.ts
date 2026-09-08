@@ -291,15 +291,8 @@ export class PaystackProvider implements BillingProvider {
 
     if (!data) return null;
 
-    const status =
-      data.status === 'success'
-        ? ('success' as const)
-        : data.status === 'failed'
-          ? ('failed' as const)
-          : ('pending' as const);
-
     return {
-      status,
+      status: transactionStatus(data.status),
       amount: data.amount,
       currency: data.currency,
       paidAt: toDate(data.paid_at),
@@ -313,7 +306,19 @@ function toDate(value: unknown): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
+/** Paystack reports a few outcomes; anything unfamiliar is treated as pending. */
+function transactionStatus(value: unknown): 'success' | 'failed' | 'pending' {
+  if (value === 'success') return 'success';
+  if (value === 'failed') return 'failed';
+  return 'pending';
+}
+
 function idOf(data: Record<string, unknown>): string | undefined {
   const id = data.id ?? data.invoice_code;
-  return id === undefined || id === null ? undefined : String(id);
+  // Only a primitive is a usable identifier. Stringifying an object here
+  // would key every invoice on '[object Object]' — one row, silently
+  // overwritten by every subsequent event.
+  if (typeof id === 'string') return id;
+  if (typeof id === 'number') return String(id);
+  return undefined;
 }

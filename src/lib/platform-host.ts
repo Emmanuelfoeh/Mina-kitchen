@@ -1,0 +1,73 @@
+/**
+ * Which plane a request is on.
+ *
+ * The platform operator and the vendors were sharing `/admin`, and most of the
+ * confusion in that area came from exactly that: two audiences, two
+ * authorization rules, one URL space. This module is the boundary.
+ *
+ * Deliberately free of any database or `next/*` import — middleware runs on the
+ * Edge and calls this on every request.
+ */
+
+/**
+ * The host the platform admin answers on, e.g. `admin.minakitchen.ca`.
+ *
+ * Configured rather than derived, so a deployment can put it wherever it likes
+ * — and so a vendor cannot reach the platform plane by claiming a subdomain
+ * that happens to match a pattern we guessed.
+ */
+export function platformHost(): string | null {
+  const configured = process.env.PLATFORM_ADMIN_HOST?.trim();
+  return configured ? configured.toLowerCase() : null;
+}
+
+/**
+ * Whether this request arrived on the platform host.
+ *
+ * `admin.localhost` is accepted in development so the split can be exercised
+ * without DNS. It is *not* accepted in production: there, an unset
+ * `PLATFORM_ADMIN_HOST` means the platform plane is unreachable, which is the
+ * safe way to be misconfigured.
+ */
+export function isPlatformHost(hostname: string): boolean {
+  const host = hostname.split(':')[0].toLowerCase();
+  if (!host) return false;
+
+  const configured = platformHost();
+  if (configured && host === configured) return true;
+
+  if (process.env.NODE_ENV !== 'production') {
+    return host === 'admin.localhost' || host === 'admin.127.0.0.1';
+  }
+
+  return false;
+}
+
+/** The URL space that only exists on the platform host. */
+export const PLATFORM_PATH_PREFIX = '/platform';
+
+export function isPlatformPath(pathname: string): boolean {
+  return (
+    pathname === PLATFORM_PATH_PREFIX ||
+    pathname.startsWith(`${PLATFORM_PATH_PREFIX}/`)
+  );
+}
+
+/**
+ * Paths the platform host serves at all.
+ *
+ * Everything else — a storefront, a vendor's admin — is not merely
+ * unauthorized there, it does not exist. Serving a vendor's menu from
+ * `admin.` would put two planes back in one URL space by the back door.
+ */
+export function platformHostAllows(pathname: string): boolean {
+  return (
+    isPlatformPath(pathname) ||
+    pathname.startsWith('/api/platform/') ||
+    // Signing in has to be reachable before there is a session.
+    pathname === '/platform/login' ||
+    pathname.startsWith('/api/auth/') ||
+    pathname.startsWith('/_next') ||
+    pathname === '/favicon.ico'
+  );
+}

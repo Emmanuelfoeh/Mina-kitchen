@@ -4,6 +4,10 @@ import type { UserRole } from '@prisma/client';
 import { isVendorAdminRole } from '@/lib/permissions';
 import type { Vendor } from '@/types';
 import { db } from '@/lib/db';
+import {
+  IMPERSONATION_COOKIE,
+  readImpersonationToken,
+} from '@/lib/impersonation';
 import { getVendorFromHostname } from '@/lib/vendor';
 import { canServe, surfaceForRole } from '@/lib/vendor-access';
 
@@ -31,12 +35,23 @@ export function getJwtSecret(): Uint8Array {
  */
 export const BCRYPT_COST = 12;
 
+/** Present only when a platform admin is viewing as this vendor. */
+export interface ImpersonationContext {
+  /** The real person. Never the account being viewed. */
+  actorId: string;
+  actorEmail: string;
+  /** Whether they explicitly asked to be able to write. */
+  write: boolean;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
   role: UserRole;
   vendorId: string;
+  /** Set when this request is a support session, not the user themselves. */
+  impersonation?: ImpersonationContext;
 }
 
 /**
@@ -71,6 +86,11 @@ export async function getAuthUser(
   request: NextRequest
 ): Promise<AuthUser | null> {
   try {
+    // A support session takes precedence: a platform admin viewing a vendor is
+    // holding both cookies, and the impersonation one is the narrower grant.
+    const impersonated = await resolveImpersonation(request);
+    if (impersonated) return impersonated;
+
     // Get token from cookie or Authorization header
     const token =
       request.cookies.get('auth-token')?.value ||
@@ -147,6 +167,50 @@ export async function getAuthUser(
     console.error('Auth error:', error);
     return null;
   }
+}
+
+/**
+ * Resolve a support session.
+ *
+ * The impersonated user is loaded and returned as themselves — so a vendor's
+ * own handlers need no special case — but carrying the real actor, which is
+ * what every audit row then names.
+ */
+async function resolveImpersonation(
+  request: NextRequest
+): Promise<AuthUser | null> {
+  const claims = await readImpersonationToken(
+    request.cookies.get(IMPERSONATION_COOKIE)?.value
+  );
+  if (!claims) return null;
+
+  const subject = await db.user.findUnique({
+    where: { id: claims.subjectUserId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      vendorId: true,
+    },
+  });
+
+  // The token names a vendor; the user must still belong to it. A vendor
+  // deleted or a user moved since the token was minted ends the session.
+  if (!subject || subject.vendorId !== claims.vendorId) return null;
+
+  const vendor = await resolveRequestVendor(request);
+  if (!vendor || vendor.id !== subject.vendorId) return null;
+  if (!canServe(vendor, surfaceForRole(subject.role))) return null;
+
+  return {
+    ...subject,
+    impersonation: {
+      actorId: claims.actorId,
+      actorEmail: claims.actorEmail,
+      write: claims.write,
+    },
+  };
 }
 
 function unauthorized() {

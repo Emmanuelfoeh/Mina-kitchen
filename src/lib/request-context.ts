@@ -93,6 +93,9 @@ export interface WithVendorOptions {
   auth?: 'required' | 'optional' | 'none';
 }
 
+/** Methods that cannot change anything. */
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 function json(body: unknown, status: number): Response {
   return NextResponse.json(body, { status });
 }
@@ -229,6 +232,24 @@ export function withVendor<T = unknown>(
         return json({ error: 'Insufficient permissions' }, 403);
       }
 
+      // A support session is read-only unless the admin explicitly asked
+      // otherwise. Looking at a vendor's orders must not become changing them
+      // by a misclick.
+      if (
+        user?.impersonation &&
+        !user.impersonation.write &&
+        !SAFE_METHODS.has(request.method)
+      ) {
+        return json(
+          {
+            error:
+              'This is a read-only support session. Restart it with write access to make changes.',
+            reason: 'impersonation_read_only',
+          },
+          403
+        );
+      }
+
       if (required.length && !canAll(user?.role, required)) {
         // Naming the missing capability turns an opaque 403 into something the
         // vendor can act on — "ask your owner" rather than "it is broken".
@@ -249,7 +270,20 @@ export function withVendor<T = unknown>(
       vendor,
       user,
       db: forVendor(vendor.id),
-      actor: user ? { id: user.id, email: user.email, role: user.role } : null,
+      // The audit actor is the *real* person. During a support session that is
+      // the platform admin, never the vendor whose screen they are on — which
+      // is the entire reason "view as vendor" is safe to offer.
+      actor: user
+        ? user.impersonation
+          ? {
+              id: user.impersonation.actorId,
+              email: user.impersonation.actorEmail,
+              role: 'PLATFORM_ADMIN' as const,
+              impersonating: true,
+              impersonatedUserId: user.id,
+            }
+          : { id: user.id, email: user.email, role: user.role }
+        : null,
       can: (capability: Capability) => can(user?.role, capability),
       capabilities: capabilitiesFor(user?.role),
     };
