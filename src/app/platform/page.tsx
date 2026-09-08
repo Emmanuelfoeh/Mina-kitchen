@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { Vendor } from '@/types';
+import { PlatformMetrics } from '@/components/platform/platform-metrics';
 import { VendorStatistics } from '@/components/platform/vendor-statistics';
 import { VendorList } from '@/components/platform/vendor-list';
 import { VendorFormDialog } from '@/components/platform/vendor-form-dialog';
 import { DeleteVendorDialog } from '@/components/platform/delete-vendor-dialog';
 import { ToggleStatusDialog } from '@/components/platform/toggle-status-dialog';
+import { ImpersonateDialog } from '@/components/platform/impersonate-dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -22,6 +24,7 @@ export default function SuperAdminPage() {
   const [formDialogOpen, setFormDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [impersonateOpen, setImpersonateOpen] = useState(false);
 
   // Protection: Only PLATFORM_ADMIN can access
   useEffect(() => {
@@ -63,6 +66,11 @@ export default function SuperAdminPage() {
     setDeleteDialogOpen(true);
   };
 
+  const handleImpersonate = (vendor: Vendor) => {
+    setSelectedVendor(vendor);
+    setImpersonateOpen(true);
+  };
+
   const handleToggleStatus = (vendor: Vendor) => {
     setSelectedVendor(vendor);
     setStatusDialogOpen(true);
@@ -86,6 +94,10 @@ export default function SuperAdminPage() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
+          {/* Platform-wide first — signups, revenue and the to-do list are
+              what an operator opens this page for. The per-vendor statistics
+              below answer a narrower question. */}
+          <PlatformMetrics />
           <VendorStatistics />
         </TabsContent>
 
@@ -95,6 +107,7 @@ export default function SuperAdminPage() {
             onEditVendor={handleEditVendor}
             onDeleteVendor={handleDeleteVendor}
             onToggleStatus={handleToggleStatus}
+            onImpersonate={handleImpersonate}
           />
         </TabsContent>
       </Tabs>
@@ -119,6 +132,12 @@ export default function SuperAdminPage() {
         open={statusDialogOpen}
         onOpenChange={setStatusDialogOpen}
         onSuccess={handleSuccess}
+      />
+
+      <ImpersonateDialog
+        vendor={selectedVendor}
+        open={impersonateOpen}
+        onOpenChange={setImpersonateOpen}
       />
     </div>
   );

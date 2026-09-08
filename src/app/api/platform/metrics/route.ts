@@ -46,7 +46,11 @@ export const GET = requirePlatformAdmin(async () => {
       where: { createdAt: { gte: monthStart }, status: { not: 'CANCELLED' } },
     }),
     db.order.count({ where: { createdAt: { gte: monthStart } } }),
-    db.invoice.aggregate({
+    // Grouped by currency, never summed across them: a platform selling in
+    // both NGN and GHS would otherwise report one meaningless number, and the
+    // amounts are minor units so the addition would look plausible.
+    db.invoice.groupBy({
+      by: ['currency'],
       _sum: { amount: true },
       _count: { _all: true },
       where: { status: 'PAID', paidAt: { gte: monthStart } },
@@ -84,10 +88,17 @@ export const GET = requirePlatformAdmin(async () => {
         grossValueThisMonth: Number(orderAggregate._sum.total ?? 0),
         countedOrders: orderAggregate._count._all,
       },
-      // The platform's own income, in minor units.
+      // The platform's own income, in minor units, per currency.
       revenue: {
-        collectedThisMonth: paidThisMonth._sum.amount ?? 0,
-        invoicesPaidThisMonth: paidThisMonth._count._all,
+        collectedThisMonth: paidThisMonth.map(row => ({
+          currency: row.currency,
+          amount: row._sum.amount ?? 0,
+          invoices: row._count._all,
+        })),
+        invoicesPaidThisMonth: paidThisMonth.reduce(
+          (total, row) => total + row._count._all,
+          0
+        ),
       },
       attention: {
         domainsAwaitingActivation: pendingDomains,

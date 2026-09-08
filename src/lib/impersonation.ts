@@ -23,6 +23,21 @@ import { getJwtSecret } from '@/lib/auth';
 
 export const IMPERSONATION_MINUTES = 30;
 
+/**
+ * How long the hand-off link is good for.
+ *
+ * The platform console and a vendor's storefront are different hosts — often
+ * different registrable domains once a vendor brings their own — so a cookie
+ * set on `admin.` is never sent to the store. The session has to travel in a
+ * URL, and a URL lands in browser history, in a referrer, on a shared screen.
+ *
+ * So what travels is not the session: it is a sixty-second, single-purpose
+ * ticket that the vendor host exchanges for the real cookie. A leaked link is
+ * worthless a minute later, and the cookie it becomes can never be replayed as
+ * a link.
+ */
+export const HANDOFF_SECONDS = 60;
+
 export interface ImpersonationClaims {
   /** The platform admin doing the looking. Never the vendor. */
   actorId: string;
@@ -37,6 +52,14 @@ export interface ImpersonationClaims {
 }
 
 /**
+ * What a token is for.
+ *
+ * Checked on every read, so a hand-off ticket cannot be presented as a session
+ * cookie and a stolen session cookie cannot be turned back into a link.
+ */
+type TokenPurpose = 'handoff' | 'session';
+
+/**
  * Mint an impersonation token.
  *
  * Kept in its own cookie rather than replacing `auth-token`: a support session
@@ -44,10 +67,12 @@ export interface ImpersonationClaims {
  * logging back in.
  */
 export async function issueImpersonationToken(
-  claims: ImpersonationClaims
+  claims: ImpersonationClaims,
+  purpose: TokenPurpose = 'session'
 ): Promise<string> {
   return new SignJWT({
     impersonation: true,
+    purpose,
     actorId: claims.actorId,
     actorEmail: claims.actorEmail,
     vendorId: claims.vendorId,
@@ -59,12 +84,24 @@ export async function issueImpersonationToken(
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(`${IMPERSONATION_MINUTES}m`)
+    .setExpirationTime(
+      purpose === 'handoff'
+        ? `${HANDOFF_SECONDS}s`
+        : `${IMPERSONATION_MINUTES}m`
+    )
     .sign(getJwtSecret());
 }
 
+/** The one-minute ticket that carries a session across to the vendor's host. */
+export function issueHandoffToken(
+  claims: ImpersonationClaims
+): Promise<string> {
+  return issueImpersonationToken(claims, 'handoff');
+}
+
 export async function readImpersonationToken(
-  token: string | undefined
+  token: string | undefined,
+  expected: TokenPurpose = 'session'
 ): Promise<ImpersonationClaims | null> {
   if (!token) return null;
 
@@ -72,6 +109,10 @@ export async function readImpersonationToken(
     const { payload } = await jwtVerify(token, getJwtSecret());
 
     if (payload.impersonation !== true) return null;
+    // A hand-off ticket is not a session, and vice versa. Without this the
+    // sixty-second limit would be decorative: the ticket in the URL would work
+    // as a cookie for its full thirty minutes.
+    if ((payload.purpose ?? 'session') !== expected) return null;
     if (
       typeof payload.actorId !== 'string' ||
       typeof payload.vendorId !== 'string' ||

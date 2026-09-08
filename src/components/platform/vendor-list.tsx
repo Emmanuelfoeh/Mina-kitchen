@@ -33,6 +33,7 @@ import {
   Search,
   Plus,
   Edit,
+  Eye,
   Trash2,
   Power,
   PowerOff,
@@ -45,6 +46,7 @@ interface VendorListProps {
   onEditVendor: (vendor: Vendor) => void;
   onDeleteVendor: (vendor: Vendor) => void;
   onToggleStatus: (vendor: Vendor) => void;
+  onImpersonate: (vendor: Vendor) => void;
 }
 
 const statusColors: Record<VendorStatus, string> = {
@@ -71,6 +73,7 @@ export function VendorList({
   onEditVendor,
   onDeleteVendor,
   onToggleStatus,
+  onImpersonate,
 }: VendorListProps) {
   const { data: vendors, isLoading } = useVendors();
   const [searchQuery, setSearchQuery] = useState('');
@@ -183,6 +186,17 @@ export function VendorList({
                             <Edit className="mr-2 h-4 w-4" />
                             Edit
                           </DropdownMenuItem>
+                          {/* Not offered for a cancelled vendor: both of
+                              their surfaces are closed, so there is nothing
+                              to look at. */}
+                          {vendor.status !== 'CANCELLED' && (
+                            <DropdownMenuItem
+                              onClick={() => onImpersonate(vendor)}
+                            >
+                              <Eye className="mr-2 h-4 w-4" />
+                              View as vendor
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem
                             onClick={() => onToggleStatus(vendor)}
                           >

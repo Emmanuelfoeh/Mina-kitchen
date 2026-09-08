@@ -5,12 +5,14 @@ import { AuditAction, recordAudit } from '@/lib/audit';
 import { requirePlatformAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import {
+  HANDOFF_SECONDS,
   IMPERSONATION_COOKIE,
   IMPERSONATION_MINUTES,
   impersonationCookieOptions,
-  issueImpersonationToken,
+  issueHandoffToken,
   readImpersonationToken,
 } from '@/lib/impersonation';
+import { vendorStorefrontUrl } from '@/lib/platform-host';
 import { logger } from '@/lib/logger';
 
 /**
@@ -39,7 +41,13 @@ export const POST = requirePlatformAdmin(
 
       const vendor = await db.vendor.findUnique({
         where: { id: vendorId },
-        select: { id: true, name: true, subdomain: true, ownerId: true },
+        select: {
+          id: true,
+          name: true,
+          subdomain: true,
+          customDomain: true,
+          ownerId: true,
+        },
       });
 
       if (!vendor) {
@@ -71,7 +79,10 @@ export const POST = requirePlatformAdmin(
         );
       }
 
-      const token = await issueImpersonationToken({
+      // A ticket, not a session. The console cannot set a cookie for the
+      // vendor's host, so the operator is sent there with something that is
+      // only good for sixty seconds and only good for being exchanged.
+      const ticket = await issueHandoffToken({
         actorId: actor.id,
         actorEmail: actor.email,
         vendorId: vendor.id,
@@ -79,6 +90,12 @@ export const POST = requirePlatformAdmin(
         subjectEmail: subject.email,
         write,
       });
+
+      const handoffUrl = new URL(
+        '/api/impersonate/accept',
+        vendorStorefrontUrl(vendor)
+      );
+      handoffUrl.searchParams.set('token', ticket);
 
       await recordAudit({
         action: AuditAction.ImpersonationStarted,
@@ -105,7 +122,10 @@ export const POST = requirePlatformAdmin(
         write,
       });
 
-      const response = NextResponse.json({
+      // No cookie is set here. One set on the console's host would never be
+      // sent to the vendor's, so it would only ever be a session nobody could
+      // use — and a second, invisible one to have to end.
+      return NextResponse.json({
         success: true,
         data: {
           vendor: {
@@ -115,18 +135,10 @@ export const POST = requirePlatformAdmin(
           },
           write,
           expiresInMinutes: IMPERSONATION_MINUTES,
-          // The vendor's own host. The session only means anything there.
-          url: `/admin`,
+          handoffExpiresInSeconds: HANDOFF_SECONDS,
+          url: handoffUrl.toString(),
         },
       });
-
-      response.cookies.set(
-        IMPERSONATION_COOKIE,
-        token,
-        impersonationCookieOptions(IMPERSONATION_MINUTES * 60)
-      );
-
-      return response;
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(

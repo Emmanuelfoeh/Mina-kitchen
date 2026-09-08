@@ -89,3 +89,39 @@ export function isPlatformOwnStorefront(vendor: {
 }): boolean {
   return vendor.subdomain === 'default' && !vendor.customDomain;
 }
+
+/**
+ * The absolute URL a vendor's storefront answers on.
+ *
+ * Needed because the platform console has to send an operator *across* to a
+ * vendor's host, and that host is not derivable from the current request — the
+ * console is on `admin.`, and the vendor may be on a subdomain or on a domain
+ * of their own entirely.
+ *
+ * An activated custom domain wins, because that is what their customers use
+ * and therefore what their session belongs to.
+ */
+export function vendorStorefrontUrl(vendor: {
+  subdomain: string;
+  customDomain?: string | null;
+}): string {
+  const root =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    'http://localhost:3000';
+
+  if (vendor.customDomain) {
+    const scheme = root.startsWith('http://') ? 'http://' : 'https://';
+    return `${scheme}${vendor.customDomain}`;
+  }
+
+  try {
+    const url = new URL(root);
+    // `jollofhub.localhost:3000` resolves in every current browser, so the
+    // split works in development without a hosts file.
+    url.hostname = `${vendor.subdomain}.${url.hostname}`;
+    return url.origin;
+  } catch {
+    return root;
+  }
+}

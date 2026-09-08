@@ -9,9 +9,12 @@ jest.mock('next/headers', () => ({
 }));
 
 import { AuditAction } from '@/lib/audit';
-import { getAuthUser } from '@/lib/auth';
+import { SignJWT } from 'jose';
+
+import { getAuthUser, getJwtSecret } from '@/lib/auth';
 import { db } from '@/lib/db';
 import {
+  HANDOFF_SECONDS,
   IMPERSONATION_COOKIE,
   issueImpersonationToken,
 } from '@/lib/impersonation';
@@ -32,6 +35,7 @@ import {
   POST as startImpersonation,
   DELETE as stopImpersonation,
 } from '@/app/api/platform/impersonate/route';
+import { GET as acceptHandoff } from '@/app/api/impersonate/accept/route';
 
 jest.setTimeout(30_000);
 
@@ -68,20 +72,42 @@ beforeEach(async () => {
 
 afterAll(disconnect);
 
-/** Start a session and return the cookie the browser would then hold. */
-async function start(write: boolean) {
-  const response = await startImpersonation(
+/** Ask the console for a hand-off link. */
+async function requestHandoff(
+  write: boolean,
+  reason = 'Investigating a refund'
+) {
+  return startImpersonation(
     makeRequest('/api/platform/impersonate', {
       method: 'POST',
       token: platformToken,
-      body: { vendorId: f.vendor.id, write, reason: 'Investigating a refund' },
+      body: { vendorId: f.vendor.id, write, reason },
     }),
     undefined
   );
+}
 
-  const cookie = response.headers.get('set-cookie') ?? '';
+/** Pull the one-minute ticket out of the returned link. */
+function ticketFrom(url: string): string {
+  return new URL(url).searchParams.get('token') ?? '';
+}
+
+/**
+ * The whole flow a browser performs: ask the console, then redeem the ticket
+ * on the vendor's host, which is where the cookie is actually set.
+ */
+async function start(write: boolean) {
+  const response = await requestHandoff(write);
+  const body = await response.clone().json();
+  const ticket = ticketFrom(body.data.url);
+
+  const accepted = await acceptHandoff(
+    makeRequest('/api/impersonate/accept', { searchParams: { token: ticket } })
+  );
+
+  const cookie = accepted.headers.get('set-cookie') ?? '';
   const token = /impersonation-token=([^;]+)/.exec(cookie)?.[1] ?? '';
-  return { response, token };
+  return { response, accepted, token, ticket };
 }
 
 /** A request carrying an impersonation cookie, the way a browser would. */
@@ -98,9 +124,13 @@ function asImpersonator(
 
 describe('starting a session', () => {
   it('issues a short-lived cookie and records who and why', async () => {
-    const { response, token } = await start(false);
+    const { response, accepted, token } = await start(false);
 
     expect(response.status).toBe(200);
+    // The console sets nothing — its cookie would never reach the vendor's
+    // host. The vendor host does, on redemption.
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(accepted.status).toBe(307);
     expect(token).toBeTruthy();
 
     const entry = await db.auditLog.findFirst({
@@ -316,5 +346,101 @@ describe('a forged or stale session', () => {
     );
 
     expect(status).toBe(403);
+  });
+});
+
+describe('carrying the session across hosts', () => {
+  it('hands back a link to the vendor’s host, not the console’s', async () => {
+    const response = await requestHandoff(false);
+    const body = await response.json();
+
+    const url = new URL(body.data.url);
+    // The session belongs on the store's host. A link back to `admin.` would
+    // set a cookie that the vendor's admin never receives.
+    expect(url.pathname).toBe('/api/impersonate/accept');
+    expect(url.hostname).toContain(f.vendor.subdomain);
+    expect(body.data.handoffExpiresInSeconds).toBe(HANDOFF_SECONDS);
+  });
+
+  it('refuses a ticket presented as a session cookie', async () => {
+    const response = await requestHandoff(false);
+    const body = await response.json();
+    const ticket = ticketFrom(body.data.url);
+
+    // The ticket lives in a URL — in history, in a referrer, on a shared
+    // screen. If it also worked as a cookie, its sixty-second life would be
+    // decorative.
+    const user = await getAuthUser(
+      asImpersonator('/api/admin/menu/items', ticket)
+    );
+    expect(user).toBeNull();
+  });
+
+  it('refuses a session cookie replayed as a link', async () => {
+    const { token } = await start(false);
+
+    const accepted = await acceptHandoff(
+      makeRequest('/api/impersonate/accept', { searchParams: { token } })
+    );
+    expect(accepted.status).toBe(401);
+  });
+
+  it('refuses a ticket redeemed on the wrong store', async () => {
+    const response = await requestHandoff(false);
+    const body = await response.json();
+    const ticket = ticketFrom(body.data.url);
+
+    // Same ticket, presented on the rival's host. A ticket for one store must
+    // never open a session on another.
+    const accepted = await acceptHandoff(
+      makeRequest('/api/impersonate/accept', {
+        host: 'rival.minakitchen.com',
+        searchParams: { token: ticket },
+      })
+    );
+
+    expect(accepted.status).toBe(403);
+    expect(accepted.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('refuses a ticket that has expired', async () => {
+    // Signed with an expiry already in the past, rather than moving the
+    // clock: jose reads its own time source, and a token that is genuinely
+    // stale is what the endpoint will actually meet.
+    const stale = await new SignJWT({
+      impersonation: true,
+      purpose: 'handoff',
+      actorId: platformAdmin.id,
+      actorEmail: platformAdmin.email,
+      vendorId: f.vendor.id,
+      userId: f.admin.id,
+      subjectEmail: f.admin.email,
+      write: false,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt(Math.floor(Date.now() / 1000) - 3600)
+      .setExpirationTime(Math.floor(Date.now() / 1000) - 10)
+      .sign(getJwtSecret());
+
+    const accepted = await acceptHandoff(
+      makeRequest('/api/impersonate/accept', { searchParams: { token: stale } })
+    );
+
+    expect(accepted.status).toBe(401);
+    expect(accepted.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('carries the read-only flag across the hand-off', async () => {
+    const { token } = await start(false);
+    const user = await getAuthUser(
+      asImpersonator('/api/admin/menu/items', token)
+    );
+    expect(user?.impersonation?.write).toBe(false);
+
+    const writable = await start(true);
+    const writer = await getAuthUser(
+      asImpersonator('/api/admin/menu/items', writable.token)
+    );
+    expect(writer?.impersonation?.write).toBe(true);
   });
 });
