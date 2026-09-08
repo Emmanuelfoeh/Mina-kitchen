@@ -50,6 +50,18 @@ function makeRequest(token?: string, host = 'shop.example.com'): NextRequest {
   } as unknown as NextRequest;
 }
 
+/**
+ * A vendor that is open for business. `getAuthUser` now consults the access
+ * table, so a bare `{ id }` reads as an unpublished store and turns every
+ * authenticated request away.
+ */
+const liveVendor = (id: string) => ({
+  id,
+  status: 'ACTIVE' as const,
+  trialEndsAt: undefined,
+  publishedAt: new Date(),
+});
+
 const okHandler = async () => new Response('ok', { status: 200 });
 
 beforeEach(() => {
@@ -89,7 +101,7 @@ describe('getAuthUser vendor binding', () => {
       role: 'CUSTOMER',
       vendorId: 't1',
     });
-    getVendorFromHostname.mockResolvedValue({ id: 't1' });
+    getVendorFromHostname.mockResolvedValue(liveVendor('t1'));
 
     expect(await getAuthUser(makeRequest('tok'))).toMatchObject({
       id: 'u1',
@@ -106,7 +118,7 @@ describe('getAuthUser vendor binding', () => {
       role: 'CUSTOMER',
       vendorId: 't1',
     });
-    getVendorFromHostname.mockResolvedValue({ id: 't2' });
+    getVendorFromHostname.mockResolvedValue(liveVendor('t2'));
 
     expect(await getAuthUser(makeRequest('tok'))).toBeNull();
   });
@@ -120,7 +132,7 @@ describe('getAuthUser vendor binding', () => {
       role: 'CUSTOMER',
       vendorId: 't1',
     });
-    getVendorFromHostname.mockResolvedValue({ id: 't1' });
+    getVendorFromHostname.mockResolvedValue(liveVendor('t1'));
 
     expect(await getAuthUser(makeRequest('tok'))).toBeNull();
   });
@@ -165,7 +177,7 @@ describe('requireAdmin / requirePlatformAdmin', () => {
       role,
       vendorId,
     });
-    getVendorFromHostname.mockResolvedValue({ id: vendorId });
+    getVendorFromHostname.mockResolvedValue(liveVendor(vendorId));
   };
 
   it('requireAdmin returns 401 without a token', async () => {

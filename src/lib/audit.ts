@@ -28,6 +28,10 @@ export const AuditAction = {
   VendorPlanChanged: 'vendor.plan_changed',
   VendorDeleted: 'vendor.deleted',
   VendorSettingsUpdated: 'vendor.settings_updated',
+  VendorSignedUp: 'vendor.signed_up',
+  VendorEmailVerified: 'vendor.email_verified',
+  VendorPublished: 'vendor.published',
+  VendorOnboardingStep: 'vendor.onboarding_step',
 
   StaffInvited: 'staff.invited',
   StaffInvitationResent: 'staff.invitation_resent',

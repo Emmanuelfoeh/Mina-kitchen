@@ -7,6 +7,8 @@ import { userSchema, passwordSchema } from '@/lib/validations';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
+import { issueEmailVerification } from '@/lib/email-verification';
+import { getRequestBaseUrl } from '@/lib/vendor-metadata';
 
 const registerSchema = userSchema
   .extend({
@@ -94,14 +96,29 @@ export async function POST(request: NextRequest) {
     const userResponse = { ...user };
     delete (userResponse as { passwordHash?: string }).passwordHash;
 
-    logger.info('auth.register', { userId: user.id, vendorId: user.vendorId });
+    // This route has promised "Please verify your email" since it was written,
+    // and sent nothing. Now it sends something.
+    const { sent } = await issueEmailVerification({
+      user,
+      baseUrl: await getRequestBaseUrl(),
+      vendorName: vendor.name,
+    });
+
+    logger.info('auth.register', {
+      userId: user.id,
+      vendorId: user.vendorId,
+      verificationSent: sent,
+    });
 
     return SecurityHeaders.applyHeaders(
       NextResponse.json({
         success: true,
         data: {
           user: userResponse,
-          message: 'Registration successful. Please verify your email.',
+          verificationEmailSent: sent,
+          message: sent
+            ? 'Registration successful. Please check your email to confirm your address.'
+            : 'Registration successful, but the confirmation email could not be sent.',
         },
       })
     );

@@ -42,7 +42,7 @@ Request flow:
 
 1. **`middleware.ts`** runs on all non-static routes. It parses the hostname, extracts the subdomain (or `default` for `localhost`), and injects `x-vendor-subdomain` + `x-vendor-hostname` request headers.
 2. **`src/lib/vendor.ts`** — pure resolution helpers: `extractSubdomain`, `getVendorBySubdomain`, `getVendorByDomain`, `getVendorFromHostname` (custom domain first, then subdomain).
-3. **`src/lib/vendor-access.ts`** — the single access table: `vendorAccess(vendor)` / `canServe(vendor, surface)` decide whether a vendor may be served on the `storefront` or `admin` surface. Every status check goes through here; do not re-derive one.
+3. **`src/lib/vendor-access.ts`** — the single access table: `vendorAccess(vendor)` / `canServe(vendor, surface)` decide whether a vendor may be served on the `storefront` or `admin` surface. Every status check goes through here; do not re-derive one. **`src/lib/vendor-status.ts`** is the companion table of legal status _transitions_.
 4. **`src/lib/request-context.ts`** — **`withVendor()`**, the chokepoint for route handlers.
 5. **`src/lib/db-scoped.ts`** — **`forVendor(vendorId)`**, a Prisma client bound to one vendor.
 6. **`src/lib/vendor-context.ts`** — `getCurrentVendor(surface)` / `getCurrentVendorId(surface)` for Server Components, reading the middleware headers via `next/headers`. Both default to the `storefront` surface.
@@ -92,9 +92,23 @@ JWT-based, in `src/lib/auth.ts`, using `jose` (Edge-compatible) for verification
 
 Auth is **vendor-bound**: the JWT carries `vendorId`, and `getAuthUser` rejects a token presented against a different vendor — and against a vendor closed on that role's surface, so suspension is enforced on every path into the app rather than only the ones that asked for a vendor id. `PLATFORM_ADMIN` is exempt (operates across vendors). `getJwtSecret()` throws if `JWT_SECRET` is missing/<32 chars — there is no insecure fallback. `AuthUser.role` is Prisma's `UserRole`, deliberately not a hand-written union — the two drifted apart the moment a fourth role was added.
 
+### Vendor lifecycle and onboarding
+
+`VendorStatus` is a state machine: `PENDING_VERIFICATION → TRIALING → ACTIVE ⇄ PAST_DUE → SUSPENDED → CANCELLED`. Two tables govern it and nothing else may:
+
+- **`vendor-access.ts`** — may this vendor be served, on which surface. `CANCELLED` closes both; everything else keeps the vendor's own admin open, because the way out of a suspension, a lapsed trial or an unpaid invoice is a page inside it.
+- **`vendor-status.ts`** — `assertTransition(from, to)`. `CANCELLED` is terminal; a suspension can be lifted. The platform admin's `PATCH /api/admin/vendors/[id]` enforces it and answers 409 with the legal moves.
+
+**`Vendor.publishedAt` gates the storefront independently of status.** A verified vendor inside its trial is commercially fine but has nothing to sell until it has a menu, and a half-built store must never be publicly reachable. `src/lib/vendor-publishing.ts` (`publishIfReady`) is the only thing that sets it — called after email verification and after a menu item is created, since either can be the event that completes the pair. Publishing is one-way and idempotent (a conditional `updateMany` on `publishedAt: null`, so two concurrent requests cannot both publish).
+
+**Onboarding**: `POST /api/vendors/signup` (public, unscoped — it _creates_ a vendor, the one legitimate use of the raw `db` outside the platform plane) → emailed token → `/auth/verify-email` starts the trial and signs the owner in → `/admin/onboarding` is a checklist over the real admin pages, deriving each item from actual data rather than a flag. `src/lib/secure-tokens.ts` holds the token primitives shared with staff invitations: 256-bit random, SHA-256 hashed at rest, never logged.
+
+Email verification (`src/lib/email-verification.ts`) is also wired into `/api/auth/register`, which had promised "Please verify your email" and sent nothing since it was written.
+
 ### Vendor self-service
 
 - **`/admin/settings`** + `GET|PATCH /api/admin/vendor` — a vendor edits its own branding, business details and opening hours, without a platform admin. The schema is an **allowlist**: `subdomain`, `customDomain`, `plan`, `status`, `billingCycle` and `trialEndsAt` are not in it, because a vendor that could set its own status could un-suspend itself. The `settings` JSON blob is merged, never replaced — it also holds plan limits and feature flags this endpoint knows nothing about.
+- **Subdomain rules** live in `src/lib/subdomain.ts` — reserved words, format, suggestion — shared by signup and the platform admin. It is deliberately free of any DB import (the signup form imports it in the browser; `@/lib/db` there drags `pg` in and fails the build). The database check is `src/lib/subdomain-availability.ts`.
 - **Staff invitations** (`src/lib/invitations.ts`, `/api/admin/staff/invitations`, `/auth/accept-invitation`) — the vendor names an address and a role; the invitee proves they own it and sets their own password. Tokens are stored as a SHA-256 hash, never in the clear, and re-inviting replaces the row so an address never has two live tokens. Accepting when an account already exists **promotes** it and leaves the password untouched — otherwise "invite a colleague" would be an account-takeover path. `POST /api/admin/users` now creates diners only.
 
 ### Database access

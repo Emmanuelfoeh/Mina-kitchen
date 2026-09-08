@@ -8,6 +8,8 @@ jest.mock('next/headers', () => ({
     require('@/test/request').currentTestHeaders(),
 }));
 
+import type { VendorStatus } from '@prisma/client';
+
 import { db } from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { getCurrentVendorId } from '@/lib/vendor-context';
@@ -33,10 +35,7 @@ beforeEach(async () => {
 
 afterAll(disconnect);
 
-async function setStatus(
-  status: 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED',
-  trialEndsAt?: Date
-) {
+async function setStatus(status: VendorStatus, trialEndsAt?: Date) {
   await db.vendor.update({
     where: { id: f.vendor.id },
     data: { status, trialEndsAt: trialEndsAt ?? null },
@@ -109,7 +108,7 @@ describe('suspension is enforced wherever the request enters', () => {
   });
 
   it('closes the storefront when a trial lapses, keeping admin open', async () => {
-    await setStatus('TRIAL', new Date(Date.now() - 86_400_000));
+    await setStatus('TRIALING', new Date(Date.now() - 86_400_000));
 
     const customerToken = await signTestToken(f.customer);
     expect(
@@ -126,20 +125,39 @@ describe('suspension is enforced wherever the request enters', () => {
 });
 
 describe('the access table', () => {
+  const published = new Date();
+
+  // [status, trialEndsAt, publishedAt, storefront, admin]
   const cases = [
-    ['ACTIVE', undefined, true, true],
-    ['TRIAL', new Date(Date.now() + 86_400_000), true, true],
-    ['TRIAL', new Date(Date.now() - 86_400_000), false, true],
-    ['SUSPENDED', undefined, false, true],
-    ['CANCELLED', undefined, false, false],
+    ['PENDING_VERIFICATION', undefined, published, false, true],
+    ['TRIALING', new Date(Date.now() + 86_400_000), published, true, true],
+    ['TRIALING', new Date(Date.now() - 86_400_000), published, false, true],
+    ['ACTIVE', undefined, published, true, true],
+    ['PAST_DUE', undefined, published, true, true],
+    ['SUSPENDED', undefined, published, false, true],
+    ['CANCELLED', undefined, published, false, false],
+    // The half-built-store rule: healthy status, nothing to sell.
+    ['ACTIVE', undefined, undefined, false, true],
+    ['TRIALING', new Date(Date.now() + 86_400_000), undefined, false, true],
   ] as const;
 
   it.each(cases)(
-    '%s (trialEndsAt %s) → storefront %s, admin %s',
-    (status, trialEndsAt, storefront, admin) => {
-      const access = vendorAccess({ status, trialEndsAt });
+    '%s (trial %s, published %s) → storefront %s, admin %s',
+    (status, trialEndsAt, publishedAt, storefront, admin) => {
+      const access = vendorAccess({ status, trialEndsAt, publishedAt });
       expect(access.storefront).toBe(storefront);
       expect(access.admin).toBe(admin);
     }
   );
+
+  it('flags a vendor in arrears rather than closing it', () => {
+    // Still selling, on a grace period — but the diner is told.
+    const access = vendorAccess({
+      status: 'PAST_DUE',
+      trialEndsAt: undefined,
+      publishedAt: published,
+    });
+    expect(access.storefront).toBe(true);
+    expect(access.banner).toBe('past_due');
+  });
 });

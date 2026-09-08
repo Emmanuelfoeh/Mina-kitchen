@@ -34,7 +34,7 @@ export async function resetDatabase(): Promise<void> {
       order_items, orders, cart_items, carts, subscriptions,
       package_items, packages, customization_options, customizations,
       menu_items, menu_categories, addresses, users, vendors, audit_logs,
-      vendor_invitations
+      vendor_invitations, email_verification_tokens
     RESTART IDENTITY CASCADE
   `);
 }
@@ -79,6 +79,7 @@ export async function seedFixtures(): Promise<Fixtures> {
       businessEmail: 'test@example.com',
       businessPhone: '000',
       status: 'ACTIVE',
+      publishedAt: new Date(),
       settings: '{}',
     },
   });
@@ -90,6 +91,7 @@ export async function seedFixtures(): Promise<Fixtures> {
       businessEmail: 'rival@example.com',
       businessPhone: '000',
       status: 'ACTIVE',
+      publishedAt: new Date(),
       settings: '{}',
     },
   });
@@ -97,7 +99,14 @@ export async function seedFixtures(): Promise<Fixtures> {
   const passwordHash = await bcrypt.hash('TestPass123', 4); // low cost: tests
   const mkUser = (email: string, role: UserRole, tid: string) =>
     db.user.create({
-      data: { email, name: email, passwordHash, role, vendorId: tid },
+      data: {
+        email,
+        name: email,
+        passwordHash,
+        role,
+        vendorId: tid,
+        emailVerifiedAt: new Date(),
+      },
     });
 
   const customer = await mkUser('customer@example.com', 'CUSTOMER', vendor.id);

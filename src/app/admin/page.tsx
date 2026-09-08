@@ -1,3 +1,4 @@
+import { SetupBanner } from '@/components/admin/onboarding/setup-banner';
 import { DashboardMetrics } from '@/components/admin/dashboard-metrics';
 import { RevenueChart } from '@/components/admin/revenue-chart';
 import { PopularDishes } from '@/components/admin/popular-dishes';
@@ -6,6 +7,8 @@ import { RecentOrders } from '@/components/admin/recent-orders';
 export default function AdminDashboard() {
   return (
     <div className="space-y-8">
+      <SetupBanner />
+
       {/* Header Section */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>

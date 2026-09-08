@@ -90,6 +90,14 @@ function toVendor(vendor: VendorRow): Vendor {
     status: vendor.status as Vendor['status'],
     trialEndsAt: vendor.trialEndsAt || undefined,
     billingCycle: vendor.billingCycle as Vendor['billingCycle'],
+    // Onboarding and lifecycle. `publishedAt` in particular must survive this
+    // mapping: it gates the storefront, and dropping it here closes every
+    // store — the access table would see undefined and read it as unpublished.
+    ownerId: vendor.ownerId || undefined,
+    onboardingStep: vendor.onboardingStep || undefined,
+    publishedAt: vendor.publishedAt || undefined,
+    suspendedAt: vendor.suspendedAt || undefined,
+    suspendedReason: vendor.suspendedReason || undefined,
     settings,
     createdAt: vendor.createdAt,
     updatedAt: vendor.updatedAt,

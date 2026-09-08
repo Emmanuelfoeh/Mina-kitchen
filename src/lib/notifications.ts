@@ -85,6 +85,62 @@ export class NotificationService {
   }
 
   /**
+   * Ask someone to prove they own the address they signed up with.
+   *
+   * The link carries the only copy of the token, so the caller is told whether
+   * this actually went out — a signup that reports success on a mail that
+   * bounced leaves someone unable to finish, with nothing on screen saying why.
+   */
+  static async sendEmailVerification({
+    to,
+    name,
+    vendorName,
+    verifyUrl,
+    expiresAt,
+  }: {
+    to: string;
+    name: string;
+    vendorName: string;
+    verifyUrl: string;
+    expiresAt: Date;
+  }): Promise<boolean> {
+    const who = escapeHtml(name);
+    const store = escapeHtml(vendorName);
+    const expires = expiresAt.toUTCString();
+
+    const subject = `Confirm your email for ${vendorName}`;
+
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;">
+        <h2 style="margin:0 0 16px;">Confirm your email</h2>
+        <p>Hello ${who}, please confirm this address to finish setting up
+           <strong>${store}</strong>.</p>
+        <p style="margin:24px 0;">
+          <a href="${verifyUrl}"
+             style="background:#FF6B35;color:#fff;padding:12px 20px;border-radius:6px;
+                    text-decoration:none;display:inline-block;">
+            Confirm email
+          </a>
+        </p>
+        <p style="color:#666;font-size:13px;">
+          This link expires on ${expires}. If you didn't sign up, you can ignore
+          this email — the account stays unusable until it is confirmed.
+        </p>
+      </div>
+    `;
+
+    const text = [
+      `Hello ${name}, please confirm this address to finish setting up ${vendorName}.`,
+      '',
+      `Confirm: ${verifyUrl}`,
+      '',
+      `This link expires on ${expires}. If you didn't sign up, ignore this email.`,
+    ].join('\n');
+
+    return this.sendEmail({ to, subject, html, text });
+  }
+
+  /**
    * Invite someone to join a vendor's staff.
    *
    * The link carries the only copy of the token — nothing else in the system

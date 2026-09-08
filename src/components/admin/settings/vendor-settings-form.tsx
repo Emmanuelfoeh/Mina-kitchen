@@ -410,7 +410,7 @@ function Field({
   error,
   type = 'text',
   placeholder,
-}: {
+}: Readonly<{
   id: string;
   label: string;
   value: string;
@@ -418,7 +418,7 @@ function Field({
   error?: string;
   type?: string;
   placeholder?: string;
-}) {
+}>) {
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
@@ -434,7 +434,10 @@ function Field({
   );
 }
 
-function ReadOnly({ label, value }: { label: string; value: string }) {
+function ReadOnly({
+  label,
+  value,
+}: Readonly<{ label: string; value: string }>) {
   return (
     <div>
       <p className="text-xs tracking-wide text-gray-500 uppercase">{label}</p>

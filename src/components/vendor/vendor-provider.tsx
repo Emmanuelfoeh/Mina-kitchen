@@ -108,13 +108,17 @@ export function useVendorFeature() {
     if (!vendor) return false;
 
     // Check if vendor is active
-    if (vendor.status !== 'ACTIVE' && vendor.status !== 'TRIAL') {
+    if (
+      vendor.status !== 'ACTIVE' &&
+      vendor.status !== 'TRIALING' &&
+      vendor.status !== 'PAST_DUE'
+    ) {
       return false;
     }
 
     // Check if trial expired
     if (
-      vendor.status === 'TRIAL' &&
+      vendor.status === 'TRIALING' &&
       vendor.trialEndsAt &&
       new Date(vendor.trialEndsAt) < new Date()
     ) {
@@ -127,7 +131,7 @@ export function useVendorFeature() {
   return {
     hasFeature,
     canUseFeature,
-    plan: vendor?.plan || 'TRIAL',
-    status: vendor?.status || 'TRIAL',
+    plan: vendor?.plan || 'STARTER',
+    status: vendor?.status || 'PENDING_VERIFICATION',
   };
 }

@@ -138,7 +138,7 @@ describe('vendor resolution correctness', () => {
     const expired = new Date(Date.now() - 86_400_000);
     await db.vendor.update({
       where: { id: f.vendor.id },
-      data: { status: 'TRIAL', trialEndsAt: expired },
+      data: { status: 'TRIALING', trialEndsAt: expired },
     });
 
     const vendor = await getVendorFromHostname('localhost');

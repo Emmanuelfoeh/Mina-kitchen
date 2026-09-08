@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { VendorPlan, VendorStatus } from '@prisma/client';
+import { assertTransition, VendorTransitionError } from '@/lib/vendor-status';
 import { requirePlatformAdmin } from '@/lib/auth';
 import { AuditAction, changedFields, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
@@ -29,8 +31,8 @@ const vendorUpdateSchema = z.object({
   businessEmail: z.string().email().optional(),
   businessPhone: z.string().optional(),
   description: z.string().optional(),
-  plan: z.enum(['TRIAL', 'STARTER', 'PROFESSIONAL', 'ENTERPRISE']).optional(),
-  status: z.enum(['TRIAL', 'ACTIVE', 'SUSPENDED', 'CANCELLED']).optional(),
+  plan: z.enum(VendorPlan).optional(),
+  status: z.enum(VendorStatus).optional(),
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']).optional(),
   settings: z.record(z.string(), z.any()).optional(),
 });
@@ -139,7 +141,13 @@ export const PATCH = requirePlatformAdmin(
         }
       }
 
-      // Update vendor
+      // The lifecycle is a state machine, and this is the endpoint most able
+      // to break it — an operator moving a cancelled vendor back to ACTIVE
+      // would revive a store whose data was already cascaded away.
+      if (validatedData.status) {
+        assertTransition(existingVendor.status, validatedData.status);
+      }
+
       const updatedVendor = await db.vendor.update({
         where: { id },
         data: {
@@ -217,6 +225,18 @@ export const PATCH = requirePlatformAdmin(
         message: 'Vendor updated successfully',
       });
     } catch (error) {
+      if (error instanceof VendorTransitionError) {
+        return NextResponse.json(
+          {
+            error: error.message,
+            from: error.from,
+            to: error.to,
+            allowed: error.allowed,
+          },
+          { status: 409 }
+        );
+      }
+
       if (error instanceof z.ZodError) {
         return NextResponse.json(
           { error: 'Validation failed', details: error.issues },

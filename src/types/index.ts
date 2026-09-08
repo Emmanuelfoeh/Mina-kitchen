@@ -1,4 +1,9 @@
-import type { UserRole } from '@prisma/client';
+import type {
+  BillingCycle,
+  UserRole,
+  VendorPlan,
+  VendorStatus,
+} from '@prisma/client';
 
 // Core Data Models for Food Ordering Platform
 
@@ -26,6 +31,15 @@ export interface Vendor {
   trialEndsAt?: Date;
   billingCycle: BillingCycle;
 
+  /// Signup and onboarding.
+  ownerId?: string;
+  /** Where the setup wizard left off; absent once finished or skipped. */
+  onboardingStep?: string;
+  /** When the storefront first became publicly reachable. */
+  publishedAt?: Date;
+  suspendedAt?: Date;
+  suspendedReason?: string;
+
   // Settings
   settings: VendorSettings;
 
@@ -41,9 +55,7 @@ export interface Vendor {
   updatedAt: Date;
 }
 
-export type VendorPlan = 'TRIAL' | 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE';
-export type VendorStatus = 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
-export type BillingCycle = 'MONTHLY' | 'ANNUAL';
+export type { VendorPlan, VendorStatus, BillingCycle };
 
 export interface VendorSettings {
   allowCustomDomain?: boolean;

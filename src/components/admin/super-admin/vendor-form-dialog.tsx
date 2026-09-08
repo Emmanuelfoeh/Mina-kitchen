@@ -5,6 +5,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
+  VendorPlan as VendorPlanEnum,
+  VendorStatus as VendorStatusEnum,
+} from '@prisma/client';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -50,8 +54,8 @@ const vendorFormSchema = z.object({
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, 'Invalid color hex code'),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Invalid color hex code'),
-  plan: z.enum(['TRIAL', 'STARTER', 'PROFESSIONAL', 'ENTERPRISE']),
-  status: z.enum(['TRIAL', 'ACTIVE', 'SUSPENDED', 'CANCELLED']),
+  plan: z.enum(VendorPlanEnum),
+  status: z.enum(VendorStatusEnum),
 });
 
 type VendorFormValues = z.infer<typeof vendorFormSchema>;
@@ -96,8 +100,8 @@ export function VendorFormDialog({
           primaryColor: '#ef4444',
           secondaryColor: '#f97316',
           accentColor: '#eab308',
-          plan: 'TRIAL' as VendorPlan,
-          status: 'TRIAL' as VendorStatus,
+          plan: 'STARTER' as VendorPlan,
+          status: 'PENDING_VERIFICATION' as VendorStatus,
         },
   });
 

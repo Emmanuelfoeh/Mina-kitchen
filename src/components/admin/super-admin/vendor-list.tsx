@@ -48,10 +48,22 @@ interface VendorListProps {
 }
 
 const statusColors: Record<VendorStatus, string> = {
-  TRIAL: 'bg-blue-100 text-blue-800',
+  PENDING_VERIFICATION: 'bg-gray-100 text-gray-700',
+  TRIALING: 'bg-blue-100 text-blue-800',
   ACTIVE: 'bg-green-100 text-green-800',
+  PAST_DUE: 'bg-orange-100 text-orange-800',
   SUSPENDED: 'bg-yellow-100 text-yellow-800',
   CANCELLED: 'bg-red-100 text-red-800',
+};
+
+/** The enum names are not what an operator should have to read. */
+const statusLabels: Record<VendorStatus, string> = {
+  PENDING_VERIFICATION: 'Unverified',
+  TRIALING: 'Trial',
+  ACTIVE: 'Active',
+  PAST_DUE: 'Past due',
+  SUSPENDED: 'Suspended',
+  CANCELLED: 'Cancelled',
 };
 
 export function VendorList({
@@ -147,7 +159,7 @@ export function VendorList({
                     </TableCell>
                     <TableCell>
                       <Badge className={statusColors[vendor.status]}>
-                        {vendor.status}
+                        {statusLabels[vendor.status]}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground text-sm">
@@ -175,7 +187,8 @@ export function VendorList({
                             onClick={() => onToggleStatus(vendor)}
                           >
                             {vendor.status === 'ACTIVE' ||
-                            vendor.status === 'TRIAL' ? (
+                            vendor.status === 'TRIALING' ||
+                            vendor.status === 'PAST_DUE' ? (
                               <>
                                 <PowerOff className="mr-2 h-4 w-4" />
                                 Suspend

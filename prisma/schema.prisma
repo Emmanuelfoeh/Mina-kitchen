@@ -29,9 +29,29 @@ model Vendor {
 
   // Features & Billing
   plan         VendorPlan   @default(STARTER)
-  status       VendorStatus @default(TRIAL)
+  status       VendorStatus @default(PENDING_VERIFICATION)
   trialEndsAt  DateTime?
   billingCycle BillingCycle @default(MONTHLY)
+
+  /// The VENDOR_OWNER who signed this vendor up. Nullable because vendors
+  /// created by a platform admin have no signup, and because removing a user
+  /// must not take the vendor with it.
+  ownerId String?
+
+  /// Where the setup wizard left off; null once it is finished or skipped.
+  /// Persisted so closing the tab does not restart onboarding.
+  onboardingStep String?
+
+  /// When the storefront first became publicly reachable.
+  ///
+  /// Distinct from `status` on purpose: a verified vendor inside its trial is
+  /// commercially fine but has nothing to sell until it has a menu, and a
+  /// half-built store must never be publicly reachable. Null means the
+  /// storefront stays closed whatever the status says.
+  publishedAt DateTime?
+
+  suspendedAt     DateTime?
+  suspendedReason String?
 
   // Settings
   // JSON object for vendor-specific settings. The default is declared here to
@@ -93,9 +113,16 @@ model User {
   phone        String?
   passwordHash String
   role         UserRole @default(CUSTOMER)
-  isVerified   Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+
+  /// Whether the account is enabled. Despite the name this is NOT about email
+  /// — the admin's activate/deactivate control and the soft delete both write
+  /// it. Email confirmation is `emailVerifiedAt`.
+  isVerified Boolean @default(false)
+
+  /// When this address was proved by following an emailed token.
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   // Set whenever the password changes. Tokens issued before this instant are
   // rejected by getAuthUser, so a password change ends existing sessions
@@ -107,10 +134,11 @@ model User {
   vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   // Relations
-  addresses     Address[]
-  orders        Order[]
-  cart          Cart?
-  subscriptions Subscription[]
+  addresses          Address[]
+  orders             Order[]
+  cart               Cart?
+  subscriptions      Subscription[]
+  verificationTokens EmailVerificationToken[]
 
   @@unique([vendorId, email]) // Email unique per vendor
   @@index([vendorId, createdAt]) // Admin user listing (filter vendor, sort recent)
@@ -438,6 +466,34 @@ model VendorInvitation {
   @@map("vendor_invitations")
 }
 
+/// Proof that someone controls the address they signed up with.
+///
+/// Settles a standing debt: `/api/auth/register` has always answered "Please
+/// verify your email" and sent nothing at all.
+///
+/// Stored as a hash for the same reason invitations are — the token is a
+/// bearer credential, and a database dump should not contain usable ones.
+model EmailVerificationToken {
+  id String @id @default(cuid())
+
+  tokenHash String @unique
+
+  /// The address being proved, captured at issue time. A user who changes
+  /// their email must not be able to complete a token issued for the old one.
+  email String
+
+  expiresAt  DateTime
+  consumedAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("email_verification_tokens")
+}
+
 /// Append-only record of every privileged action.
 ///
 /// Deliberately NOT a foreign key to `Vendor` or `User`. The log's whole
@@ -514,9 +570,25 @@ enum VendorPlan {
   ENTERPRISE
 }
 
+/// A vendor's lifecycle.
+///
+/// PENDING_VERIFICATION → TRIALING → ACTIVE ⇄ PAST_DUE → SUSPENDED → CANCELLED
+///                            ↓                              ↑
+///                        (trial ends, no card) ─────────────┘
+///
+/// Which statuses may be served, and on which surface, is the table in
+/// `src/lib/vendor-access.ts`. Which transitions are legal is the table in
+/// `src/lib/vendor-status.ts`. Neither rule lives anywhere else.
 enum VendorStatus {
-  TRIAL
+  /// Signed up; the owner has not yet proved their email address.
+  PENDING_VERIFICATION
+  /// Verified and inside the free trial.
+  TRIALING
   ACTIVE
+  /// Payment failed. Still selling, on a grace period, and always able to
+  /// reach billing — locking someone out of the page where they would pay is
+  /// how an account is lost rather than recovered.
+  PAST_DUE
   SUSPENDED
   CANCELLED
 }

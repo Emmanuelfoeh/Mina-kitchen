@@ -182,11 +182,11 @@ export function StaffInvitations() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <p className="text-sm text-gray-500">Loading…</p>
-          ) : invitations.length === 0 ? (
+          {loading && <p className="text-sm text-gray-500">Loading…</p>}
+          {!loading && invitations.length === 0 && (
             <p className="text-sm text-gray-500">No invitations outstanding.</p>
-          ) : (
+          )}
+          {!loading && invitations.length > 0 && (
             <ul className="divide-y divide-gray-100">
               {invitations.map(invitation => (
                 <li

@@ -31,7 +31,11 @@ export function ToggleStatusDialog({
 
   if (!vendor) return null;
 
-  const isActive = vendor.status === 'ACTIVE' || vendor.status === 'TRIAL';
+  // Three statuses now mean 'serving', not two.
+  const isActive =
+    vendor.status === 'ACTIVE' ||
+    vendor.status === 'TRIALING' ||
+    vendor.status === 'PAST_DUE';
   const newStatus: VendorStatus = isActive ? 'SUSPENDED' : 'ACTIVE';
   const action = isActive ? 'suspend' : 'activate';
 

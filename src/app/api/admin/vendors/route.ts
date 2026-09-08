@@ -1,52 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { Prisma } from '@prisma/client';
+import { VendorPlan, VendorStatus, type Prisma } from '@prisma/client';
 import { requirePlatformAdmin } from '@/lib/auth';
 import { AuditAction, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
+import { subdomainSchema } from '@/lib/subdomain';
 import { z } from 'zod';
 import {
   parsePagination,
   paginationMeta,
   safeJsonParse,
 } from '@/lib/query-params';
-
-/**
- * Subdomains the platform needs for itself, or that would break mail and TLS
- * for the apex domain if a vendor claimed them.
- */
-const RESERVED_SUBDOMAINS = new Set([
-  'www',
-  'api',
-  'admin',
-  'app',
-  'mail',
-  'smtp',
-  'imap',
-  'pop',
-  'ftp',
-  'ns',
-  'ns1',
-  'ns2',
-  'mx',
-  'cdn',
-  'static',
-  'assets',
-  'blog',
-  'help',
-  'support',
-  'status',
-  'docs',
-  'dashboard',
-  'billing',
-  'account',
-  'accounts',
-  'auth',
-  'login',
-  'test',
-  'staging',
-  'dev',
-  'default',
-]);
 
 /** #rrggbb only — the value is written into a CSS custom property. */
 const hexColor = z
@@ -55,20 +18,7 @@ const hexColor = z
 
 const vendorSchema = z.object({
   name: z.string().min(1, 'Name is required'),
-  subdomain: z
-    .string()
-    .min(3, 'Subdomain must be at least 3 characters')
-    .max(63, 'Subdomain too long')
-    .regex(
-      /^[a-z0-9-]+$/,
-      'Subdomain can only contain lowercase letters, numbers, and hyphens'
-    )
-    .refine(value => !value.startsWith('-') && !value.endsWith('-'), {
-      message: 'Subdomain cannot start or end with a hyphen',
-    })
-    .refine(value => !RESERVED_SUBDOMAINS.has(value), {
-      message: 'That subdomain is reserved',
-    }),
+  subdomain: subdomainSchema,
   customDomain: z
     .string()
     .regex(
@@ -83,12 +33,8 @@ const vendorSchema = z.object({
   businessEmail: z.string().email('Invalid email'),
   businessPhone: z.string().min(1, 'Phone is required'),
   description: z.string().optional(),
-  plan: z
-    .enum(['TRIAL', 'STARTER', 'PROFESSIONAL', 'ENTERPRISE'])
-    .default('STARTER'),
-  status: z
-    .enum(['TRIAL', 'ACTIVE', 'SUSPENDED', 'CANCELLED'])
-    .default('TRIAL'),
+  plan: z.enum(VendorPlan).default('STARTER'),
+  status: z.enum(VendorStatus).default('PENDING_VERIFICATION'),
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']).default('MONTHLY'),
   settings: z.record(z.string(), z.any()).default({}),
 });
@@ -195,7 +141,7 @@ export const POST = requirePlatformAdmin(
 
       // Set trial end date if status is TRIAL (30 days)
       const trialEndsAt =
-        validatedData.status === 'TRIAL'
+        validatedData.status === 'TRIALING'
           ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
           : undefined;
 

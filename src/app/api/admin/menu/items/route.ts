@@ -1,4 +1,5 @@
 import { withVendor } from '@/lib/request-context';
+import { publishIfReady } from '@/lib/vendor-publishing';
 import { NextRequest, NextResponse } from 'next/server';
 import { generateUniqueSlug } from '@/lib/slug';
 import type { Prisma } from '@prisma/client';
@@ -119,7 +120,7 @@ export const GET = withVendor(
 // POST /api/admin/menu/items - Create new menu item
 export const POST = withVendor(
   { capability: 'menu:write' },
-  async (request: NextRequest, { db, vendor }) => {
+  async (request: NextRequest, { db, vendor, actor }) => {
     try {
       const body = await request.json();
       const validatedData = menuItemSchema.parse(body);
@@ -192,10 +193,17 @@ export const POST = withVendor(
         },
       });
 
+      // A verified vendor with nothing on the menu is not yet reachable.
+      // This may be the item that changes that.
+      const published = await publishIfReady(vendor.id, { actor, request });
+
       return NextResponse.json({
         success: true,
         data: menuItem,
-        message: 'Menu item created successfully',
+        published,
+        message: published
+          ? 'Menu item created — your storefront is now live.'
+          : 'Menu item created successfully',
       });
     } catch (error) {
       if (error instanceof z.ZodError) {

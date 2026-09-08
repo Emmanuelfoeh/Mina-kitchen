@@ -33,7 +33,7 @@ export function VendorStatistics() {
   const stats = {
     totalVendors: vendors?.length || 0,
     activeVendors: vendors?.filter(t => t.status === 'ACTIVE').length || 0,
-    trialVendors: vendors?.filter(t => t.status === 'TRIAL').length || 0,
+    trialVendors: vendors?.filter(t => t.status === 'TRIALING').length || 0,
     suspendedVendors:
       vendors?.filter(t => t.status === 'SUSPENDED').length || 0,
     totalUsers:
@@ -185,7 +185,7 @@ export function VendorStatistics() {
         <CardContent>
           <div className="space-y-4">
             {vendors
-              ?.filter(t => t.status === 'ACTIVE' || t.status === 'TRIAL')
+              ?.filter(t => t.status === 'ACTIVE' || t.status === 'TRIALING')
               .sort((a, b) => (b._count?.orders || 0) - (a._count?.orders || 0))
               .slice(0, 5)
               .map(vendor => (

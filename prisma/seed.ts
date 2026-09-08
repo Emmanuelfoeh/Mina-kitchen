@@ -49,6 +49,10 @@ async function main() {
       businessPhone: '1-800-MINA-FOOD',
       plan: 'ENTERPRISE',
       status: 'ACTIVE',
+      // A seeded store is meant to be usable immediately. Without this it
+      // would be ACTIVE but unpublished, so every storefront request 404s —
+      // correct for a real signup, useless for a development fixture.
+      publishedAt: new Date(),
       settings: '{}',
     },
   });
@@ -73,6 +77,7 @@ async function main() {
       name: 'Admin User',
       passwordHash: adminPasswordHash,
       role: 'VENDOR_OWNER',
+      emailVerifiedAt: new Date(),
       isVerified: true,
       vendorId: defaultVendor.id,
     },
@@ -94,6 +99,7 @@ async function main() {
       name: 'Customer User',
       passwordHash: customerPasswordHash,
       role: 'CUSTOMER',
+      emailVerifiedAt: new Date(),
       isVerified: true,
       vendorId: defaultVendor.id,
     },
