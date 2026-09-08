@@ -72,6 +72,7 @@ model Vendor {
   subscriptions  Subscription[]
   inquiries      Inquiry[]
   invitations    VendorInvitation[]
+  usageCounters  UsageCounter[]
 
   @@map("vendors")
 }
@@ -492,6 +493,38 @@ model EmailVerificationToken {
 
   @@index([userId, createdAt])
   @@map("email_verification_tokens")
+}
+
+/// A rolling count of something a plan caps.
+///
+/// Only used where counting from the source would get genuinely expensive:
+/// orders per month, which grows without bound. Menu items, packages and staff
+/// are counted directly at check time — they are small, bounded sets on an
+/// indexed column, and a cached number that can drift is a worse trade there
+/// than a few hundred microseconds. `recomputeUsage()` repairs a counter that
+/// has drifted anyway.
+///
+/// The increment happens inside the same transaction as the write it counts,
+/// so a rolled-back order cannot leave the vendor's allowance spent.
+model UsageCounter {
+  id String @id @default(cuid())
+
+  /// One of `CountedResource` in `src/lib/plans.ts`.
+  resource String
+
+  /// `YYYY-MM` for a monthly counter, `all` for a lifetime one.
+  period String
+
+  count Int @default(0)
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([vendorId, resource, period])
+  @@map("usage_counters")
 }
 
 /// Append-only record of every privileged action.

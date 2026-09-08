@@ -1,4 +1,5 @@
 import { withVendor } from '@/lib/request-context';
+import { assertWithinPlan, PlanLimitError } from '@/lib/plan-limits';
 import { publishIfReady } from '@/lib/vendor-publishing';
 import { NextRequest, NextResponse } from 'next/server';
 import { generateUniqueSlug } from '@/lib/slug';
@@ -122,6 +123,10 @@ export const POST = withVendor(
   { capability: 'menu:write' },
   async (request: NextRequest, { db, vendor, actor }) => {
     try {
+      // Before the write, not after: a 402 that arrives once the row exists
+      // is not a limit.
+      await assertWithinPlan(vendor, 'menuItems');
+
       const body = await request.json();
       const validatedData = menuItemSchema.parse(body);
 
@@ -206,6 +211,11 @@ export const POST = withVendor(
           : 'Menu item created successfully',
       });
     } catch (error) {
+      // A plan limit is an expected outcome, not an unexpected failure —
+      // `withVendor` turns it into a 402 that names the limit. The catch-all
+      // below is for things that genuinely went wrong.
+      if (error instanceof PlanLimitError) throw error;
+
       if (error instanceof z.ZodError) {
         return NextResponse.json(
           {

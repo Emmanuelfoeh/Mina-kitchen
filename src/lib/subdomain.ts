@@ -72,12 +72,22 @@ export const subdomainSchema = z
  * form. Not guaranteed valid or free — the form still checks.
  */
 export function suggestSubdomain(name: string): string {
-  return name
+  const slug = name
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    // Fold accents to their base letter rather than dropping them, so
+    // "Àkàrà" suggests "akara" and not "kr".
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 63)
-    .replace(/-+$/, '');
+    .slice(0, 63);
+
+  // Trimmed by hand rather than with /^-+|-+$/: an anchored alternation of
+  // quantifiers backtracks badly on pathological input, and this is fed
+  // whatever someone types.
+  let start = 0;
+  let end = slug.length;
+  while (start < end && slug[start] === '-') start += 1;
+  while (end > start && slug[end - 1] === '-') end -= 1;
+
+  return slug.slice(start, end);
 }

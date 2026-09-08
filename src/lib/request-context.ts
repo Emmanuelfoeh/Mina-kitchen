@@ -5,6 +5,7 @@ import type { UserRole } from '@prisma/client';
 import type { AuditActor } from '@/lib/audit';
 import { getAuthUser, resolveRequestVendor, type AuthUser } from '@/lib/auth';
 import { forVendor, type ScopedDb } from '@/lib/db-scoped';
+import { PlanLimitError } from '@/lib/plan-limits';
 import {
   can,
   canAll,
@@ -37,7 +38,8 @@ import type { Vendor } from '@/types';
  * ```
  *
  * It fails closed on: an unresolvable host, a vendor closed on this surface, a
- * missing or mismatched token, and an insufficient role.
+ * missing or mismatched token, an insufficient role or capability — and turns
+ * a `PlanLimitError` thrown by the handler into a 402 that names the limit.
  */
 
 export interface VendorRequestContext {
@@ -252,6 +254,28 @@ export function withVendor<T = unknown>(
       capabilities: capabilitiesFor(user?.role),
     };
 
-    return handler(request, context as AuthedVendorContext, routeContext);
+    try {
+      return await handler(
+        request,
+        context as AuthedVendorContext,
+        routeContext
+      );
+    } catch (error) {
+      // 402 Payment Required, carrying the numbers — so the client can say
+      // "you have 50 of 50 menu items, Professional allows 250" rather than
+      // "something went wrong". Handlers just call `assertWithinPlan` and get
+      // on with the write.
+      if (error instanceof PlanLimitError) {
+        return json(
+          {
+            error: error.message,
+            reason: 'plan_limit',
+            ...error.detail,
+          },
+          402
+        );
+      }
+      throw error;
+    }
   };
 }

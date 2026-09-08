@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { PlanUsage } from '@/components/admin/settings/plan-usage';
 import { VendorSettingsForm } from '@/components/admin/settings/vendor-settings-form';
 
 export const metadata: Metadata = {
@@ -24,6 +25,8 @@ export default function SettingsPage() {
           Manage staff
         </Link>
       </div>
+
+      <PlanUsage />
 
       <VendorSettingsForm />
     </div>

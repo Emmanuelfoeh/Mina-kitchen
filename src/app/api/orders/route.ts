@@ -9,6 +9,11 @@ import { getAuthUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentVendorId } from '@/lib/vendor-context';
 import {
+  assertWithinPlan,
+  PlanLimitError,
+  recordUsage,
+} from '@/lib/plan-limits';
+import {
   priceOrderLines,
   computeTotals,
   PricingError,
@@ -283,14 +288,28 @@ export async function POST(request: NextRequest) {
       deliveryAddress: true,
     };
 
-    // Creating the order and emptying the cart is one transaction: a failed
-    // order must never leave the customer with an empty cart.
+    // The vendor's monthly order allowance. Checked here rather than in the
+    // transaction so a diner is turned away before their cart is emptied.
+    const vendorRecord = await db.vendor.findUnique({
+      where: { id: vendorId },
+      select: { id: true, plan: true, settings: true },
+    });
+
+    if (vendorRecord) {
+      await assertWithinPlan(vendorRecord, 'ordersPerMonth');
+    }
+
+    // Creating the order, counting it and emptying the cart is one
+    // transaction: a failed order must never leave the customer with an empty
+    // cart, nor spend the vendor's allowance on an order that does not exist.
     const placeOrder = () =>
       db.$transaction(async tx => {
         const created = await tx.order.create({
           data: { ...orderData, orderNumber: generateOrderNumber() },
           include: orderInclude,
         });
+
+        await recordUsage(tx, vendorId, 'ordersPerMonth');
 
         await tx.cartItem.deleteMany({
           where: { cart: { userId: customerId } },
@@ -353,6 +372,25 @@ export async function POST(request: NextRequest) {
     // The request described something the menu doesn't allow — an item that is
     // gone, a sold-out option, a missing required choice. That's the caller's
     // to fix, and the message names what was wrong.
+    // The store has hit its plan's monthly order cap. This is the vendor's
+    // problem, not the diner's, so it does not name plans or prices at
+    // someone trying to buy lunch.
+    if (error instanceof PlanLimitError) {
+      // `vendorId` is scoped to the try block above; the detail carries the
+      // plan and resource, which is what triage needs here.
+      logger.error('order.plan_limit_reached', { ...error.detail });
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          {
+            success: false,
+            error:
+              'This store is not taking new orders right now. Please try again later.',
+          },
+          { status: 503 }
+        )
+      );
+    }
+
     if (error instanceof PricingError) {
       return SecurityHeaders.applyHeaders(
         NextResponse.json(

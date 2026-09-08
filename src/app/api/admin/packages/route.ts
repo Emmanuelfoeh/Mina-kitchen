@@ -1,4 +1,5 @@
 import { withVendor } from '@/lib/request-context';
+import { assertWithinPlan, PlanLimitError } from '@/lib/plan-limits';
 import type { ScopedDb } from '@/lib/db-scoped';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -155,6 +156,8 @@ export const POST = withVendor(
   { capability: 'packages:write' },
   async (request: NextRequest, { db, vendor }) => {
     try {
+      await assertWithinPlan(vendor, 'packages');
+
       const body = await request.json();
       const validatedData = packageSchema.parse(body);
 
@@ -225,6 +228,11 @@ export const POST = withVendor(
         message: 'Package created successfully',
       });
     } catch (error) {
+      // A plan limit is an expected outcome, not an unexpected failure —
+      // `withVendor` turns it into a 402 that names the limit. The catch-all
+      // below is for things that genuinely went wrong.
+      if (error instanceof PlanLimitError) throw error;
+
       if (error instanceof z.ZodError) {
         return NextResponse.json(
           {

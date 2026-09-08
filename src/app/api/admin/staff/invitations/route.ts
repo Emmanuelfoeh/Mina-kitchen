@@ -8,6 +8,7 @@ import {
   INVITATION_TTL_DAYS,
 } from '@/lib/invitations';
 import { NotificationService } from '@/lib/notifications';
+import { assertWithinPlan, PlanLimitError } from '@/lib/plan-limits';
 import { withVendor } from '@/lib/request-context';
 import { getRequestBaseUrl } from '@/lib/vendor-metadata';
 
@@ -91,6 +92,25 @@ export const POST = withVendor(
         );
       }
 
+      // Only a *new* invitation consumes a seat. Re-sending one to someone
+      // already invited replaces their row, so charging for it would make a
+      // vendor at their limit unable to resend a link that got lost — the
+      // moment they most need to.
+      const alreadyInvited = await db.vendorInvitation.findUnique({
+        where: { vendorId_email: { vendorId: vendor.id, email } },
+        select: { id: true, acceptedAt: true, revokedAt: true },
+      });
+      const isNewSeat =
+        !alreadyInvited ||
+        !!alreadyInvited.acceptedAt ||
+        !!alreadyInvited.revokedAt;
+
+      if (isNewSeat) {
+        // An outstanding invitation counts towards the limit: it becomes a
+        // staff member without anyone checking again.
+        await assertWithinPlan(vendor, 'staff');
+      }
+
       const { token, tokenHash, expiresAt } = generateInvitationToken();
 
       // Re-inviting replaces the row rather than adding a second live token:
@@ -159,6 +179,11 @@ export const POST = withVendor(
         message: `Invitation sent. It expires in ${INVITATION_TTL_DAYS} days.`,
       });
     } catch (error) {
+      // A plan limit is an expected outcome, not an unexpected failure —
+      // `withVendor` turns it into a 402 that names the limit. The catch-all
+      // below is for things that genuinely went wrong.
+      if (error instanceof PlanLimitError) throw error;
+
       if (error instanceof z.ZodError) {
         return NextResponse.json(
           { error: 'Validation failed', details: error.issues },

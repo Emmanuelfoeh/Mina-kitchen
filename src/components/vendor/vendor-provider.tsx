@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, ReactNode } from 'react';
 import { useVendor } from '@/hooks/use-vendor';
+import { planHasFeature } from '@/lib/plans';
 import type { Vendor } from '@/types';
 
 interface VendorContextValue {
@@ -76,32 +77,11 @@ export function useVendorFeature() {
 
   const hasFeature = (feature: string): boolean => {
     if (!vendor) return false;
-
-    const planFeatures: Record<string, string[]> = {
-      TRIAL: ['basic_menu', 'basic_orders'],
-      STARTER: ['basic_menu', 'basic_orders', 'analytics'],
-      PROFESSIONAL: [
-        'basic_menu',
-        'basic_orders',
-        'analytics',
-        'marketing',
-        'custom_domain',
-        'advanced_reports',
-      ],
-      ENTERPRISE: [
-        'basic_menu',
-        'basic_orders',
-        'analytics',
-        'marketing',
-        'custom_domain',
-        'advanced_reports',
-        'api_access',
-        'white_label',
-        'priority_support',
-      ],
-    };
-
-    return planFeatures[vendor.plan]?.includes(feature) || false;
+    // Reads the same table the server enforces from. This map used to be a
+    // literal right here, which meant the client's idea of what a plan
+    // included could drift from the server's — and the server had no idea at
+    // all, because nothing enforced it.
+    return planHasFeature(vendor.plan, feature);
   };
 
   const canUseFeature = (feature: string): boolean => {

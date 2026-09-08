@@ -105,6 +105,15 @@ Auth is **vendor-bound**: the JWT carries `vendorId`, and `getAuthUser` rejects 
 
 Email verification (`src/lib/email-verification.ts`) is also wired into `/api/auth/register`, which had promised "Please verify your email" and sent nothing since it was written.
 
+### Plans and limits
+
+`src/lib/plans.ts` is the one plan table — limits and features per `VendorPlan`. It is **pure** (no db, no `next/*`) so the server enforces from it and the client presents from it; the feature map used to be a literal inside a React hook, which meant the only thing between a STARTER vendor and the ENTERPRISE feature set was the browser not rendering a button.
+
+- **Enforce on the write path**: `await assertWithinPlan(vendor, 'menuItems')` before the write, in `src/lib/plan-limits.ts`. It throws `PlanLimitError`, which `withVendor` turns into a **402** carrying `{ resource, limit, current, plan, upgradeTo }` — enough for the UI to name the limit and where to go. A handler with a catch-all must rethrow `PlanLimitError` first, or the catch-all swallows it into a 500.
+- **Per-vendor overrides** in `Vendor.settings` (`maxMenuItems`, `maxOrders`, `maxPackages`, `maxStaff`) beat the plan default; an explicit `null` means unlimited. These keys already existed and were read by nothing.
+- **Counting**: menu items, packages and staff are counted from the source — small, bounded, indexed, and a cached number that drifts would lock a paying vendor out. Only `ordersPerMonth` uses `UsageCounter`, because that one grows without bound. Its increment happens **inside the order transaction** (`recordUsage(tx, …)`), so a rolled-back checkout cannot spend the allowance. `pnpm usage:recompute [vendorId]` repairs drift.
+- The client gate (`useVendorFeature`, `FeatureGate`) stays, but only as presentation. Nothing about it is a control.
+
 ### Vendor self-service
 
 - **`/admin/settings`** + `GET|PATCH /api/admin/vendor` — a vendor edits its own branding, business details and opening hours, without a platform admin. The schema is an **allowlist**: `subdomain`, `customDomain`, `plan`, `status`, `billingCycle` and `trialEndsAt` are not in it, because a vendor that could set its own status could un-suspend itself. The `settings` JSON blob is merged, never replaced — it also holds plan limits and feature flags this endpoint knows nothing about.

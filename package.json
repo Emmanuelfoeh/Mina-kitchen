@@ -25,6 +25,7 @@
     "db:studio": "prisma studio",
     "db:verify-isolation": "tsx scripts/verify-vendor-isolation.ts",
     "platform-admin:create": "tsx scripts/create-platform-admin.ts",
+    "usage:recompute": "tsx scripts/recompute-usage.ts",
     "analyze": "npm run build:analyze && npx @next/bundle-analyzer .next",
     "perf:audit": "lighthouse http://localhost:3000 --output=html --output-path=./lighthouse-report.html",
     "perf:test": "npm run build && npm run start & sleep 5 && npm run perf:audit && kill %1"
