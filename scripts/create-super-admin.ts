@@ -1,0 +1,126 @@
+/**
+ * Create or promote a platform SUPER_ADMIN.
+ *
+ *   pnpm super-admin:create you@example.com
+ *   pnpm super-admin:create you@example.com 'YourPassword123'
+ *   SUPER_ADMIN_EMAIL=you@example.com pnpm super-admin:create
+ *
+ * Deliberately a script and not an API route. Nothing in the application can
+ * grant SUPER_ADMIN — `userSchema` restricts role to CUSTOMER/ADMIN precisely
+ * so the privilege cannot be self-assigned over HTTP. Running this requires
+ * database credentials, so it confers no access the operator did not already
+ * have; it just does the job correctly (proper bcrypt cost, tenant binding,
+ * password validation) instead of by hand-written SQL.
+ *
+ * Idempotent: run it again on the same email to promote, or to reset the
+ * password by passing a new one.
+ */
+import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
+
+import bcrypt from 'bcryptjs';
+
+import { db, closeDb } from '../src/lib/db';
+import { BCRYPT_COST } from '../src/lib/auth';
+import { passwordSchema } from '../src/lib/validations';
+
+/** A password that satisfies passwordSchema, for when none is supplied. */
+function generatePassword(): string {
+  // 24 hex chars plus the character classes the policy requires.
+  return `Aa1${randomBytes(12).toString('hex')}`;
+}
+
+async function main(): Promise<void> {
+  const email = (process.argv[2] || process.env.SUPER_ADMIN_EMAIL || '')
+    .toLowerCase()
+    .trim();
+
+  if (!email || !email.includes('@')) {
+    throw new Error(
+      'An email is required.\n' +
+        '  pnpm super-admin:create you@example.com [password]'
+    );
+  }
+
+  const suppliedPassword =
+    process.argv[3] || process.env.SUPER_ADMIN_PASSWORD || '';
+  const generated = !suppliedPassword;
+  const password = suppliedPassword || generatePassword();
+
+  const parsed = passwordSchema.safeParse(password);
+  if (!parsed.success) {
+    throw new Error(
+      `Password rejected: ${parsed.error.issues.map(i => i.message).join('; ')}`
+    );
+  }
+
+  // A SUPER_ADMIN still needs a tenant row to satisfy the foreign key, but is
+  // exempt from tenant binding in getAuthUser, so it operates across all of
+  // them. The default tenant is the natural home.
+  const tenant =
+    (await db.tenant.findUnique({ where: { subdomain: 'default' } })) ??
+    (await db.tenant.findFirst({ orderBy: { createdAt: 'asc' } }));
+
+  if (!tenant) {
+    throw new Error(
+      'No tenant exists yet. Run `pnpm db:seed` first, then re-run this.'
+    );
+  }
+
+  const existing = await db.user.findFirst({
+    where: { tenantId: tenant.id, email },
+    select: { id: true, role: true },
+  });
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+
+  if (existing) {
+    await db.user.update({
+      where: { id: existing.id },
+      data: {
+        role: 'SUPER_ADMIN',
+        // Only reset the password when one was explicitly supplied; a bare
+        // promotion should not lock the person out of their existing password.
+        ...(generated ? {} : { passwordHash, passwordChangedAt: new Date() }),
+      },
+    });
+
+    console.log(
+      existing.role === 'SUPER_ADMIN'
+        ? `Already a super admin: ${email}`
+        : `Promoted ${email} from ${existing.role} to SUPER_ADMIN`
+    );
+    if (!generated) {
+      console.log('Password updated. Other sessions have been signed out.');
+    }
+  } else {
+    await db.user.create({
+      data: {
+        email,
+        name: email.split('@')[0],
+        passwordHash,
+        role: 'SUPER_ADMIN',
+        isVerified: true,
+        tenantId: tenant.id,
+      },
+    });
+
+    console.log(`Created super admin: ${email}`);
+    if (generated) {
+      console.log(`\n  Generated password: ${password}`);
+      console.log('  Store it now — it is not recoverable.\n');
+    }
+  }
+
+  console.log(`Tenant: ${tenant.name} (${tenant.subdomain})`);
+  console.log('Sign in, then open /admin/super-admin');
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeDb();
+  });

@@ -92,6 +92,39 @@ GOOGLE_SITE_VERIFICATION=""
 openssl rand -hex 32
 ```
 
+## Creating the First Super Admin
+
+The platform-management area at `/admin/super-admin` — tenant CRUD, plan and
+status changes, cross-tenant statistics — requires the `SUPER_ADMIN` role.
+
+**Nothing in the application can grant that role.** The user schema restricts
+`role` to `CUSTOMER` and `ADMIN` specifically so the privilege cannot be
+self-assigned over HTTP, and the seed creates neither. On a fresh install the
+super-admin area is therefore unreachable until you bootstrap it:
+
+```bash
+# Create a new super admin (a strong password is generated and printed once)
+pnpm super-admin:create you@example.com
+
+# …or set the password yourself
+pnpm super-admin:create you@example.com 'YourPassword123'
+
+# …or promote an existing admin, keeping their current password
+pnpm super-admin:create existing-admin@example.com
+```
+
+Running it requires database credentials, so it grants no access the operator
+did not already have — it just does the job correctly (proper bcrypt cost,
+tenant binding, password-policy validation) instead of by hand-written SQL.
+
+It is idempotent: re-run it to promote someone, or pass a new password to reset
+theirs. Supplying a password stamps `passwordChangedAt`, which signs that user
+out everywhere else.
+
+A `SUPER_ADMIN` still belongs to a tenant row (the default one) to satisfy the
+foreign key, but `getAuthUser` exempts the role from tenant binding, so it
+operates across every store on the platform.
+
 ## Continuous Integration
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:

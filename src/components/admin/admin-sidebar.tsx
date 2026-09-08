@@ -9,8 +9,10 @@ import {
   Users,
   LogOut,
   Package,
+  Building2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useUserStore } from '@/stores/user-store';
 
 const sidebarItems = [
   {
@@ -54,6 +56,22 @@ const sidebarItems = [
 export function AdminSidebar({ className }: { className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user } = useUserStore();
+
+  // Platform-level management, shown only to a super admin. The real guard is
+  // in middleware, which blocks /admin/super-admin for anyone else — this just
+  // stops the link appearing where it would only lead to a redirect.
+  const items =
+    user?.role === 'SUPER_ADMIN'
+      ? [
+          ...sidebarItems,
+          {
+            title: 'Platform',
+            href: '/admin/super-admin',
+            icon: Building2,
+          },
+        ]
+      : sidebarItems;
 
   const handleLogout = () => {
     // Clear admin token
@@ -82,7 +100,7 @@ export function AdminSidebar({ className }: { className?: string }) {
         </div>
 
         <nav className="space-y-1">
-          {sidebarItems.map(item => {
+          {items.map(item => {
             const isActive = pathname === item.href;
             const Icon = item.icon;
 

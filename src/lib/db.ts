@@ -26,6 +26,23 @@ if (decimalProto && !decimalProto.__toJSONPatched) {
 // touching the database client silently re-read .env into its environment —
 // which, among other things, repopulated credentials that a test had
 // deliberately cleared, so the suite talked to real infrastructure.
+//
+// The trade-off is that a script forgetting `import 'dotenv/config'` would
+// otherwise get an undefined connection string, and node-postgres would fall
+// back to libpq defaults — connecting to a database named after the current
+// user. That fails as "relation public.users does not exist", which reads like
+// data loss rather than a missing variable. Fail loudly instead.
+function requireDatabaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error(
+      'DATABASE_URL is not set.\n' +
+        "If this is a standalone script, add `import 'dotenv/config';` as its " +
+        'first import — @/lib/db does not load .env itself.'
+    );
+  }
+  return url;
+}
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClientType | undefined;
@@ -39,7 +56,7 @@ if (globalForPrisma.prisma) {
 } else {
   // Create PostgreSQL connection pool
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: requireDatabaseUrl(),
   });
 
   // Create Prisma adapter
