@@ -369,7 +369,6 @@ export class SecurityHeaders {
 export const secureValidationSchemas = {
   // Enhanced email validation
   email: z
-    .string()
     .email('Invalid email format')
     .max(254, 'Email too long')
     .transform(InputSanitizer.sanitizeEmail),

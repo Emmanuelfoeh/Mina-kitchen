@@ -26,11 +26,11 @@ const vendorSchema = z.object({
       'Must be a hostname like shop.example.com'
     )
     .optional(),
-  logo: z.string().url('Logo must be a URL').optional(),
+  logo: z.url('Logo must be a URL').optional(),
   primaryColor: hexColor.default('#FF6B35'),
   secondaryColor: hexColor.default('#004E89'),
   accentColor: hexColor.default('#F7931E'),
-  businessEmail: z.string().email('Invalid email'),
+  businessEmail: z.email('Invalid email'),
   businessPhone: z.string().min(1, 'Phone is required'),
   description: z.string().optional(),
   plan: z.enum(VendorPlan).default('STARTER'),

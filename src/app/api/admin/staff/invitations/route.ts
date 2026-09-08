@@ -27,10 +27,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const inviteSchema = z.object({
-  email: z
-    .string()
-    .email('Invalid email')
-    .transform(v => v.toLowerCase()),
+  email: z.email('Invalid email').transform(v => v.toLowerCase()),
   // Not `UserRole`: a vendor may not mint a platform admin, and "invite
   // someone as a customer" is not a thing — diners sign themselves up.
   role: z.enum(['VENDOR_STAFF', 'VENDOR_OWNER']),

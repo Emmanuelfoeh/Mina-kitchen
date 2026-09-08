@@ -7,7 +7,6 @@ import { InputSanitizer } from './security';
 // User validation schemas with enhanced security
 export const userSchema = z.object({
   email: z
-    .string()
     .email('Invalid email format')
     .max(254, 'Email too long')
     .transform(InputSanitizer.sanitizeEmail),
@@ -74,7 +73,7 @@ export const menuItemSchema = z.object({
     .positive('Price must be positive')
     .max(10000, 'Price too high')
     .refine(val => Number.isFinite(val), 'Invalid price'),
-  image: z.string().url('Invalid image URL').max(500, 'Image URL too long'),
+  image: z.url('Invalid image URL').max(500, 'Image URL too long'),
   status: z
     .enum(['ACTIVE', 'INACTIVE', 'SOLD_OUT', 'LOW_STOCK'])
     .default('ACTIVE'),
@@ -82,7 +81,7 @@ export const menuItemSchema = z.object({
     .array(z.string().max(50).transform(InputSanitizer.sanitizeString))
     .max(10, 'Too many tags')
     .default([]),
-  categoryId: z.string().cuid('Invalid category ID'),
+  categoryId: z.cuid('Invalid category ID'),
 });
 
 export const customizationSchema = z.object({
@@ -131,7 +130,7 @@ export const orderSchema = z.object({
       val => !val || val.length <= 500,
       'Special instructions must be less than 500 characters'
     ),
-  deliveryAddressId: z.string().cuid().optional(),
+  deliveryAddressId: z.cuid().optional(),
 });
 
 export const orderItemSchema = z.object({
@@ -188,7 +187,7 @@ export const packageSchema = z.object({
     .positive('Price must be positive')
     .max(10000, 'Price too high')
     .refine(val => Number.isFinite(val), 'Invalid price'),
-  image: z.string().url('Invalid image URL').max(500, 'Image URL too long'),
+  image: z.url('Invalid image URL').max(500, 'Image URL too long'),
   isActive: z.boolean().default(true),
   features: z
     .array(z.string().max(200).transform(InputSanitizer.sanitizeString))
@@ -223,7 +222,6 @@ export const contactFormSchema = z.object({
     .max(100, 'Name too long')
     .transform(InputSanitizer.sanitizeString),
   email: z
-    .string()
     .email('Invalid email format')
     .max(254, 'Email too long')
     .transform(InputSanitizer.sanitizeEmail),

@@ -47,11 +47,11 @@ const openingHours = z
  */
 const vendorProfileSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100).optional(),
-  logo: z.string().url('Logo must be a URL').or(z.literal('')).optional(),
+  logo: z.url('Logo must be a URL').or(z.literal('')).optional(),
   primaryColor: hexColor.optional(),
   secondaryColor: hexColor.optional(),
   accentColor: hexColor.optional(),
-  businessEmail: z.string().email('Invalid email').optional(),
+  businessEmail: z.email('Invalid email').optional(),
   businessPhone: z.string().min(1, 'Phone is required').max(40).optional(),
   description: z.string().max(2000).optional(),
 
@@ -67,7 +67,7 @@ const vendorProfileSchema = z.object({
   openingHours: z.array(openingHours).max(7).optional(),
   servesCuisine: z.array(z.string().min(1)).max(20).optional(),
   priceRange: z.string().max(10).optional(),
-  socialLinks: z.array(z.string().url()).max(10).optional(),
+  socialLinks: z.array(z.url()).max(10).optional(),
 });
 
 /** The keys that live inside the `settings` JSON blob rather than on columns. */

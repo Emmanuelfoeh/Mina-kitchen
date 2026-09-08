@@ -28,7 +28,7 @@ const vendorUpdateSchema = z.object({
   primaryColor: hexColor.optional(),
   secondaryColor: hexColor.optional(),
   accentColor: hexColor.optional(),
-  businessEmail: z.string().email().optional(),
+  businessEmail: z.email().optional(),
   businessPhone: z.string().optional(),
   description: z.string().optional(),
   plan: z.enum(VendorPlan).optional(),

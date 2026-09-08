@@ -29,10 +29,7 @@ const signupSchema = z.object({
   restaurantName: z.string().min(1, 'Restaurant name is required').max(100),
   subdomain: subdomainSchema,
   ownerName: z.string().min(1, 'Your name is required').max(100),
-  email: z
-    .string()
-    .email('Invalid email')
-    .transform(value => value.toLowerCase()),
+  email: z.email('Invalid email').transform(value => value.toLowerCase()),
   password: passwordSchema,
   businessPhone: z.string().min(1, 'Phone is required').max(40),
 });

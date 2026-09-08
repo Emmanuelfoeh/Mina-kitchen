@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const updateUserSchema = z.object({
   name: z.string().min(1).optional(),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   phone: z.string().optional(),
   role: z.enum(['CUSTOMER', 'VENDOR_OWNER']).optional(),
   isVerified: z.boolean().optional(),

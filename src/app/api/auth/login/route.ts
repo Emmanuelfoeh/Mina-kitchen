@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { logger } from '@/lib/logger';
 
 const loginSchema = z.object({
-  email: z.string().email('Invalid email format').max(254),
+  email: z.email('Invalid email format').max(254),
   password: z.string().min(1, 'Password is required').max(128),
 });
 

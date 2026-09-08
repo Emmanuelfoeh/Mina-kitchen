@@ -47,7 +47,7 @@ const vendorFormSchema = z.object({
       'Subdomain must contain only lowercase letters, numbers, and hyphens'
     ),
   customDomain: z.string().optional(),
-  businessEmail: z.string().email('Invalid email address'),
+  businessEmail: z.email('Invalid email address'),
   businessPhone: z.string().min(1, 'Phone number is required'),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Invalid color hex code'),
   secondaryColor: z

@@ -89,7 +89,7 @@ const createOrderSchema = z.object({
       return val.toUpperCase() as 'DELIVERY' | 'PICKUP';
     }),
   deliveryAddressId: z.string().min(1).optional(),
-  scheduledFor: z.string().datetime().optional(),
+  scheduledFor: z.iso.datetime().optional(),
   specialInstructions: z
     .union([z.string().max(500, 'Special instructions too long'), z.null()])
     .optional()

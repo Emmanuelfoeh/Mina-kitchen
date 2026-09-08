@@ -38,6 +38,32 @@ const ORDER: CountedResource[] = [
   'ordersPerMonth',
 ];
 
+/** How close to the cap a figure is. Named once so the classes below stay flat. */
+type Tone = 'ok' | 'near' | 'full';
+
+function toneFor(used: number, limit: number | null): Tone {
+  if (limit === null) return 'ok';
+  if (used >= limit) return 'full';
+  // Worth flagging before it bites, not at the moment of refusal.
+  return used / limit >= 0.8 ? 'near' : 'ok';
+}
+
+const TEXT_TONE: Record<Tone, string> = {
+  ok: 'text-gray-600',
+  near: 'text-amber-700',
+  full: 'text-red-600',
+};
+
+// `<progress>` is styled through vendor pseudo-elements: the track on the
+// element itself in Firefox, on ::-webkit-progress-bar elsewhere — and WebKit
+// ignores that pseudo-element entirely unless the default appearance is reset,
+// which is what `appearance-none` on the element below is for.
+const BAR_TONE: Record<Tone, string> = {
+  ok: '[&::-webkit-progress-bar]:bg-gray-100 [&::-webkit-progress-value]:bg-gray-400 [&::-moz-progress-bar]:bg-gray-400 bg-gray-100',
+  near: '[&::-webkit-progress-bar]:bg-amber-100 [&::-webkit-progress-value]:bg-amber-500 [&::-moz-progress-bar]:bg-amber-500 bg-amber-100',
+  full: '[&::-webkit-progress-bar]:bg-red-100 [&::-webkit-progress-value]:bg-red-500 [&::-moz-progress-bar]:bg-red-500 bg-red-100',
+};
+
 export function PlanUsage() {
   const [data, setData] = useState<Usage | null>(null);
   const [denied, setDenied] = useState(false);
@@ -94,13 +120,7 @@ export function PlanUsage() {
         {ORDER.map(resource => {
           const used = data.usage[resource] ?? 0;
           const limit = data.limits[resource];
-          const unlimited = limit === null;
-          const full = !unlimited && used >= limit;
-          // Anything over 80% is worth flagging before it bites.
-          const near = !unlimited && !full && used / limit >= 0.8;
-          const percent = unlimited
-            ? 0
-            : Math.min(100, Math.round((used / Math.max(limit, 1)) * 100));
+          const tone = toneFor(used, limit);
 
           return (
             <div key={resource} className="space-y-1.5">
@@ -108,39 +128,23 @@ export function PlanUsage() {
                 <span className="font-medium text-gray-900 capitalize">
                   {data.labels[resource]}
                 </span>
-                <span
-                  className={
-                    full
-                      ? 'text-red-600'
-                      : near
-                        ? 'text-amber-700'
-                        : 'text-gray-600'
-                  }
-                >
+                <span className={TEXT_TONE[tone]}>
                   {used}
-                  {unlimited ? ' — no limit' : ` of ${limit}`}
+                  {limit === null ? ' — no limit' : ` of ${limit}`}
                 </span>
               </div>
-              {!unlimited && (
-                <div
-                  className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100"
-                  role="progressbar"
-                  aria-valuenow={used}
-                  aria-valuemin={0}
-                  aria-valuemax={limit}
+              {limit !== null && (
+                // A real <progress> rather than a div wearing an ARIA hat:
+                // screen readers and assistive tech handle the native element
+                // properly without us restating its semantics by hand.
+                <progress
+                  className={`h-1.5 w-full appearance-none overflow-hidden rounded-full ${BAR_TONE[tone]}`}
+                  value={Math.min(used, limit)}
+                  max={limit}
                   aria-label={`${data.labels[resource]} used`}
                 >
-                  <div
-                    className={
-                      full
-                        ? 'h-full bg-red-500'
-                        : near
-                          ? 'h-full bg-amber-500'
-                          : 'h-full bg-gray-400'
-                    }
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
+                  {used} of {limit}
+                </progress>
               )}
             </div>
           );
