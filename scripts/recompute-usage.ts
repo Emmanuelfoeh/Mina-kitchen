@@ -30,7 +30,9 @@ async function main() {
   }
 
   const period = currentPeriod();
-  console.log(`Recomputing orders for ${period} across ${vendors.length} vendor(s)…`);
+  console.log(
+    `Recomputing orders for ${period} across ${vendors.length} vendor(s)…`
+  );
 
   for (const vendor of vendors) {
     const before = await db.usageCounter.findUnique({
@@ -49,7 +51,9 @@ async function main() {
 
     console.log(
       `  ${vendor.subdomain.padEnd(24)} ${after}` +
-        (before && drift !== 0 ? `  (was ${before.count}, drift ${drift > 0 ? '+' : ''}${drift})` : '')
+        (before && drift !== 0
+          ? `  (was ${before.count}, drift ${drift > 0 ? '+' : ''}${drift})`
+          : '')
     );
   }
 }

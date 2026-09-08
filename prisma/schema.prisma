@@ -53,6 +53,31 @@ model Vendor {
   suspendedAt     DateTime?
   suspendedReason String?
 
+  // Billing seam. Provider identifiers only — no card data is ever stored
+  // here, or anywhere else in this system.
+  /// Which provider issued the ids below, so a future migration can tell
+  /// them apart instead of guessing.
+  billingProvider       String?
+  billingCustomerId     String?
+  billingSubscriptionId String?
+
+  /// Paystack requires an `email_token` alongside the subscription code to
+  /// build a management link or cancel. Provider-specific, but it is an
+  /// opaque handle rather than a credential, and inventing a second table
+  /// for one nullable string would be worse.
+  billingEmailToken String?
+
+  /// Paid through this date. What the vendor has actually bought.
+  billingPeriodEndsAt DateTime?
+
+  /// Set when a renewal fails. Until it passes, the vendor keeps selling —
+  /// see the PAST_DUE row of the access table.
+  gracePeriodEndsAt DateTime?
+
+  /// Set when a subscription is cancelled but already paid up: access ends
+  /// here rather than the moment they clicked cancel.
+  billingCancelAt DateTime?
+
   // Settings
   // JSON object for vendor-specific settings. The default is declared here to
   // match what add_multi_tenant_support actually created; without it Prisma
@@ -73,6 +98,7 @@ model Vendor {
   inquiries      Inquiry[]
   invitations    VendorInvitation[]
   usageCounters  UsageCounter[]
+  invoices       Invoice[]
 
   @@map("vendors")
 }
@@ -525,6 +551,86 @@ model UsageCounter {
 
   @@unique([vendorId, resource, period])
   @@map("usage_counters")
+}
+
+/// A charge the platform made, or tried to make, against a vendor.
+///
+/// Recorded from provider webhooks rather than computed here: the provider is
+/// the authority on what was actually charged, and a number we derived
+/// ourselves would eventually disagree with the vendor's bank statement.
+model Invoice {
+  id String @id @default(cuid())
+
+  /// The provider's identifier, so a redelivered webhook updates this row
+  /// rather than creating a second one.
+  providerInvoiceId String  @unique
+  provider          String
+  /// The transaction reference, where the provider gives one.
+  reference         String?
+
+  /// Minor units — kobo, pesewas, cents. Integers, because money in floats is
+  /// how rounding errors become support tickets.
+  amount   Int
+  currency String
+
+  status InvoiceStatus @default(PENDING)
+
+  periodStart DateTime?
+  periodEnd   DateTime?
+  paidAt      DateTime?
+
+  /// What the vendor was on when this was raised. Kept as a snapshot: their
+  /// plan may change, and last quarter's invoice should not change with it.
+  planAtIssue String?
+
+  vendorId String
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([vendorId, createdAt])
+  @@map("invoices")
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+/// Every webhook the platform has accepted.
+///
+/// Providers retry, and a retry of "payment failed" that gets processed twice
+/// can suspend a vendor who has since paid. The key is a hash of the raw body,
+/// so an identical redelivery is recognised as one even when the payload
+/// carries no stable event id.
+///
+/// Kept after processing rather than deleted: when a vendor disputes what
+/// happened to their account, this is the record of what the provider actually
+/// told us and when.
+model BillingEvent {
+  id String @id @default(cuid())
+
+  /// SHA-256 of the raw request body.
+  eventKey String @unique
+  provider String
+  type     String
+
+  payload Json
+
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  /// Set when handling threw. The row stays so the failure is visible.
+  error       String?
+
+  /// Null when the event named a vendor we do not have.
+  vendorId String?
+
+  @@index([type, receivedAt])
+  @@index([vendorId, receivedAt])
+  @@map("billing_events")
 }
 
 /// Append-only record of every privileged action.

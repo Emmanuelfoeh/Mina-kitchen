@@ -114,6 +114,19 @@ Email verification (`src/lib/email-verification.ts`) is also wired into `/api/au
 - **Counting**: menu items, packages and staff are counted from the source — small, bounded, indexed, and a cached number that drifts would lock a paying vendor out. Only `ordersPerMonth` uses `UsageCounter`, because that one grows without bound. Its increment happens **inside the order transaction** (`recordUsage(tx, …)`), so a rolled-back checkout cannot spend the allowance. `pnpm usage:recompute [vendorId]` repairs drift.
 - The client gate (`useVendorFeature`, `FeatureGate`) stays, but only as presentation. Nothing about it is a control.
 
+### Billing
+
+Provider-agnostic by construction. `src/lib/billing/provider.ts` is the seam; `paystack.ts` implements it over plain REST (no SDK — Paystack is JSON over HTTPS with an HMAC-signed webhook, and a dependency there would only add supply-chain surface to the part that moves money). `fake.ts` implements the same contract, so the whole pipeline is tested end to end without an account, a key or a network.
+
+- **The provider is the authority on money.** Amounts, currencies and outcomes are read back from it, never computed here. Amounts are integers in **minor units** (kobo, pesewas) everywhere — `Invoice.amount` included.
+- **`handleWebhook`** (`service.ts`) is the pipeline: verify signature → deduplicate → attribute → apply. Deduplication is a unique index on a SHA-256 of the raw body, because providers retry and a re-processed "payment failed" can suspend a vendor who has since paid. A `charge.success` is **confirmed against the API** before it grants anything.
+- **Response codes decide retries.** Duplicates and events about unknown vendors answer `200`; only genuine server-side failures answer `500`. Asking a provider to retry something unprocessable is a queue that never drains.
+- **Transitions go through `vendor-status.ts`.** An illegal move is logged and dropped, never forced.
+- **A failed payment starts a grace period, it does not close the store** — `PAST_DUE` keeps serving with a banner. `pnpm billing:sweep` (cron, hourly) is what applies the changes a passing date causes: lapsed trials, expired grace, cancellations reaching their date. It only ever **suspends**, never cancels: cancellation is terminal and closes the vendor's own admin, which no automated process should do.
+- The webhook route is deliberately outside `withVendor` — the caller is Paystack, not a browser on a vendor host. The signature is the credential; the vendor is attributed from checkout metadata.
+
+See `DEPLOYMENT.md` for the webhook URL, plan codes and the required cron.
+
 ### Vendor self-service
 
 - **`/admin/settings`** + `GET|PATCH /api/admin/vendor` — a vendor edits its own branding, business details and opening hours, without a platform admin. The schema is an **allowlist**: `subdomain`, `customDomain`, `plan`, `status`, `billingCycle` and `trialEndsAt` are not in it, because a vendor that could set its own status could un-suspend itself. The `settings` JSON blob is merged, never replaced — it also holds plan limits and feature flags this endpoint knows nothing about.

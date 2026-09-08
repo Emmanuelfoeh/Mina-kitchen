@@ -44,8 +44,19 @@ export interface VendorAccess {
   banner: 'past_due' | null;
 }
 
-/** Everything the access decision needs. Nothing here costs a query. */
-type AccessInput = Pick<Vendor, 'status' | 'trialEndsAt' | 'publishedAt'>;
+/**
+ * Everything the access decision needs. Nothing here costs a query.
+ *
+ * Dates are `null | undefined` because this is called with both shapes: a raw
+ * Prisma row (null) and the mapped app-level `Vendor` (undefined). Accepting
+ * one and not the other would mean a cast at half the call sites, and a cast
+ * is exactly where "is this store open" would eventually go wrong.
+ */
+interface AccessInput {
+  status: Vendor['status'];
+  trialEndsAt?: Date | null;
+  publishedAt?: Date | null;
+}
 
 /**
  * The access table.

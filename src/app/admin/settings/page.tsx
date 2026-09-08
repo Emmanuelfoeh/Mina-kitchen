@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { BillingPanel } from '@/components/admin/settings/billing-panel';
 import { PlanUsage } from '@/components/admin/settings/plan-usage';
 import { VendorSettingsForm } from '@/components/admin/settings/vendor-settings-form';
 
@@ -27,6 +28,8 @@ export default function SettingsPage() {
       </div>
 
       <PlanUsage />
+
+      <BillingPanel />
 
       <VendorSettingsForm />
     </div>

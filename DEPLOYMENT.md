@@ -428,3 +428,71 @@ For additional help, consult:
 - [Vercel Documentation](https://vercel.com/docs)
 - [Next.js Deployment Documentation](https://nextjs.org/docs/deployment)
 - [Prisma Deployment Guide](https://www.prisma.io/docs/guides/deployment)
+
+## Billing (Paystack)
+
+Billing is optional. With `PAYSTACK_SECRET_KEY` unset the app runs with billing
+disabled — the billing screen says so, and nothing tries to charge anyone. That
+is the intended state until you have an account.
+
+### 1. Environment
+
+```
+PAYSTACK_SECRET_KEY=sk_live_...
+PAYSTACK_PLAN_STARTER_MONTHLY=PLN_...
+PAYSTACK_PLAN_PROFESSIONAL_MONTHLY=PLN_...
+PAYSTACK_PLAN_ENTERPRISE_MONTHLY=PLN_...
+# ...and the _ANNUAL variants if you sell annual billing.
+```
+
+Create the plans in the Paystack dashboard. Price, currency and interval live
+there and are deliberately **not** duplicated in this codebase — there should
+only ever be one answer to "what does Professional cost", and it should be the
+one that charges the card. The billing screen reads prices back from Paystack.
+
+### 2. Webhook
+
+Point Paystack at:
+
+```
+https://<your-domain>/api/billing/webhook
+```
+
+The **secret key doubles as the signing key** — there is no separate webhook
+secret to configure. Deliveries are verified with HMAC-SHA512 over the raw
+request body.
+
+Events that matter: `charge.success`, `invoice.update`,
+`invoice.payment_failed`, `subscription.create`, `subscription.disable`,
+`subscription.not_renew`. Anything else is recorded and ignored.
+
+The endpoint answers `200` for duplicates and for events naming a vendor that
+does not exist, so Paystack does not retry what can never be processed. It
+answers `500` only for genuine failures on our side, which _should_ be retried.
+
+### 3. The sweep (required)
+
+Some status changes are caused by a date passing rather than by a request:
+a trial ending unpaid, a grace period running out, a cancellation reaching the
+date it was paid through. Nothing notices these on its own.
+
+```
+pnpm billing:sweep
+```
+
+Run it from cron. Hourly is plenty; it is idempotent, so running it more often
+is harmless. **Without it, a trial that ends unpaid stays TRIALING forever.**
+
+On Vercel, add to `vercel.json`:
+
+```json
+{ "crons": [{ "path": "/api/cron/billing-sweep", "schedule": "0 * * * *" }] }
+```
+
+...or run `pnpm billing:sweep` from any scheduler that can reach the database.
+
+### 4. What is not stored
+
+No card details, at any point. The vendor is sent to Paystack to pay and comes
+back; this system stores only opaque provider identifiers (`customer_code`,
+`subscription_code`) and the amounts Paystack reports having charged.

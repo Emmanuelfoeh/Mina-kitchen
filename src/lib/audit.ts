@@ -47,6 +47,14 @@ export const AuditAction = {
   OrderStatusChanged: 'order.status_changed',
   OrderPaymentStatusChanged: 'order.payment_status_changed',
   OrderBulkStatusChanged: 'order.bulk_status_changed',
+
+  BillingCheckoutStarted: 'billing.checkout_started',
+  BillingSubscriptionCreated: 'billing.subscription_created',
+  BillingSubscriptionCancelled: 'billing.subscription_cancelled',
+  BillingPaymentSucceeded: 'billing.payment_succeeded',
+  BillingPaymentFailed: 'billing.payment_failed',
+  BillingTrialExpired: 'billing.trial_expired',
+  BillingGraceExpired: 'billing.grace_expired',
 } as const;
 
 export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];

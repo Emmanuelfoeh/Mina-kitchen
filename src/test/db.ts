@@ -34,7 +34,8 @@ export async function resetDatabase(): Promise<void> {
       order_items, orders, cart_items, carts, subscriptions,
       package_items, packages, customization_options, customizations,
       menu_items, menu_categories, addresses, users, vendors, audit_logs,
-      vendor_invitations, email_verification_tokens, usage_counters
+      vendor_invitations, email_verification_tokens, usage_counters,
+      invoices, billing_events
     RESTART IDENTITY CASCADE
   `);
 }
