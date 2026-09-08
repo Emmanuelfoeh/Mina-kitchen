@@ -58,6 +58,11 @@ export interface Vendor {
 export type { VendorPlan, VendorStatus, BillingCycle };
 
 export interface VendorSettings {
+  /** Storefront hero copy, set by the vendor on /admin/settings. */
+  tagline?: string;
+  headline?: string;
+  heroImage?: string;
+
   allowCustomDomain?: boolean;
   maxMenuItems?: number;
   maxOrders?: number;

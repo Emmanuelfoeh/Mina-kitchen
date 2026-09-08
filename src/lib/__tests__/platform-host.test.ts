@@ -4,6 +4,7 @@
 
 import {
   isPlatformHost,
+  isPlatformOwnStorefront,
   isPlatformPath,
   platformHostAllows,
 } from '@/lib/platform-host';
@@ -74,5 +75,31 @@ describe('the platform URL space', () => {
     expect(platformHostAllows('/admin')).toBe(false);
     expect(platformHostAllows('/api/admin/menu/items')).toBe(false);
     expect(platformHostAllows('/checkout')).toBe(false);
+  });
+});
+
+describe('where the platform may advertise itself', () => {
+  it('does on its own flagship storefront', () => {
+    expect(
+      isPlatformOwnStorefront({ subdomain: 'default', customDomain: null })
+    ).toBe(true);
+  });
+
+  it('does not on a vendor’s subdomain', () => {
+    expect(
+      isPlatformOwnStorefront({ subdomain: 'jollofhub', customDomain: null })
+    ).toBe(false);
+  });
+
+  it('does not once the flagship is on its own domain', () => {
+    // At that point it reads as a restaurant's site, not the platform's
+    // shopfront, and inviting its diners to open a competing store is
+    // somewhere between tactless and a breach of what a vendor pays for.
+    expect(
+      isPlatformOwnStorefront({
+        subdomain: 'default',
+        customDomain: 'minakitchen.ca',
+      })
+    ).toBe(false);
   });
 });

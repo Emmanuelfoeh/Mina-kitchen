@@ -7,7 +7,7 @@ import { useVendorContext } from '@/components/vendor/vendor-provider';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
-  const { branding } = useVendorContext();
+  const { branding, isPlatformStore } = useVendorContext();
 
   return (
     <footer className="border-t border-[#f4e9e7] bg-[#fcf9f8] pt-12 pb-8">
@@ -159,8 +159,22 @@ export function Footer() {
         {/* Bottom Bar */}
         <div className="flex flex-col items-center justify-between gap-4 border-t border-[#f4e9e7] pt-8 md:flex-row">
           <p className="text-xs text-[#5c4a45]">
-            © {currentYear} {branding?.name || "Mina's Kitchen"}. All rights
+            © {currentYear} {branding?.name || 'This kitchen'}. All rights
             reserved.
+            {/* Only on the platform's own shopfront. Inviting a vendor's
+                diners to open a competing store from that vendor's own
+                footer would be indefensible. */}
+            {isPlatformStore && (
+              <>
+                {' · '}
+                <Link
+                  href="/for-restaurants"
+                  className="underline hover:text-[#1c100d]"
+                >
+                  Run your restaurant here
+                </Link>
+              </>
+            )}
           </p>
           <div className="flex gap-4">
             {/* Payment Icons placeholders */}

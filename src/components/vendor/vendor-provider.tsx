@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, ReactNode } from 'react';
 import { useVendor } from '@/hooks/use-vendor';
 import { planHasFeature } from '@/lib/plans';
+import { isPlatformOwnStorefront } from '@/lib/platform-host';
 import type { Vendor } from '@/types';
 
 interface VendorContextValue {
@@ -17,12 +18,18 @@ interface VendorContextValue {
     businessEmail: string;
     businessPhone: string;
   } | null;
+  /**
+   * Whether this is the platform's own shopfront rather than a customer's.
+   * Gates the "run your restaurant here" pitch — see `isPlatformOwnStorefront`.
+   */
+  isPlatformStore: boolean;
 }
 
 const VendorContext = createContext<VendorContextValue>({
   vendor: null,
   isLoading: true,
   branding: null,
+  isPlatformStore: false,
 });
 
 export function VendorProvider({ children }: { children: ReactNode }) {
@@ -54,7 +61,12 @@ export function VendorProvider({ children }: { children: ReactNode }) {
 
   return (
     <VendorContext.Provider
-      value={{ vendor: vendor || null, isLoading, branding }}
+      value={{
+        vendor: vendor || null,
+        isLoading,
+        branding,
+        isPlatformStore: vendor ? isPlatformOwnStorefront(vendor) : false,
+      }}
     >
       {children}
     </VendorContext.Provider>

@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { X, Info } from 'lucide-react';
 import { toast } from 'sonner';
+import { handlePlanLimit } from '@/lib/plan-limit-client';
 
 interface MenuCategory {
   id: string;
@@ -160,9 +161,14 @@ export function MenuItemForm({
       if (response.ok && result.success) {
         router.push('/admin/menu');
         router.refresh();
-      } else {
-        throw new Error(result.error || 'Failed to save menu item');
+        return;
       }
+
+      // A plan limit is not a failure to explain away — it has numbers and a
+      // way out, and saying so beats "Failed to save menu item".
+      if (handlePlanLimit(response.status, result)) return;
+
+      throw new Error(result.error || 'Failed to save menu item');
     } catch (error) {
       console.error('Save error:', error);
       toast.error(

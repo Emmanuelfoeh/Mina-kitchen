@@ -31,6 +31,9 @@ interface VendorProfile {
   businessEmail: string;
   businessPhone: string;
   description: string;
+  headline: string;
+  tagline: string;
+  heroImage: string;
   openingHours: string[];
   servesCuisine: string[];
   priceRange: string;
@@ -128,6 +131,9 @@ export function VendorSettingsForm() {
           businessEmail: profile.businessEmail,
           businessPhone: profile.businessPhone,
           description: profile.description,
+          headline: profile.headline,
+          tagline: profile.tagline,
+          heroImage: profile.heroImage,
           openingHours: linesToArray(hoursText),
           servesCuisine: cuisineText
             .split(',')
@@ -199,6 +205,38 @@ export function VendorSettingsForm() {
             placeholder="https://…"
             onChange={value => set('logo', value)}
             error={fieldErrors.logo}
+          />
+
+          <Field
+            id="headline"
+            label="Home page headline"
+            placeholder={`Fresh food from ${profile.name || 'your kitchen'}`}
+            value={profile.headline}
+            onChange={value => set('headline', value)}
+            error={fieldErrors.headline}
+          />
+
+          <div className="space-y-2">
+            <Label htmlFor="tagline">Home page tagline</Label>
+            <textarea
+              id="tagline"
+              className="min-h-16 w-full rounded-md border border-gray-200 p-2 text-sm"
+              placeholder="One line under the headline, on your home page."
+              value={profile.tagline}
+              onChange={event => set('tagline', event.target.value)}
+            />
+            {fieldErrors.tagline && (
+              <p className="text-sm text-red-600">{fieldErrors.tagline}</p>
+            )}
+          </div>
+
+          <Field
+            id="heroImage"
+            label="Home page image URL"
+            placeholder="https://…"
+            value={profile.heroImage}
+            onChange={value => set('heroImage', value)}
+            error={fieldErrors.heroImage}
           />
 
           <div className="space-y-2">

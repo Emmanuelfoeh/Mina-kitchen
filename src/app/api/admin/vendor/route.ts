@@ -55,6 +55,15 @@ const vendorProfileSchema = z.object({
   businessPhone: z.string().min(1, 'Phone is required').max(40).optional(),
   description: z.string().max(2000).optional(),
 
+  /**
+   * Storefront hero copy. Optional, and the home page falls back to generic
+   * wording without them — a vendor who never opens this page still gets a
+   * storefront that reads as theirs rather than as somebody else's.
+   */
+  tagline: z.string().max(140).optional(),
+  headline: z.string().max(120).optional(),
+  heroImage: z.url('Must be an image URL').or(z.literal('')).optional(),
+
   address: z
     .object({
       streetAddress: z.string().min(1),
@@ -72,6 +81,9 @@ const vendorProfileSchema = z.object({
 
 /** The keys that live inside the `settings` JSON blob rather than on columns. */
 const SETTINGS_KEYS = [
+  'tagline',
+  'headline',
+  'heroImage',
   'address',
   'openingHours',
   'servesCuisine',
@@ -119,6 +131,10 @@ function toProfile(vendor: {
     businessEmail: vendor.businessEmail,
     businessPhone: vendor.businessPhone,
     description: vendor.description ?? '',
+
+    tagline: settings.tagline ?? '',
+    headline: settings.headline ?? '',
+    heroImage: settings.heroImage ?? '',
 
     address: settings.address ?? null,
     openingHours: settings.openingHours ?? [],

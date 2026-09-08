@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { handlePlanLimit } from '@/lib/plan-limit-client';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -139,12 +141,20 @@ export function PackageForm({ initialData }: PackageFormProps) {
       if (response.ok) {
         router.push('/admin/packages');
         router.refresh();
-      } else {
-        const error = await response.json();
-        console.error('Failed to save package:', error);
+        return;
+      }
+
+      const body = await response.json();
+
+      // A plan limit has numbers and a way out; anything else at least gets
+      // said out loud. This used to console.error and show the vendor nothing
+      // at all — the form simply stopped, with no explanation on screen.
+      if (!handlePlanLimit(response.status, body)) {
+        toast.error(body.error ?? 'Could not save this package');
       }
     } catch (error) {
       console.error('Failed to save package:', error);
+      toast.error('Could not save this package');
     } finally {
       setIsLoading(false);
     }

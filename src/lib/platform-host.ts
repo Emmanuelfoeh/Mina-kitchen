@@ -71,3 +71,21 @@ export function platformHostAllows(pathname: string): boolean {
     pathname === '/favicon.ico'
   );
 }
+
+/**
+ * Whether this storefront is the platform's own, rather than a customer's.
+ *
+ * Used to decide where "run your restaurant on this platform" may be
+ * advertised. On a vendor's subdomain — and emphatically on their own custom
+ * domain — a link inviting their diners to start a competing store is somewhere
+ * between tactless and a breach of what they are paying for.
+ *
+ * The flagship store on the apex is the platform's own shopfront, so it is the
+ * one place the pitch belongs.
+ */
+export function isPlatformOwnStorefront(vendor: {
+  subdomain: string;
+  customDomain?: string | null;
+}): boolean {
+  return vendor.subdomain === 'default' && !vendor.customDomain;
+}

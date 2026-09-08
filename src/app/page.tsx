@@ -6,31 +6,42 @@ import { Input } from '@/components/ui/input';
 import { PopularDishes } from '@/components/home/popular-dishes';
 import Link from 'next/link';
 import { Check, Star, Mail, ShoppingCart } from 'lucide-react';
-import { generateMetadata } from '@/lib/metadata';
+import { getCurrentVendor } from '@/lib/vendor-context';
+import { generateVendorMetadata } from '@/lib/vendor-metadata';
+import type { VendorSettings } from '@/types';
 
-export const metadata: Metadata = generateMetadata({
-  title: 'Mina Kitchen - Authentic African Cuisine in Toronto',
-  description:
-    'Order authentic West African dishes online. Experience traditional Jollof rice, Egusi soup, Suya, and more. Fresh ingredients, bold flavors, delivered to your door in Toronto and GTA.',
-  keywords: [
-    'African food Toronto',
-    'West African cuisine',
-    'Jollof rice delivery',
-    'Nigerian food Toronto',
-    'Ghanaian food',
-    'African restaurant',
-    'Egusi soup',
-    'Suya Toronto',
-    'authentic African food',
-    'food delivery Toronto',
-    'meal packages',
-    'African catering',
-  ],
-  url: '/',
-  type: 'website',
-});
+/**
+ * The storefront home page, for whichever vendor this host resolves to.
+ *
+ * It used to be one restaurant's landing page with its name, its cuisine and
+ * its city baked into the copy and the SEO tags — so every other vendor's
+ * storefront wrapped their own nav and footer around somebody else's words.
+ *
+ * The hero now comes from the vendor record. `tagline`, `headline` and
+ * `heroImage` are optional settings a vendor edits on /admin/settings; the
+ * fallbacks are deliberately generic, because a store that has not written
+ * its own copy should read as unfinished, never as another business.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  return generateVendorMetadata();
+}
 
-export default function Home() {
+/** The stock hero, used until a vendor supplies their own. */
+const FALLBACK_HERO =
+  'https://images.unsplash.com/photo-1546833999-b9f581a1996d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2340&q=80';
+
+export default async function Home() {
+  const vendor = await getCurrentVendor();
+  const settings = (vendor?.settings ?? {}) as VendorSettings;
+
+  const storeName = vendor?.name ?? 'Our kitchen';
+  const headline = settings.headline?.trim() || `Fresh food from ${storeName}`;
+  const tagline =
+    settings.tagline?.trim() ||
+    vendor?.description?.trim() ||
+    'Order online and have it delivered to your door.';
+  const heroImage = settings.heroImage?.trim() || FALLBACK_HERO;
+
   return (
     <div className="bg-background-light min-h-screen">
       {/* Hero Section */}
@@ -41,17 +52,13 @@ export default function Home() {
             <div className="flex flex-1 flex-col gap-6 lg:max-w-[50%]">
               <div className="flex flex-col gap-3 text-left">
                 <Badge className="inline-flex w-fit items-center gap-1 rounded-full border-0 bg-[#f2330d]/10 px-3 py-1 text-xs font-bold tracking-wide text-[#f2330d] uppercase">
-                  🇨🇦 Authentic Taste in Canada
+                  {storeName}
                 </Badge>
                 <h1 className="text-text-dark text-4xl leading-[1.1] font-extrabold tracking-[-0.033em] lg:text-6xl">
-                  Authentic African{' '}
-                  <span className="text-[#f2330d]">Flavors</span>, Delivered to
-                  You.
+                  {headline}
                 </h1>
                 <p className="max-w-135 text-base leading-relaxed font-normal text-[#5c4a45] lg:text-lg">
-                  Experience the comforting taste of home with Chef&apos;s
-                  signature Jollof, soups, and grilled specials. Freshly made in
-                  Canada, rooted in tradition.
+                  {tagline}
                 </p>
               </div>
               <div className="flex flex-wrap gap-3 pt-2">
@@ -87,10 +94,7 @@ export default function Home() {
               <div className="absolute top-10 -right-10 h-full w-full rounded-full bg-[#fcece9] opacity-60 blur-3xl"></div>
               <div
                 className="relative h-full w-full overflow-hidden rounded-2xl bg-gray-200 bg-cover bg-center shadow-2xl"
-                style={{
-                  backgroundImage:
-                    "url('https://images.unsplash.com/photo-1546833999-b9f581a1996d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2340&q=80')",
-                }}
+                style={{ backgroundImage: `url('${heroImage}')` }}
               ></div>
               {/* Floating Badge */}
               <div className="absolute -bottom-6 -left-4 flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-xl lg:bottom-6 lg:-left-8">

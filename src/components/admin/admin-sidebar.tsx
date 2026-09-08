@@ -11,44 +11,63 @@ import {
   Package,
   Settings,
 } from 'lucide-react';
+import { useCapabilities } from '@/hooks/use-capabilities';
+import type { Capability } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
-const sidebarItems = [
+/**
+ * Each destination names the capability it needs.
+ *
+ * The API has been capability-gated since the role split, but this list was
+ * not — so floor staff saw "Settings", followed it, and landed on a page whose
+ * every card 403s and renders nothing. Showing someone a door that opens onto
+ * a wall is worse than not showing the door.
+ *
+ * This is presentation, never enforcement: the server decides, and it decides
+ * again regardless of what is rendered here.
+ */
+const sidebarItems: Array<{
+  title: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  capability: Capability;
+  badge?: string;
+}> = [
   {
     title: 'Dashboard',
     href: '/admin',
     icon: LayoutDashboard,
+    capability: 'orders:read',
   },
   {
     title: 'Live Orders',
     href: '/admin/orders',
     icon: ShoppingBag,
-    badge: '',
+    capability: 'orders:read',
   },
   {
     title: 'Menu Management',
     href: '/admin/menu',
     icon: BookOpen,
+    capability: 'menu:read',
   },
   {
     title: 'Package Management',
     href: '/admin/packages',
     icon: Package,
+    capability: 'packages:read',
   },
   {
     title: 'Customers',
     href: '/admin/customers',
     icon: Users,
+    capability: 'customers:read',
   },
-  // {
-  //   title: 'Reports',
-  //   href: '/admin/reports',
-  //   icon: BarChart3,
-  // },
   {
     title: 'Settings',
     href: '/admin/settings',
     icon: Settings,
+    capability: 'settings:write',
   },
 ];
 
@@ -56,10 +75,17 @@ export function AdminSidebar({ className }: { className?: string }) {
   const pathname = usePathname();
   const router = useRouter();
 
+  const { can, isLoading } = useCapabilities();
+
+  // Rendered optimistically while the role is still loading: a sidebar that
+  // pops items in a moment after paint reads as broken.
+  const items = isLoading
+    ? sidebarItems
+    : sidebarItems.filter(item => can(item.capability));
+
   // No link to the platform plane. It lives on its own host now, so a relative
   // href from here would 404 — and a cross-host link would put the two planes
   // back in one navigation, which is the confusion the split removed.
-  const items = sidebarItems;
 
   const handleLogout = () => {
     // Clear admin token

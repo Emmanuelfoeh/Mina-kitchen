@@ -25,6 +25,7 @@ import { getCurrentVendor } from '@/lib/vendor-context';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { VendorProvider } from '@/components/vendor/vendor-provider';
+import { StorefrontNotice } from '@/components/vendor/storefront-notice';
 import './globals.css';
 
 const geistSans = Geist({
@@ -132,6 +133,7 @@ export default async function RootLayout({
                 <AnalyticsProvider>
                   <AuthProvider>
                     <NavigationTracker />
+                    <StorefrontNotice />
                     <ConditionalNav />
                     <main id="main-content" tabIndex={-1}>
                       {children}
