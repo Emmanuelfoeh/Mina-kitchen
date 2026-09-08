@@ -6,7 +6,7 @@ import { createHmac } from 'node:crypto';
 
 import { PaystackProvider } from '@/lib/billing/paystack';
 
-const SECRET = '';
+const SECRET = 'test-webhook-secret';
 
 const provider = new PaystackProvider(SECRET);
 
