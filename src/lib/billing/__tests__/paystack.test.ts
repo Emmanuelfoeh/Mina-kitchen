@@ -6,7 +6,7 @@ import { createHmac } from 'node:crypto';
 
 import { PaystackProvider } from '@/lib/billing/paystack';
 
-const SECRET = 'sk_test_placeholder';
+const SECRET = '';
 
 const provider = new PaystackProvider(SECRET);
 
