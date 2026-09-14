@@ -64,6 +64,16 @@ const vendorProfileSchema = z.object({
   headline: z.string().max(120).optional(),
   heroImage: z.url('Must be an image URL').or(z.literal('')).optional(),
 
+  /**
+   * The vendor's own words for /about.
+   *
+   * Needed because that page had no per-vendor source at all: it shipped one
+   * restaurant's story — a chef's journey across oceans, "15+ Years
+   * Experience" — to every storefront on the platform. Blank is a fine
+   * answer; the page renders a short honest version instead of inventing one.
+   */
+  story: z.string().max(5000).optional(),
+
   address: z
     .object({
       streetAddress: z.string().min(1),
@@ -84,6 +94,7 @@ const SETTINGS_KEYS = [
   'tagline',
   'headline',
   'heroImage',
+  'story',
   'address',
   'openingHours',
   'servesCuisine',
@@ -135,6 +146,7 @@ function toProfile(vendor: {
     tagline: settings.tagline ?? '',
     headline: settings.headline ?? '',
     heroImage: settings.heroImage ?? '',
+    story: settings.story ?? '',
 
     address: settings.address ?? null,
     openingHours: settings.openingHours ?? [],

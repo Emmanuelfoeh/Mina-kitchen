@@ -14,6 +14,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useCurrency } from '@/hooks/use-currency';
 import {
   Plus,
   Trash2,
@@ -54,6 +55,7 @@ export function CustomizationBuilder({
   onChange,
   disabled = false,
 }: CustomizationBuilderProps) {
+  const { format } = useCurrency();
   const [editingCustomization, setEditingCustomization] = useState<
     string | null
   >(null);
@@ -510,7 +512,9 @@ export function CustomizationBuilder({
                                               {option.priceModifier > 0
                                                 ? '+'
                                                 : ''}
-                                              ${option.priceModifier.toFixed(2)}
+                                              {format(
+                                                Number(option.priceModifier)
+                                              )}
                                             </Badge>
                                           )}
                                           <Badge

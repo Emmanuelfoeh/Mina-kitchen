@@ -1,11 +1,13 @@
 import { Metadata } from 'next';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { PopularDishes } from '@/components/home/popular-dishes';
 import Link from 'next/link';
-import { Check, Star, Mail, ShoppingCart } from 'lucide-react';
+import { ArrowRight, Check, Clock, MapPin, Phone } from 'lucide-react';
+
+import { PopularDishes } from '@/components/home/popular-dishes';
+import { Button } from '@/components/ui/button';
+import { forVendor } from '@/lib/db-scoped';
+import { hoursToday, parseOpeningHours } from '@/lib/opening-hours';
+import { safeJsonParse } from '@/lib/query-params';
+import { formatMoney } from '@/lib/money';
 import { getCurrentVendor } from '@/lib/vendor-context';
 import { generateVendorMetadata } from '@/lib/vendor-metadata';
 import type { VendorSettings } from '@/types';
@@ -13,26 +15,43 @@ import type { VendorSettings } from '@/types';
 /**
  * The storefront home page, for whichever vendor this host resolves to.
  *
- * It used to be one restaurant's landing page with its name, its cuisine and
- * its city baked into the copy and the SEO tags — so every other vendor's
- * storefront wrapped their own nav and footer around somebody else's words.
+ * Everything below the hero used to be one restaurant's marketing page, shown
+ * to every vendor's diners:
  *
- * The hero now comes from the vendor record. `tagline`, `headline` and
- * `heroImage` are optional settings a vendor edits on /admin/settings; the
- * fallbacks are deliberately generic, because a store that has not written
- * its own copy should read as unfinished, never as another business.
+ *  - **Three testimonials that were invented.** "Sarah M., Toronto ON —
+ *    Finally found authentic Jollof in Toronto!", with a stock portrait and
+ *    five stars, rendered on the storefront of every restaurant on the
+ *    platform. Fabricated reviews attributed to named people are not a
+ *    placeholder; in most of the markets this platform sells into they are
+ *    also unlawful.
+ *  - **Three meal packages with invented prices** — $85, $160, $280 — and a
+ *    "Most Popular" flag on the middle one, linking to the real /packages
+ *    page where none of them existed.
+ *  - **"1k+ Happy Eaters"** above five stars, and per-vendor claims of "Halal
+ *    Options" and "Fast Delivery" that no vendor had made.
+ *  - **A newsletter form** that collected an email address and did nothing
+ *    with it, under a promise of "exclusive discounts".
+ *
+ * What replaced them is the vendor's own data or nothing at all. Every section
+ * here is omitted when the underlying record is empty, so a store that has not
+ * finished setting itself up reads as unfinished rather than as somebody else.
  */
 export async function generateMetadata(): Promise<Metadata> {
   return generateVendorMetadata();
 }
 
-/** The stock hero, used until a vendor supplies their own. */
-const FALLBACK_HERO =
-  'https://images.unsplash.com/photo-1546833999-b9f581a1996d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2340&q=80';
-
 export default async function Home() {
   const vendor = await getCurrentVendor();
   const settings = (vendor?.settings ?? {}) as VendorSettings;
+
+  // The three cheapest active packages, actually belonging to this vendor.
+  const packages = vendor
+    ? await forVendor(vendor.id).package.findMany({
+        where: { isActive: true },
+        orderBy: { price: 'asc' },
+        take: 3,
+      })
+    : [];
 
   const storeName = vendor?.name ?? 'Our kitchen';
   const headline = settings.headline?.trim() || `Fresh food from ${storeName}`;
@@ -40,383 +59,263 @@ export default async function Home() {
     settings.tagline?.trim() ||
     vendor?.description?.trim() ||
     'Order online and have it delivered to your door.';
-  const heroImage = settings.heroImage?.trim() || FALLBACK_HERO;
+  const heroImage = settings.heroImage?.trim();
+
+  const today = hoursToday(settings.openingHours);
+  const week = parseOpeningHours(settings.openingHours);
+  const cuisines = (settings.servesCuisine ?? []).filter(Boolean).slice(0, 4);
+  const address = settings.address;
 
   return (
-    <div className="bg-background-light min-h-screen">
-      {/* Hero Section */}
-      <section className="relative w-full overflow-hidden px-4 pt-8 pb-12 md:px-10 lg:px-40 lg:py-16">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col-reverse gap-8 lg:flex-row lg:items-center">
-            {/* Hero Text */}
-            <div className="flex flex-1 flex-col gap-6 lg:max-w-[50%]">
-              <div className="flex flex-col gap-3 text-left">
-                <Badge className="inline-flex w-fit items-center gap-1 rounded-full border-0 bg-[#f2330d]/10 px-3 py-1 text-xs font-bold tracking-wide text-[#f2330d] uppercase">
-                  {storeName}
-                </Badge>
-                <h1 className="text-text-dark text-4xl leading-[1.1] font-extrabold tracking-[-0.033em] lg:text-6xl">
-                  {headline}
-                </h1>
-                <p className="max-w-135 text-base leading-relaxed font-normal text-[#5c4a45] lg:text-lg">
-                  {tagline}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3 pt-2">
+    <div className="bg-background min-h-screen">
+      {/* ---------------------------------------------------------------- Hero */}
+      <section className="px-4 pt-10 pb-14 md:px-10 lg:px-20 lg:pt-16">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-2 lg:gap-16">
+          <div className="flex flex-col gap-6">
+            <span className="bg-brand-subtle text-brand w-fit rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase">
+              {storeName}
+            </span>
+
+            <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance lg:text-6xl">
+              {headline}
+            </h1>
+
+            <p className="text-muted-foreground max-w-lg text-lg leading-relaxed text-pretty">
+              {tagline}
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Button size="lg" asChild>
                 <Link href="/menu">
-                  <Button className="flex h-12 min-w-35 cursor-pointer items-center justify-center rounded-lg bg-[#f2330d] px-6 text-base font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:bg-[#d12b0a]">
-                    Order Now
-                  </Button>
+                  Order now
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
-                <Link href="/packages">
-                  <Button
-                    variant="outline"
-                    className="flex h-12 min-w-35 cursor-pointer items-center justify-center rounded-lg border border-[#e6dbd9] bg-white px-6 text-base font-bold text-[#1c100d] transition-all hover:bg-gray-50"
-                  >
-                    View Packages
-                  </Button>
-                </Link>
-              </div>
-              {/* Trust Signals */}
-              <div className="mt-4 flex items-center gap-6 text-sm font-medium text-[#5c4a45]">
-                <div className="flex items-center gap-2">
-                  <Check className="text-[20px] text-[#f2330d]" />
-                  <span>Halal Options</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <ShoppingCart className="text-[20px] text-[#f2330d]" />
-                  <span>Fast Delivery</span>
-                </div>
-              </div>
+              </Button>
+              {packages.length > 0 && (
+                <Button size="lg" variant="outline" asChild>
+                  <Link href="/packages">View packages</Link>
+                </Button>
+              )}
             </div>
-            {/* Hero Image */}
-            <div className="relative aspect-[4/3] max-h-[500px] w-full flex-1 lg:aspect-square lg:max-h-[600px]">
-              {/* Decorative blob background */}
-              <div className="absolute top-10 -right-10 h-full w-full rounded-full bg-[#fcece9] opacity-60 blur-3xl"></div>
-              <div
-                className="relative h-full w-full overflow-hidden rounded-2xl bg-gray-200 bg-cover bg-center shadow-2xl"
-                style={{ backgroundImage: `url('${heroImage}')` }}
-              ></div>
-              {/* Floating Badge */}
-              <div className="absolute -bottom-6 -left-4 flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-xl lg:bottom-6 lg:-left-8">
-                <div className="flex -space-x-3">
-                  <div
-                    className="h-10 w-10 rounded-full border-2 border-white bg-gray-200 bg-cover bg-center"
-                    style={{
-                      backgroundImage:
-                        "url('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&w=150&q=80')",
-                    }}
-                  ></div>
-                  <div
-                    className="h-10 w-10 rounded-full border-2 border-white bg-gray-200 bg-cover bg-center"
-                    style={{
-                      backgroundImage:
-                        "url('https://images.unsplash.com/photo-1494790108755-2616b612b786?ixlib=rb-4.0.3&w=150&q=80')",
-                    }}
-                  ></div>
-                  <div
-                    className="h-10 w-10 rounded-full border-2 border-white bg-gray-200 bg-cover bg-center"
-                    style={{
-                      backgroundImage:
-                        "url('https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&w=150&q=80')",
-                    }}
-                  ></div>
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#1c100d]">
-                    1k+ Happy Eaters
-                  </p>
-                  <div className="flex text-[10px] text-yellow-400">
-                    <Star className="fill-current text-[14px]" />
-                    <Star className="fill-current text-[14px]" />
-                    <Star className="fill-current text-[14px]" />
-                    <Star className="fill-current text-[14px]" />
-                    <Star className="fill-current text-[14px]" />
+
+            {/* Only facts this vendor has actually entered. */}
+            {(today || cuisines.length > 0 || settings.priceRange) && (
+              <dl className="flex flex-wrap gap-x-8 gap-y-4 pt-4">
+                {today && (
+                  <div className="flex flex-col gap-1">
+                    <dt className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                      Open today
+                    </dt>
+                    <dd className="text-sm font-semibold">{today}</dd>
                   </div>
-                </div>
+                )}
+                {cuisines.length > 0 && (
+                  <div className="flex flex-col gap-1">
+                    <dt className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                      Kitchen
+                    </dt>
+                    <dd className="text-sm font-semibold">
+                      {cuisines.join(' · ')}
+                    </dd>
+                  </div>
+                )}
+                {settings.priceRange && (
+                  <div className="flex flex-col gap-1">
+                    <dt className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                      Typical spend
+                    </dt>
+                    <dd className="text-sm font-semibold">
+                      {settings.priceRange}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+          </div>
+
+          <div className="bg-muted relative aspect-4/3 w-full overflow-hidden rounded-2xl border">
+            {heroImage ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a vendor-supplied URL on an arbitrary host; the loader's allowlist cannot cover it
+              <img
+                src={heroImage}
+                alt=""
+                className="size-full object-cover"
+                loading="eager"
+              />
+            ) : (
+              <div className="text-muted-foreground flex size-full flex-col items-center justify-center gap-2 text-sm">
+                <span>No hero image yet</span>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Popular Dishes Section */}
+      {/* ------------------------------------------------------- Popular dishes */}
       <PopularDishes />
 
-      {/* Meal Packages Section */}
-      <section className="relative bg-[#fcf9f8] py-16">
-        {/* Decorative pattern */}
-        <div
-          className="absolute inset-0 opacity-[0.03]"
-          style={{
-            backgroundImage: 'radial-gradient(#1c100d 1px, transparent 1px)',
-            backgroundSize: '20px 20px',
-          }}
-        ></div>
-        <div className="relative mx-auto max-w-[1280px] px-4 md:px-10 lg:px-40">
-          <div className="mb-12 text-center">
-            <h2 className="text-3xl leading-tight font-bold tracking-[-0.02em] text-[#1c100d]">
-              Weekly Meal Packages
-            </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-[#5c4a45]">
-              Save time and money with our curated meal boxes. Perfect for busy
-              professionals and families.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {/* Package 1 */}
-            <Card className="flex flex-col rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-              <div className="mb-4 flex items-center justify-between">
-                <Badge className="rounded-full border-0 bg-blue-100 px-3 py-1 text-xs font-bold tracking-wider text-blue-700 uppercase">
-                  Starter
-                </Badge>
+      {/* ------------------------------------------------------------ Packages */}
+      {packages.length > 0 && (
+        <section className="bg-muted/40 border-y px-4 py-16 md:px-10 lg:px-20">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                  Order once, eat all week
+                </span>
+                <h2 className="mt-1.5 text-3xl font-bold tracking-tight">
+                  Meal packages
+                </h2>
               </div>
-              <h3 className="mb-2 text-xl font-bold text-[#1c100d]">
-                The Weekly Taste
-              </h3>
-              <p className="mb-6 text-sm text-[#5c4a45]">
-                Perfect for lunch breaks. A variety of rice dishes and sides.
-              </p>
-              <div className="mb-6 flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[#1c100d]">$85</span>
-                <span className="text-sm text-[#5c4a45]">/ week</span>
-              </div>
-              <ul className="mb-8 flex flex-col gap-3">
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />5 Lunch Meals
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />1 Side Dish
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />
-                  Free Delivery
-                </li>
-              </ul>
-              <Link href="/packages">
-                <Button
-                  variant="outline"
-                  className="mt-auto w-full rounded-lg border border-[#f2330d] py-3 text-sm font-bold text-[#f2330d] transition-colors hover:bg-[#f2330d]/5"
-                >
-                  Select Plan
-                </Button>
+              <Link
+                href="/packages"
+                className="text-brand flex items-center gap-1.5 text-sm font-semibold hover:underline"
+              >
+                See all packages
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
-            </Card>
+            </div>
 
-            {/* Package 2 (Highlighted) */}
-            <Card className="relative z-10 -mt-4 mb-4 flex flex-col rounded-2xl border-2 border-[#f2330d] bg-white p-6 shadow-xl">
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#f2330d] px-4 py-1 text-xs font-bold tracking-wider text-white uppercase shadow-sm">
-                Most Popular
-              </div>
-              <div className="mt-2 mb-4 flex items-center justify-between">
-                <Badge className="rounded-full border-0 bg-[#f2330d]/10 px-3 py-1 text-xs font-bold tracking-wider text-[#f2330d] uppercase">
-                  Standard
-                </Badge>
-              </div>
-              <h3 className="mb-2 text-xl font-bold text-[#1c100d]">
-                Couple&apos;s Delight
-              </h3>
-              <p className="mb-6 text-sm text-[#5c4a45]">
-                Designed for two. Generous portions of our best sellers.
-              </p>
-              <div className="mb-6 flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[#1c100d]">$160</span>
-                <span className="text-sm text-[#5c4a45]">/ week</span>
-              </div>
-              <ul className="mb-8 flex flex-col gap-3">
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />
-                  10 Meals (Lunch & Dinner)
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />2 Large Sides
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />2 Drinks
-                  Included
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />
-                  Priority Delivery
-                </li>
-              </ul>
-              <Link href="/packages">
-                <Button className="mt-auto w-full rounded-lg bg-[#f2330d] py-3 text-sm font-bold text-white shadow-lg transition-colors hover:bg-[#d12b0a]">
-                  Select Plan
-                </Button>
-              </Link>
-            </Card>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {packages.map(pkg => {
+                const features = safeJsonParse<string[]>(pkg.features, []);
 
-            {/* Package 3 */}
-            <Card className="flex flex-col rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-              <div className="mb-4 flex items-center justify-between">
-                <Badge className="rounded-full border-0 bg-purple-100 px-3 py-1 text-xs font-bold tracking-wider text-purple-700 uppercase">
-                  Family
-                </Badge>
-              </div>
-              <h3 className="mb-2 text-xl font-bold text-[#1c100d]">
-                Family Feast Box
-              </h3>
-              <p className="mb-6 text-sm text-[#5c4a45]">
-                Feed the whole family with a variety of soups, swallows, and
-                rice.
-              </p>
-              <div className="mb-6 flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-[#1c100d]">$280</span>
-                <span className="text-sm text-[#5c4a45]">/ week</span>
-              </div>
-              <ul className="mb-8 flex flex-col gap-3">
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />
-                  20 Family-Sized Portions
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />4 Large Sides
-                </li>
-                <li className="flex items-center gap-3 text-sm text-[#1c100d]">
-                  <Check className="text-[18px] text-green-500" />
-                  Weekend Special Treat
-                </li>
-              </ul>
-              <Link href="/packages">
-                <Button
-                  variant="outline"
-                  className="mt-auto w-full rounded-lg border border-[#f2330d] py-3 text-sm font-bold text-[#f2330d] transition-colors hover:bg-[#f2330d]/5"
-                >
-                  Select Plan
-                </Button>
-              </Link>
-            </Card>
+                return (
+                  <div
+                    key={pkg.id}
+                    className="bg-card flex flex-col gap-5 rounded-xl border p-6 shadow-sm"
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <h3 className="text-lg font-semibold tracking-tight">
+                        {pkg.name}
+                      </h3>
+                      <p className="text-muted-foreground text-sm leading-relaxed">
+                        {pkg.description}
+                      </p>
+                    </div>
+
+                    <p className="tabular text-3xl font-semibold tracking-tight">
+                      {formatMoney(Number(pkg.price), vendor?.currency)}
+                    </p>
+
+                    {features.length > 0 && (
+                      <ul className="flex flex-col gap-2.5">
+                        {features.slice(0, 5).map(feature => (
+                          <li
+                            key={feature}
+                            className="flex items-start gap-2.5 text-sm"
+                          >
+                            <Check
+                              className="text-success mt-0.5 size-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {feature}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <Button variant="outline" className="mt-auto" asChild>
+                      <Link
+                        href={pkg.slug ? `/packages/${pkg.slug}` : '/packages'}
+                      >
+                        Choose this package
+                      </Link>
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Testimonials Section */}
-      <section className="bg-white py-16">
-        <div className="mx-auto max-w-[1280px] px-4 md:px-10 lg:px-40">
-          <div className="mb-10 flex flex-col items-center gap-2 text-center">
-            <Badge
-              variant="outline"
-              className="border-[#f2330d] text-sm font-bold tracking-wider text-[#f2330d] uppercase"
-            >
-              Testimonials
-            </Badge>
-            <h2 className="text-3xl font-bold text-[#1c100d]">
-              What Our Customers Say
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <Card className="rounded-xl border border-[#f4e9e7] bg-[#fcf9f8] p-6">
-              <div className="mb-4 flex gap-1 text-yellow-400">
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
+      {/* ------------------------------------------------------- Store details */}
+      {(week.length > 0 || address || vendor?.businessPhone) && (
+        <section className="px-4 py-16 md:px-10 lg:px-20">
+          <div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-3">
+            {week.length > 0 && (
+              <div className="bg-card rounded-xl border p-6 shadow-sm">
+                <h3 className="mb-4 flex items-center gap-2.5 text-base font-semibold">
+                  <Clock className="text-brand size-4" aria-hidden="true" />
+                  Opening hours
+                </h3>
+                <dl className="flex flex-col gap-2">
+                  {week.map(day => (
+                    <div
+                      key={day.label}
+                      className="flex items-baseline justify-between gap-4 text-sm"
+                    >
+                      <dt
+                        className={
+                          day.isToday
+                            ? 'font-semibold'
+                            : 'text-muted-foreground'
+                        }
+                      >
+                        {day.label}
+                      </dt>
+                      <dd
+                        className={
+                          day.isToday
+                            ? 'font-semibold'
+                            : 'text-muted-foreground'
+                        }
+                      >
+                        {day.hours ?? 'Closed'}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <p className="mb-6 text-sm leading-relaxed text-[#5c4a45]">
-                &quot;Finally found authentic Jollof in Toronto! The smokiness
-                is just right, and the delivery was super fast. Highly
-                recommended!&quot;
-              </p>
-              <div className="flex items-center gap-3">
-                <div
-                  className="h-10 w-10 rounded-full bg-gray-200 bg-cover bg-center"
-                  style={{
-                    backgroundImage:
-                      "url('https://images.unsplash.com/photo-1494790108755-2616b612b786?ixlib=rb-4.0.3&w=150&q=80')",
-                  }}
-                ></div>
-                <div>
-                  <p className="text-sm font-bold text-[#1c100d]">Sarah M.</p>
-                  <p className="text-xs text-[#5c4a45]">Toronto, ON</p>
+            )}
+
+            {address && (
+              <div className="bg-card rounded-xl border p-6 shadow-sm">
+                <h3 className="mb-4 flex items-center gap-2.5 text-base font-semibold">
+                  <MapPin className="text-brand size-4" aria-hidden="true" />
+                  Where we are
+                </h3>
+                <address className="text-muted-foreground text-sm leading-relaxed not-italic">
+                  {address.streetAddress}
+                  <br />
+                  {address.addressLocality}
+                  {address.addressRegion ? `, ${address.addressRegion}` : ''}
+                  <br />
+                  {address.postalCode}
+                </address>
+              </div>
+            )}
+
+            {(vendor?.businessPhone || vendor?.businessEmail) && (
+              <div className="bg-card rounded-xl border p-6 shadow-sm">
+                <h3 className="mb-4 flex items-center gap-2.5 text-base font-semibold">
+                  <Phone className="text-brand size-4" aria-hidden="true" />
+                  Get in touch
+                </h3>
+                <div className="flex flex-col gap-2 text-sm">
+                  {vendor.businessPhone && (
+                    <a
+                      href={`tel:${vendor.businessPhone}`}
+                      className="hover:text-brand"
+                    >
+                      {vendor.businessPhone}
+                    </a>
+                  )}
+                  {vendor.businessEmail && (
+                    <a
+                      href={`mailto:${vendor.businessEmail}`}
+                      className="hover:text-brand break-all"
+                    >
+                      {vendor.businessEmail}
+                    </a>
+                  )}
                 </div>
               </div>
-            </Card>
-
-            <Card className="rounded-xl border border-[#f4e9e7] bg-[#fcf9f8] p-6">
-              <div className="mb-4 flex gap-1 text-yellow-400">
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-              </div>
-              <p className="mb-6 text-sm leading-relaxed text-[#5c4a45]">
-                &quot;The Egusi soup reminds me so much of my grandmother&apos;s
-                cooking. It&apos;s rich, flavorful, and the portions are
-                generous.&quot;
-              </p>
-              <div className="flex items-center gap-3">
-                <div
-                  className="h-10 w-10 rounded-full bg-gray-200 bg-cover bg-center"
-                  style={{
-                    backgroundImage:
-                      "url('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&w=150&q=80')",
-                  }}
-                ></div>
-                <div>
-                  <p className="text-sm font-bold text-[#1c100d]">David O.</p>
-                  <p className="text-xs text-[#5c4a45]">Mississauga, ON</p>
-                </div>
-              </div>
-            </Card>
-
-            <Card className="rounded-xl border border-[#f4e9e7] bg-[#fcf9f8] p-6">
-              <div className="mb-4 flex gap-1 text-yellow-400">
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[20px]" />
-                <Star className="fill-current text-[16px]" />
-              </div>
-              <p className="mb-6 text-sm leading-relaxed text-[#5c4a45]">
-                &quot;Subscribed to the Weekly Taste package for work lunches.
-                It saves me so much time and the variety keeps it
-                interesting.&quot;
-              </p>
-              <div className="flex items-center gap-3">
-                <div
-                  className="h-10 w-10 rounded-full bg-gray-200 bg-cover bg-center"
-                  style={{
-                    backgroundImage:
-                      "url('https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&w=150&q=80')",
-                  }}
-                ></div>
-                <div>
-                  <p className="text-sm font-bold text-[#1c100d]">Jessica T.</p>
-                  <p className="text-xs text-[#5c4a45]">North York, ON</p>
-                </div>
-              </div>
-            </Card>
+            )}
           </div>
-        </div>
-      </section>
-
-      {/* Newsletter Section */}
-      <section className="bg-[#f2330d] py-12 text-white">
-        <div className="mx-auto flex max-w-[960px] flex-col items-center gap-6 px-4 text-center md:px-10">
-          <div className="rounded-full bg-white/10 p-3">
-            <Mail className="text-[32px]" />
-          </div>
-          <h2 className="text-2xl font-bold md:text-3xl">
-            Get Special Offers & New Menu Alerts
-          </h2>
-          <p className="max-w-md text-white/80">
-            Join our community to receive exclusive discounts and be the first
-            to know when new seasonal dishes arrive.
-          </p>
-          <div className="flex w-full max-w-md flex-col gap-3 sm:flex-row">
-            <Input
-              className="flex-1 rounded-lg border-none px-4 py-3 text-[#1c100d] focus:ring-2 focus:ring-white/50"
-              placeholder="Enter your email"
-              type="email"
-            />
-            <Button className="rounded-lg bg-[#221310] px-6 py-3 font-bold text-white transition hover:bg-black/80">
-              Subscribe
-            </Button>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

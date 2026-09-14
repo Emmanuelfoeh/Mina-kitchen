@@ -18,8 +18,10 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useOrder } from '@/hooks/queries/use-order-queries';
+import { useCurrency } from '@/hooks/use-currency';
 
 export function OrderConfirmation() {
+  const { formatIn } = useCurrency();
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams.get('orderId');
@@ -31,6 +33,9 @@ export function OrderConfirmation() {
     error,
     refetch,
   } = useOrder(orderId || undefined);
+
+  // The order's own currency, not the store's current one.
+  const money = (amount: number) => formatIn(amount, order?.currency);
 
   // Redirect to home if no orderId
   if (!orderId) {
@@ -166,7 +171,7 @@ export function OrderConfirmation() {
               <div className="flex items-center justify-between">
                 <span className="font-medium">Total Amount</span>
                 <span className="text-lg font-bold">
-                  ${order.total.toFixed(2)}
+                  {money(Number(order.total))}
                 </span>
               </div>
             </CardContent>
@@ -309,10 +314,10 @@ export function OrderConfirmation() {
 
                     <div className="text-right">
                       <p className="font-medium">
-                        ${item.totalPrice.toFixed(2)}
+                        {money(Number(item.totalPrice))}
                       </p>
                       <p className="text-sm text-gray-500">
-                        ${item.unitPrice.toFixed(2)} each
+                        {money(Number(item.unitPrice))} each
                       </p>
                     </div>
                   </div>
@@ -330,12 +335,12 @@ export function OrderConfirmation() {
               <div className="space-y-3">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span>${order.subtotal.toFixed(2)}</span>
+                  <span>{money(Number(order.subtotal))}</span>
                 </div>
 
                 <div className="flex justify-between">
                   <span>Tax (HST)</span>
-                  <span>${order.tax.toFixed(2)}</span>
+                  <span>{money(Number(order.tax))}</span>
                 </div>
 
                 <div className="flex justify-between">
@@ -344,13 +349,13 @@ export function OrderConfirmation() {
                       ? 'Delivery Fee'
                       : 'Service Fee'}
                   </span>
-                  <span>${order.deliveryFee.toFixed(2)}</span>
+                  <span>{money(Number(order.deliveryFee))}</span>
                 </div>
 
                 {order.tip > 0 && (
                   <div className="flex justify-between">
                     <span>Tip</span>
-                    <span>${order.tip.toFixed(2)}</span>
+                    <span>{money(Number(order.tip))}</span>
                   </div>
                 )}
 
@@ -358,7 +363,7 @@ export function OrderConfirmation() {
 
                 <div className="flex justify-between text-lg font-bold">
                   <span>Total</span>
-                  <span>${order.total.toFixed(2)}</span>
+                  <span>{money(Number(order.total))}</span>
                 </div>
               </div>
             </CardContent>

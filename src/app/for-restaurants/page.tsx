@@ -49,15 +49,15 @@ const INCLUDED = [
 
 export default function ForRestaurantsPage() {
   return (
-    <main className="bg-white">
+    <main className="bg-background">
       <section className="mx-auto max-w-5xl px-6 py-16 lg:py-24">
-        <p className="text-sm font-semibold tracking-wide text-[#f2330d] uppercase">
+        <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
           For restaurants
         </p>
-        <h1 className="mt-3 max-w-3xl text-4xl font-extrabold tracking-tight text-[#1c100d] lg:text-5xl">
+        <h1 className="text-foreground mt-3 max-w-3xl text-4xl font-extrabold tracking-tight lg:text-5xl">
           Your kitchen, your storefront, your customers.
         </h1>
-        <p className="mt-4 max-w-2xl text-lg text-[#5c4a45]">
+        <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
           Take orders online under your own name and your own domain — not a
           listing on somebody else&apos;s marketplace. No commission on what you
           sell.
@@ -66,36 +66,43 @@ export default function ForRestaurantsPage() {
         <div className="mt-8 flex flex-wrap gap-3">
           <Button
             asChild
-            className="h-12 rounded-lg bg-[#f2330d] px-6 text-base font-bold text-white hover:bg-[#d12b0a]"
+            className="h-12 rounded-lg px-6 text-base font-semibold"
           >
             <Link href="/signup">Start free</Link>
           </Button>
-          <Button
-            asChild
-            variant="outline"
-            className="h-12 rounded-lg px-6 text-base font-bold"
-          >
-            <Link href="/admin/login">I already have a store</Link>
-          </Button>
         </div>
-        <p className="mt-3 text-sm text-[#5c4a45]">
+        <p className="text-muted-foreground mt-3 text-sm">
           Free trial. No card needed to start.
+        </p>
+        {/* Sign-in is deliberately not offered here. Auth is vendor-bound: a
+            session minted on the platform's host is refused on a restaurant's,
+            so a login form here could only ever fail — and on the marketing
+            host `/admin/login` is not served at all. Owners sign in at their
+            own address. */}
+        <p className="text-muted-foreground mt-2 text-sm">
+          Already running a store? Sign in at your own address —{' '}
+          <span className="text-foreground font-medium">
+            yourstore.minakitchen.ca/admin
+          </span>
+          .
         </p>
       </section>
 
-      <section className="border-y border-gray-100 bg-[#fcf9f8] py-16">
+      <section className="border-border bg-muted/40 border-y py-16">
         <div className="mx-auto max-w-5xl px-6">
-          <h2 className="text-2xl font-bold text-[#1c100d]">
+          <h2 className="text-foreground text-2xl font-bold">
             Live in an afternoon
           </h2>
           <ol className="mt-8 grid gap-8 md:grid-cols-3">
             {STEPS.map((step, index) => (
               <li key={step.title}>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f2330d] text-sm font-bold text-white">
+                <span className="bg-foreground text-background flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold">
                   {index + 1}
                 </span>
-                <h3 className="mt-3 font-bold text-[#1c100d]">{step.title}</h3>
-                <p className="mt-1 text-sm text-[#5c4a45]">{step.body}</p>
+                <h3 className="text-foreground mt-3 font-bold">{step.title}</h3>
+                <p className="text-muted-foreground mt-1 text-sm">
+                  {step.body}
+                </p>
               </li>
             ))}
           </ol>
@@ -105,20 +112,23 @@ export default function ForRestaurantsPage() {
       <section className="mx-auto max-w-5xl px-6 py-16">
         <div className="grid gap-12 md:grid-cols-2">
           <div>
-            <h2 className="text-2xl font-bold text-[#1c100d]">What you get</h2>
+            <h2 className="text-foreground text-2xl font-bold">What you get</h2>
             <ul className="mt-6 space-y-3">
               {INCLUDED.map(item => (
                 <li key={item} className="flex items-start gap-3">
-                  <Check className="mt-0.5 h-5 w-5 flex-none text-[#f2330d]" />
-                  <span className="text-[#5c4a45]">{item}</span>
+                  <Check
+                    className="text-success mt-0.5 size-5 flex-none"
+                    aria-hidden="true"
+                  />
+                  <span className="text-muted-foreground">{item}</span>
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <h2 className="text-2xl font-bold text-[#1c100d]">Plans</h2>
-            <p className="mt-2 text-sm text-[#5c4a45]">
+            <h2 className="text-foreground text-2xl font-bold">Plans</h2>
+            <p className="text-muted-foreground mt-2 text-sm">
               Start free, move up when your menu outgrows it. You are charged a
               flat subscription — never a cut of your orders.
             </p>
@@ -126,12 +136,9 @@ export default function ForRestaurantsPage() {
               {(['STARTER', 'PROFESSIONAL', 'ENTERPRISE'] as const).map(key => {
                 const plan = PLANS[key];
                 return (
-                  <li
-                    key={key}
-                    className="rounded-lg border border-gray-200 p-4"
-                  >
-                    <p className="font-bold text-[#1c100d]">{plan.label}</p>
-                    <p className="mt-1 text-sm text-[#5c4a45]">
+                  <li key={key} className="border-border rounded-lg border p-4">
+                    <p className="text-foreground font-bold">{plan.label}</p>
+                    <p className="text-muted-foreground mt-1 text-sm">
                       {plan.limits.menuItems === null
                         ? 'Unlimited menu items'
                         : `Up to ${plan.limits.menuItems} menu items`}
@@ -147,13 +154,13 @@ export default function ForRestaurantsPage() {
           </div>
         </div>
 
-        <div className="mt-16 rounded-2xl bg-[#1c100d] px-8 py-12 text-center">
+        <div className="bg-foreground mt-16 rounded-2xl px-8 py-12 text-center">
           <h2 className="text-2xl font-bold text-white">
             Ready to take your first order?
           </h2>
           <Button
             asChild
-            className="mt-6 h-12 rounded-lg bg-[#f2330d] px-8 text-base font-bold text-white hover:bg-[#d12b0a]"
+            className="mt-6 h-12 rounded-lg px-8 text-base font-semibold"
           >
             <Link href="/signup">Create your store</Link>
           </Button>

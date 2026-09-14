@@ -34,6 +34,7 @@ interface VendorProfile {
   headline: string;
   tagline: string;
   heroImage: string;
+  story: string;
   openingHours: string[];
   servesCuisine: string[];
   priceRange: string;
@@ -134,6 +135,7 @@ export function VendorSettingsForm() {
           headline: profile.headline,
           tagline: profile.tagline,
           heroImage: profile.heroImage,
+          story: profile.story,
           openingHours: linesToArray(hoursText),
           servesCuisine: cuisineText
             .split(',')
@@ -238,6 +240,24 @@ export function VendorSettingsForm() {
             onChange={value => set('heroImage', value)}
             error={fieldErrors.heroImage}
           />
+
+          <div className="space-y-2">
+            <Label htmlFor="story">Your story</Label>
+            <textarea
+              id="story"
+              className="border-input min-h-32 w-full rounded-md border p-2 text-sm"
+              placeholder="Shown on your About page. Who you are, what you cook, why."
+              value={profile.story}
+              onChange={event => set('story', event.target.value)}
+            />
+            <p className="text-muted-foreground text-xs">
+              Leave it blank and the About page simply shows less — it will
+              never make something up on your behalf.
+            </p>
+            {fieldErrors.story && (
+              <p className="text-danger-fg text-sm">{fieldErrors.story}</p>
+            )}
+          </div>
 
           <div className="space-y-2">
             <Label htmlFor="description">Description</Label>

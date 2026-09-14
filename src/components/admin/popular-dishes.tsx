@@ -3,8 +3,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useAdminDashboardStats } from '@/hooks/queries/use-admin-queries';
+import { useCurrency } from '@/hooks/use-currency';
 
 export function PopularDishes() {
+  const { format } = useCurrency();
   const { data, isLoading: loading } = useAdminDashboardStats();
   const popularItems = data?.popularDishes || [];
 
@@ -67,7 +69,7 @@ export function PopularDishes() {
                   {item.name}
                 </h4>
                 <p className="text-xs font-medium text-gray-500">
-                  ${item.revenue.toFixed(2)} revenue
+                  {format(Number(item.revenue))} revenue
                 </p>
               </div>
 

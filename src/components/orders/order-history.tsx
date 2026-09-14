@@ -8,8 +8,10 @@ import { Separator } from '@/components/ui/separator';
 import { Clock, MapPin, Package, ChevronRight, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useOrders } from '@/hooks/queries/use-order-queries';
+import { useCurrency } from '@/hooks/use-currency';
 
 export function OrderHistory() {
+  const { formatIn } = useCurrency();
   const { user, isAuthenticated } = useUserStore();
 
   // Fetch orders using TanStack Query - only fetches when user is authenticated
@@ -162,7 +164,7 @@ export function OrderHistory() {
                         {item.menuItem?.name || `Menu Item #${item.menuItemId}`}
                       </span>
                       <span className="font-medium">
-                        ${item.totalPrice.toFixed(2)}
+                        {formatIn(Number(item.totalPrice), order.currency)}
                       </span>
                     </div>
                   ))}
@@ -213,7 +215,7 @@ export function OrderHistory() {
                   <div className="flex justify-between">
                     <span className="text-gray-600">Total</span>
                     <span className="text-lg font-bold">
-                      ${order.total.toFixed(2)}
+                      {formatIn(Number(order.total), order.currency)}
                     </span>
                   </div>
 

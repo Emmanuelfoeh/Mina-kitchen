@@ -20,16 +20,6 @@ export default function AdminDashboard() {
             today.
           </p>
         </div>
-        {/* <div className="flex gap-3">
-          <Button variant="outline" className="gap-2 bg-white">
-            <Download className="w-4 h-4" />
-            Export Report
-          </Button>
-          <Button className="gap-2 bg-[#f97316] hover:bg-[#ea580c] text-white">
-            <Plus className="w-4 h-4" />
-            New Item
-          </Button>
-        </div> */}
       </div>
 
       {/* Metrics Grid */}

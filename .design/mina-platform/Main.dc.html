@@ -1,0 +1,1026 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+        />
+        <style>
+          body {
+            margin: 0;
+            font-family:
+              'Geist',
+              ui-sans-serif,
+              system-ui,
+              -apple-system,
+              'Segoe UI',
+              sans-serif;
+            background: #fdfcfb;
+            color: #1c1917;
+            -webkit-font-smoothing: antialiased;
+          }
+          a {
+            color: #44403c;
+          }
+          a:hover {
+            color: #1c1917;
+          }
+          .eyebrow {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #a8a29e;
+          }
+          .sect-title {
+            font-size: 22px;
+            font-weight: 650;
+            letter-spacing: -0.015em;
+            color: #1c1917;
+            margin: 0;
+          }
+          .sect-note {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #78716c;
+            margin: 0;
+            max-width: 62ch;
+            text-wrap: pretty;
+          }
+          .rule {
+            height: 1px;
+            background: #e7e5e4;
+            border: 0;
+            margin: 0;
+          }
+          .mono {
+            font-family:
+              'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          }
+        </style>
+      </helmet>
+
+      <div
+        style="padding: 56px; display: flex; flex-direction: column; gap: 56px"
+      >
+        <!-- Masthead -->
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <div
+              style="
+                width: 28px;
+                height: 28px;
+                border-radius: 8px;
+                background: #1c1917;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+              "
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#fdfcfb"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M3 11h18" />
+                <path d="M5 11a7 7 0 0 1 14 0" />
+                <path d="M4 15h16" />
+                <path d="M6 19h12" />
+              </svg>
+            </div>
+            <span class="eyebrow">Mina Platform &middot; Design system</span>
+          </div>
+          <h1
+            style="
+              font-size: 44px;
+              line-height: 1.05;
+              letter-spacing: -0.032em;
+              font-weight: 700;
+              margin: 0;
+              max-width: 20ch;
+            "
+          >
+            Neutral canvas, vendor&#8209;tinted
+          </h1>
+          <p
+            style="
+              font-size: 17px;
+              line-height: 1.6;
+              color: #57534e;
+              margin: 0;
+              max-width: 66ch;
+              text-wrap: pretty;
+            "
+          >
+            One system, every restaurant on the platform. The greys carry every
+            piece of structure &mdash; surface, border, hierarchy, state. The
+            vendor&rsquo;s own colour carries action, and nothing else. That
+            single split is what lets two hundred storefronts share one codebase
+            and still look like two hundred different restaurants.
+          </p>
+        </div>
+
+        <hr class="rule" />
+
+        <!-- The rule -->
+        <div style="display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span class="eyebrow">The rule</span>
+            <h2 class="sect-title">
+              Where colour is allowed to mean something
+            </h2>
+          </div>
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(3, minmax(0, 1fr));
+              gap: 20px;
+            "
+          >
+            <div
+              style="
+                background: #ffffff;
+                border: 1px solid #e7e5e4;
+                border-radius: 14px;
+                padding: 24px;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+              "
+            >
+              <div style="display: flex; align-items: center; gap: 8px">
+                <div
+                  style="
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 3px;
+                    background: #d6d3d1;
+                  "
+                ></div>
+                <span style="font-size: 14px; font-weight: 600"
+                  >Neutrals &mdash; structure</span
+                >
+              </div>
+              <p
+                style="
+                  font-size: 13px;
+                  line-height: 1.6;
+                  color: #78716c;
+                  margin: 0;
+                "
+              >
+                Surfaces, borders, text, dividers, disabled states. A warm grey
+                ramp, so food photography sits on it without going cold. Never
+                tinted by the vendor.
+              </p>
+            </div>
+
+            <div
+              style="background: #ffffff; border: 1px solid {{brandBorder}}; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 12px;"
+            >
+              <div style="display: flex; align-items: center; gap: 8px">
+                <div
+                  style="width: 10px; height: 10px; border-radius: 3px; background: {{brand}};"
+                ></div>
+                <span style="font-size: 14px; font-weight: 600"
+                  >Brand &mdash; action</span
+                >
+              </div>
+              <p
+                style="
+                  font-size: 13px;
+                  line-height: 1.6;
+                  color: #78716c;
+                  margin: 0;
+                "
+              >
+                The primary button, the active nav item, the add-to-cart
+                control, focus rings, the selected chip. Comes from
+                <span class="mono" style="font-size: 12px; color: #44403c"
+                  >Vendor.primaryColor</span
+                >. Nothing decorative.
+              </p>
+            </div>
+
+            <div
+              style="
+                background: #ffffff;
+                border: 1px solid #e7e5e4;
+                border-radius: 14px;
+                padding: 24px;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+              "
+            >
+              <div style="display: flex; align-items: center; gap: 8px">
+                <div style="display: flex; gap: 3px">
+                  <div
+                    style="
+                      width: 10px;
+                      height: 10px;
+                      border-radius: 3px;
+                      background: #0f7a3d;
+                    "
+                  ></div>
+                  <div
+                    style="
+                      width: 10px;
+                      height: 10px;
+                      border-radius: 3px;
+                      background: #b3261e;
+                    "
+                  ></div>
+                </div>
+                <span style="font-size: 14px; font-weight: 600"
+                  >Status &mdash; meaning</span
+                >
+              </div>
+              <p
+                style="
+                  font-size: 13px;
+                  line-height: 1.6;
+                  color: #78716c;
+                  margin: 0;
+                "
+              >
+                Paid, late, suspended, sold out. Fixed across the whole platform
+                and never vendor-tinted &mdash; a restaurant whose brand is red
+                must not make every success look like a failure.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <hr class="rule" />
+
+        <!-- The thesis: one component, three vendors -->
+        <div style="display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span class="eyebrow">Why it holds</span>
+            <h2 class="sect-title">
+              One component. Three restaurants. No forks.
+            </h2>
+            <p class="sect-note">
+              The same markup, the same spacing, the same type. Only
+              <span class="mono" style="font-size: 12px; color: #44403c"
+                >--brand</span
+              >
+              changes, and it changes per request from the hostname. Today the
+              brand colour is injected into CSS variables that almost nothing
+              reads &mdash; which is why every storefront currently ships the
+              same orange.
+            </p>
+          </div>
+
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(3, minmax(0, 1fr));
+              gap: 20px;
+            "
+          >
+            <sc-for list="{{vendors}}" as="v" hint-placeholder-count="3">
+              <div
+                style="
+                  background: #ffffff;
+                  border: 1px solid #e7e5e4;
+                  border-radius: 14px;
+                  overflow: hidden;
+                  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05);
+                "
+              >
+                <div
+                  style="
+                    padding: 14px 18px;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    border-bottom: 1px solid #f5f5f4;
+                  "
+                >
+                  <div
+                    style="width: 26px; height: 26px; border-radius: 7px; background: {{v.brand}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: {{v.ink}};"
+                  >
+                    {{v.initial}}
+                  </div>
+                  <span style="font-size: 14px; font-weight: 600"
+                    >{{v.name}}</span
+                  >
+                </div>
+                <div
+                  style="
+                    padding: 18px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 14px;
+                  "
+                >
+                  <div
+                    style="height: 92px; border-radius: 10px; background: {{v.subtle}}; display: flex; align-items: flex-end; padding: 12px;"
+                  >
+                    <span
+                      style="font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: {{v.brand}};"
+                      >{{v.tag}}</span
+                    >
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 3px">
+                    <span style="font-size: 15px; font-weight: 600"
+                      >{{v.dish}}</span
+                    >
+                    <span style="font-size: 13px; color: #78716c"
+                      >{{v.desc}}</span
+                    >
+                  </div>
+                  <div
+                    style="
+                      display: flex;
+                      align-items: center;
+                      justify-content: space-between;
+                      gap: 12px;
+                    "
+                  >
+                    <span style="font-size: 16px; font-weight: 650" class="mono"
+                      >{{v.price}}</span
+                    >
+                    <div
+                      style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 8px; background: {{v.brand}}; color: {{v.ink}}; font-size: 14px; font-weight: 550;"
+                    >
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                      >
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                      Add
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+
+        <hr class="rule" />
+
+        <!-- Tokens -->
+        <div style="display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span class="eyebrow">Tokens</span>
+            <h2 class="sect-title">Neutral ramp</h2>
+            <p class="sect-note">
+              Warm greys, so a photograph of food does not sit on a blue-grey
+              page. Body copy is 700 on 0; every border on this page is 200.
+            </p>
+          </div>
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(11, minmax(0, 1fr));
+              gap: 8px;
+            "
+          >
+            <sc-for list="{{neutrals}}" as="n" hint-placeholder-count="11">
+              <div style="display: flex; flex-direction: column; gap: 8px">
+                <div
+                  style="height: 56px; border-radius: 8px; background: {{n.hex}}; border: 1px solid rgba(28,25,23,.08);"
+                ></div>
+                <div style="display: flex; flex-direction: column; gap: 1px">
+                  <span
+                    style="font-size: 11px; font-weight: 600; color: #44403c"
+                    >{{n.step}}</span
+                  >
+                  <span class="mono" style="font-size: 10px; color: #a8a29e"
+                    >{{n.hex}}</span
+                  >
+                </div>
+              </div>
+            </sc-for>
+          </div>
+
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(4, minmax(0, 1fr));
+              gap: 12px;
+              margin-top: 8px;
+            "
+          >
+            <sc-for list="{{brandTokens}}" as="b" hint-placeholder-count="4">
+              <div
+                style="
+                  border: 1px solid #e7e5e4;
+                  border-radius: 10px;
+                  padding: 14px;
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  background: #ffffff;
+                "
+              >
+                <div
+                  style="width: 36px; height: 36px; border-radius: 8px; background: {{b.swatch}}; border: 1px solid rgba(28,25,23,.08); flex-shrink: 0;"
+                ></div>
+                <div
+                  style="
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    min-width: 0;
+                  "
+                >
+                  <span
+                    class="mono"
+                    style="font-size: 12px; font-weight: 500; color: #1c1917"
+                    >{{b.name}}</span
+                  >
+                  <span style="font-size: 11px; color: #a8a29e">{{b.use}}</span>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+
+        <hr class="rule" />
+
+        <!-- Type -->
+        <div style="display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span class="eyebrow">Type</span>
+            <h2 class="sect-title">Geist, with tabular figures for money</h2>
+            <p class="sect-note">
+              Already shipping in the app. Money, order numbers and counts set
+              in Geist Mono so columns of figures line up and a changing total
+              does not reflow the row next to it.
+            </p>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{typeRamp}}" as="t" hint-placeholder-count="6">
+              <div
+                style="
+                  display: flex;
+                  align-items: baseline;
+                  gap: 32px;
+                  padding: 14px 0;
+                  border-bottom: 1px solid #f5f5f4;
+                "
+              >
+                <span
+                  class="mono"
+                  style="
+                    font-size: 11px;
+                    color: #a8a29e;
+                    width: 152px;
+                    flex-shrink: 0;
+                  "
+                  >{{t.spec}}</span
+                >
+                <span
+                  style="font-size: {{t.size}}; font-weight: {{t.weight}}; letter-spacing: {{t.tracking}}; line-height: 1.2; color: #1c1917;"
+                  >{{t.sample}}</span
+                >
+              </div>
+            </sc-for>
+          </div>
+        </div>
+
+        <hr class="rule" />
+
+        <!-- Controls -->
+        <div style="display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span class="eyebrow">Controls</span>
+            <h2 class="sect-title">36px desktop, 44px touch</h2>
+            <p class="sect-note">
+              The shipped buttons are 36&nbsp;px everywhere, which is under the
+              44&nbsp;px floor on a phone &mdash; and a phone behind a counter
+              is where the admin actually gets used. Height goes up at the small
+              breakpoint; nothing else changes.
+            </p>
+          </div>
+
+          <div
+            style="
+              display: flex;
+              flex-wrap: wrap;
+              gap: 12px;
+              align-items: center;
+            "
+          >
+            <div
+              style="display: flex; align-items: center; justify-content: center; height: 36px; padding: 0 18px; border-radius: 8px; background: {{brand}}; color: {{brandInk}}; font-size: 14px; font-weight: 550;"
+            >
+              Primary
+            </div>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 36px;
+                padding: 0 18px;
+                border-radius: 8px;
+                background: #ffffff;
+                border: 1px solid #d6d3d1;
+                color: #1c1917;
+                font-size: 14px;
+                font-weight: 550;
+              "
+            >
+              Secondary
+            </div>
+            <div
+              style="display: flex; align-items: center; justify-content: center; height: 36px; padding: 0 18px; border-radius: 8px; background: {{brandSubtle}}; color: {{brand}}; font-size: 14px; font-weight: 550;"
+            >
+              Tinted
+            </div>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 36px;
+                padding: 0 18px;
+                border-radius: 8px;
+                color: #57534e;
+                font-size: 14px;
+                font-weight: 550;
+              "
+            >
+              Ghost
+            </div>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 36px;
+                padding: 0 18px;
+                border-radius: 8px;
+                background: #b3261e;
+                color: #ffffff;
+                font-size: 14px;
+                font-weight: 550;
+              "
+            >
+              Destructive
+            </div>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 36px;
+                padding: 0 18px;
+                border-radius: 8px;
+                background: #f5f5f4;
+                color: #a8a29e;
+                font-size: 14px;
+                font-weight: 550;
+              "
+            >
+              Disabled
+            </div>
+            <div
+              style="display: flex; align-items: center; justify-content: center; height: 36px; padding: 0 18px; border-radius: 8px; background: {{brand}}; color: {{brandInk}}; font-size: 14px; font-weight: 550; box-shadow: 0 0 0 3px {{brandBorder}};"
+            >
+              Focused
+            </div>
+          </div>
+
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(3, minmax(0, 1fr));
+              gap: 16px;
+            "
+          >
+            <div style="display: flex; flex-direction: column; gap: 7px">
+              <span style="font-size: 13px; font-weight: 550; color: #44403c"
+                >Text field</span
+              >
+              <div
+                style="
+                  height: 40px;
+                  border-radius: 8px;
+                  border: 1px solid #d6d3d1;
+                  background: #ffffff;
+                  display: flex;
+                  align-items: center;
+                  padding: 0 12px;
+                  font-size: 14px;
+                  color: #a8a29e;
+                "
+              >
+                jollof@example.com
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 7px">
+              <span style="font-size: 13px; font-weight: 550; color: #44403c"
+                >Focused</span
+              >
+              <div
+                style="height: 40px; border-radius: 8px; border: 1px solid {{brand}}; background: #ffffff; display: flex; align-items: center; padding: 0 12px; font-size: 14px; color: #1c1917; box-shadow: 0 0 0 3px {{brandBorder}};"
+              >
+                Jollof Hub
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 7px">
+              <span style="font-size: 13px; font-weight: 550; color: #b3261e"
+                >Invalid</span
+              >
+              <div
+                style="
+                  height: 40px;
+                  border-radius: 8px;
+                  border: 1px solid #b3261e;
+                  background: #ffffff;
+                  display: flex;
+                  align-items: center;
+                  padding: 0 12px;
+                  font-size: 14px;
+                  color: #1c1917;
+                  box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.14);
+                "
+              >
+                not-an-email
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="rule" />
+
+        <!-- Status -->
+        <div style="display: flex; flex-direction: column; gap: 20px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span class="eyebrow">Status</span>
+            <h2 class="sect-title">Fixed platform-wide, never vendor-tinted</h2>
+            <p class="sect-note">
+              Each state carries a dot <em>and</em> a word. The colour is
+              reinforcement, never the only signal &mdash; which is what makes
+              the set safe for colour-blind readers and legible where two of
+              these sit close in hue.
+            </p>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <sc-for list="{{statuses}}" as="s" hint-placeholder-count="6">
+              <div
+                style="display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; border-radius: 999px; background: {{s.bg}}; border: 1px solid {{s.border}};"
+              >
+                <div
+                  style="width: 7px; height: 7px; border-radius: 50%; background: {{s.dot}};"
+                ></div>
+                <span
+                  style="font-size: 12px; font-weight: 600; color: {{s.fg}};"
+                  >{{s.label}}</span
+                >
+              </div>
+            </sc-for>
+          </div>
+        </div>
+
+        <hr class="rule" />
+
+        <!-- Space / radius / elevation -->
+        <div
+          style="
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 32px;
+          "
+        >
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <span class="eyebrow">Spacing &middot; 4px base</span>
+            <div style="display: flex; align-items: flex-end; gap: 6px">
+              <sc-for list="{{spacing}}" as="sp" hint-placeholder-count="8">
+                <div
+                  style="
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 6px;
+                  "
+                >
+                  <div
+                    style="width: 18px; height: {{sp.h}}; border-radius: 3px; background: #d6d3d1;"
+                  ></div>
+                  <span class="mono" style="font-size: 9px; color: #a8a29e"
+                    >{{sp.v}}</span
+                  >
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <span class="eyebrow">Radius</span>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <sc-for list="{{radii}}" as="r" hint-placeholder-count="5">
+                <div
+                  style="
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 6px;
+                  "
+                >
+                  <div
+                    style="width: 44px; height: 44px; border-radius: {{r.v}}; background: #ffffff; border: 1px solid #d6d3d1;"
+                  ></div>
+                  <span class="mono" style="font-size: 9px; color: #a8a29e"
+                    >{{r.v}}</span
+                  >
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <span class="eyebrow">Elevation</span>
+            <div style="display: flex; align-items: center; gap: 14px">
+              <sc-for list="{{shadows}}" as="sh" hint-placeholder-count="3">
+                <div
+                  style="
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 8px;
+                  "
+                >
+                  <div
+                    style="width: 56px; height: 44px; border-radius: 10px; background: #ffffff; box-shadow: {{sh.v}};"
+                  ></div>
+                  <span class="mono" style="font-size: 9px; color: #a8a29e"
+                    >{{sh.name}}</span
+                  >
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+    </x-dc>
+
+    <script
+      data-dc-script
+      data-props='{"brand":{"editor":"color","default":"#E1552B","options":["#E1552B","#1F7A5C","#6B4BC4","#0F62C4"],"section":"Vendor"},"$preview":{"width":1200,"height":1560}}'
+    >
+      class Component extends DCLogic {
+        rgb(hex) {
+          const h = String(hex || '#E1552B').replace('#', '');
+          const f =
+            h.length === 3
+              ? h
+                  .split('')
+                  .map(c => c + c)
+                  .join('')
+              : h;
+          return [
+            parseInt(f.slice(0, 2), 16) || 0,
+            parseInt(f.slice(2, 4), 16) || 0,
+            parseInt(f.slice(4, 6), 16) || 0,
+          ];
+        }
+        tint(hex, a) {
+          const c = this.rgb(hex);
+          return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+        }
+        ink(hex) {
+          const c = this.rgb(hex).map(v => {
+            const s = v / 255;
+            return s <= 0.03928
+              ? s / 12.92
+              : Math.pow((s + 0.055) / 1.055, 2.4);
+          });
+          const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+          return L > 0.42 ? '#1c1917' : '#ffffff';
+        }
+        renderVals() {
+          const brand = this.props.brand ?? '#E1552B';
+          const mk = (hex, name, initial, tag, dish, desc, price) => ({
+            brand: hex,
+            ink: this.ink(hex),
+            subtle: this.tint(hex, 0.1),
+            name: name,
+            initial: initial,
+            tag: tag,
+            dish: dish,
+            desc: desc,
+            price: price,
+          });
+          return {
+            brand: brand,
+            brandInk: this.ink(brand),
+            brandSubtle: this.tint(brand, 0.1),
+            brandBorder: this.tint(brand, 0.28),
+            vendors: [
+              mk(
+                '#E1552B',
+                'Jollof Hub',
+                'J',
+                'Most ordered',
+                'Smoky Party Jollof',
+                'Long grain rice, scotch bonnet, served with fried plantain',
+                '₦ 4,500'
+              ),
+              mk(
+                '#1F7A5C',
+                'Accra Grill',
+                'A',
+                'Chef’s pick',
+                'Waakye with Shito',
+                'Rice and beans, boiled egg, wele, fried fish',
+                'GH₵ 65'
+              ),
+              mk(
+                '#6B4BC4',
+                'Suya Bros',
+                'S',
+                'New',
+                'Beef Suya Platter',
+                'Charcoal grilled, yaji spice, onion and tomato',
+                '₦ 3,200'
+              ),
+            ],
+            neutrals: [
+              { step: '0', hex: '#fdfcfb' },
+              { step: '50', hex: '#fafaf9' },
+              { step: '100', hex: '#f5f5f4' },
+              { step: '200', hex: '#e7e5e4' },
+              { step: '300', hex: '#d6d3d1' },
+              { step: '400', hex: '#a8a29e' },
+              { step: '500', hex: '#78716c' },
+              { step: '600', hex: '#57534e' },
+              { step: '700', hex: '#44403c' },
+              { step: '800', hex: '#292524' },
+              { step: '900', hex: '#1c1917' },
+            ],
+            brandTokens: [
+              {
+                name: '--brand',
+                swatch: brand,
+                use: 'Vendor.primaryColor, from the host',
+              },
+              {
+                name: '--brand-ink',
+                swatch: this.ink(brand),
+                use: 'Text on brand, picked by luminance',
+              },
+              {
+                name: '--brand-subtle',
+                swatch: this.tint(brand, 0.1),
+                use: 'Selected rows, tinted surfaces',
+              },
+              {
+                name: '--brand-border',
+                swatch: this.tint(brand, 0.28),
+                use: 'Focus ring, brand-edged cards',
+              },
+            ],
+            typeRamp: [
+              {
+                spec: 'Display / 44 / 700',
+                size: '44px',
+                weight: '700',
+                tracking: '-.032em',
+                sample: 'Fresh food from Jollof Hub',
+              },
+              {
+                spec: 'Title / 30 / 700',
+                size: '30px',
+                weight: '700',
+                tracking: '-.022em',
+                sample: 'Live orders',
+              },
+              {
+                spec: 'Section / 22 / 650',
+                size: '22px',
+                weight: '650',
+                tracking: '-.015em',
+                sample: 'Popular right now',
+              },
+              {
+                spec: 'Subhead / 16 / 600',
+                size: '16px',
+                weight: '600',
+                tracking: '-.006em',
+                sample: 'Smoky Party Jollof',
+              },
+              {
+                spec: 'Body / 15 / 400',
+                size: '15px',
+                weight: '400',
+                tracking: '0',
+                sample: 'Long grain rice with scotch bonnet and plantain',
+              },
+              {
+                spec: 'Meta / 13 / 400',
+                size: '13px',
+                weight: '400',
+                tracking: '0',
+                sample: 'Ready in about 25 minutes',
+              },
+              {
+                spec: 'Label / 11 / 600 caps',
+                size: '11px',
+                weight: '600',
+                tracking: '.08em',
+                sample: 'DELIVERY WINDOW',
+              },
+            ],
+            statuses: [
+              {
+                label: 'Active',
+                dot: '#0f7a3d',
+                fg: '#0b5c2e',
+                bg: 'rgba(15,122,61,.09)',
+                border: 'rgba(15,122,61,.22)',
+              },
+              {
+                label: 'Trialing',
+                dot: '#1d5fa8',
+                fg: '#174a82',
+                bg: 'rgba(29,95,168,.09)',
+                border: 'rgba(29,95,168,.22)',
+              },
+              {
+                label: 'Past due',
+                dot: '#a8620a',
+                fg: '#7d4907',
+                bg: 'rgba(168,98,10,.10)',
+                border: 'rgba(168,98,10,.24)',
+              },
+              {
+                label: 'Suspended',
+                dot: '#b3261e',
+                fg: '#8c1e17',
+                bg: 'rgba(179,38,30,.09)',
+                border: 'rgba(179,38,30,.22)',
+              },
+              {
+                label: 'Pending',
+                dot: '#a8a29e',
+                fg: '#57534e',
+                bg: 'rgba(120,113,108,.10)',
+                border: 'rgba(120,113,108,.22)',
+              },
+              {
+                label: 'Cancelled',
+                dot: '#78716c',
+                fg: '#44403c',
+                bg: 'rgba(68,64,60,.08)',
+                border: 'rgba(68,64,60,.20)',
+              },
+            ],
+            spacing: [
+              { v: '4', h: '4px' },
+              { v: '8', h: '8px' },
+              { v: '12', h: '12px' },
+              { v: '16', h: '16px' },
+              { v: '24', h: '24px' },
+              { v: '32', h: '32px' },
+              { v: '48', h: '48px' },
+              { v: '64', h: '64px' },
+            ],
+            radii: [
+              { v: '6px' },
+              { v: '8px' },
+              { v: '10px' },
+              { v: '14px' },
+              { v: '999px' },
+            ],
+            shadows: [
+              {
+                name: 'sm',
+                v: '0 1px 3px rgba(28,25,23,.08), 0 1px 2px rgba(28,25,23,.04)',
+              },
+              {
+                name: 'md',
+                v: '0 4px 12px rgba(28,25,23,.08), 0 1px 3px rgba(28,25,23,.04)',
+              },
+              {
+                name: 'lg',
+                v: '0 12px 32px rgba(28,25,23,.10), 0 2px 8px rgba(28,25,23,.05)',
+              },
+            ],
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

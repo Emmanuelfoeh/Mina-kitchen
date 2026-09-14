@@ -5,6 +5,7 @@ import { MoreVertical, ChevronDown, Filter } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminDashboardStats } from '@/hooks/queries/use-admin-queries';
 import type { OrderItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 const statusColors: Record<string, string> = {
   PENDING: 'bg-yellow-100 text-yellow-700',
@@ -17,6 +18,7 @@ const statusColors: Record<string, string> = {
 };
 
 export function RecentOrders() {
+  const { formatIn } = useCurrency();
   const { data, isLoading: loading } = useAdminDashboardStats();
   const orders = data?.recentOrders || [];
 
@@ -117,7 +119,7 @@ export function RecentOrders() {
                     {formatOrderItems(order.items)}
                   </td>
                   <td className="px-6 py-4 text-sm font-bold text-gray-900">
-                    ${order.total.toFixed(2)}
+                    {formatIn(Number(order.total), order.currency)}
                   </td>
                   <td className="px-6 py-4">
                     <span

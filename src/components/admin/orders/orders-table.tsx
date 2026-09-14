@@ -3,7 +3,10 @@
 import { useState } from 'react';
 import {
   MoreHorizontal,
+  Download,
   Eye,
+  RefreshCw,
+  Search,
   CheckCircle,
   Clock,
   Truck,
@@ -15,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
@@ -33,6 +37,9 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useAdminOrders } from '@/hooks/queries/use-admin-queries';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { ORDER_STATUSES } from '@/lib/order-filters';
+import { useCurrency } from '@/hooks/use-currency';
 import {
   useUpdateOrderStatus,
   useBulkUpdateOrderStatus,
@@ -48,6 +55,16 @@ const statusColors: Record<string, string> = {
   CANCELLED: 'bg-red-100 text-red-700 border-red-200',
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  PREPARING: 'Preparing',
+  READY: 'Ready',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+};
+
 const statusIcons: Record<string, LucideIcon> = {
   PENDING: Clock,
   CONFIRMED: CheckCircle,
@@ -58,18 +75,75 @@ const statusIcons: Record<string, LucideIcon> = {
   CANCELLED: XCircle,
 };
 
+/** The sort options offered, as `field:direction`. */
+const SORT_OPTIONS = [
+  { value: 'createdAt:desc', label: 'Newest first' },
+  { value: 'createdAt:asc', label: 'Oldest first' },
+  { value: 'total:desc', label: 'Highest value' },
+  { value: 'total:asc', label: 'Lowest value' },
+  { value: 'orderNumber:asc', label: 'Order number' },
+  { value: 'status:asc', label: 'Status' },
+] as const;
+
 export function OrdersTable() {
+  const { formatIn } = useCurrency();
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const { data, isLoading: loading } = useAdminOrders({
+  // These controls existed on the page above and were connected to nothing:
+  // the search box had no state, the two selects had no handlers, and this
+  // component passed `search: ''` and `status: undefined` regardless. The API
+  // had implemented all three since it was written.
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
+  const [sort, setSort] = useState<string>(SORT_OPTIONS[0].value);
+
+  // One request when typing stops, not one per keystroke.
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [sortBy, sortOrder] = sort.split(':');
+
+  const {
+    data,
+    isLoading: loading,
+    isFetching,
+    refetch,
+  } = useAdminOrders({
     page: currentPage,
     limit: 20,
-    search: '',
-    status: undefined,
-    sortBy: 'createdAt',
-    sortOrder: 'desc',
+    search: debouncedSearch,
+    status,
+    sortBy,
+    sortOrder,
   });
+
+  // Narrowing the set has to return to the first page — page 3 of a filtered
+  // list is usually empty, which reads as "no results" rather than "you are
+  // past the end". Done in the handlers so nothing sets state from an effect.
+  function changeSearch(value: string) {
+    setSearch(value);
+    setCurrentPage(1);
+    setSelectedOrders([]);
+  }
+
+  function changeStatus(value: string) {
+    setStatus(value);
+    setCurrentPage(1);
+    setSelectedOrders([]);
+  }
+
+  function changeSort(value: string) {
+    setSort(value);
+    setCurrentPage(1);
+  }
+
+  // The export applies the same filters, so what downloads is what is on
+  // screen — minus the pagination, which an export should ignore.
+  const exportHref = `/api/admin/orders/export?${new URLSearchParams({
+    search: debouncedSearch,
+    status,
+    sortBy,
+    sortOrder,
+  }).toString()}`;
 
   const updateStatusMutation = useUpdateOrderStatus();
   const bulkUpdateMutation = useBulkUpdateOrderStatus();
@@ -121,22 +195,96 @@ export function OrdersTable() {
     setSelectedOrders(prev => prev.filter(id => id !== orderId));
   };
 
+  const toolbar = (
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="relative min-w-0 flex-1">
+        <Search
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+          aria-hidden="true"
+        />
+        <Input
+          value={search}
+          onChange={event => changeSearch(event.target.value)}
+          placeholder="Order number, customer name or email"
+          aria-label="Search orders"
+          className="pl-9"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={status} onValueChange={changeStatus}>
+          <SelectTrigger
+            className="w-full sm:w-44"
+            aria-label="Filter by status"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            {ORDER_STATUSES.map(value => (
+              <SelectItem key={value} value={value}>
+                {STATUS_LABELS[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={sort} onValueChange={changeSort}>
+          <SelectTrigger className="w-full sm:w-44" aria-label="Sort orders">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_OPTIONS.map(option => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          aria-label="Refresh orders"
+          title="Refresh"
+        >
+          <RefreshCw
+            className={cn('size-4', isFetching && 'animate-spin')}
+            aria-hidden="true"
+          />
+        </Button>
+
+        <Button variant="outline" asChild>
+          {/* A plain link: the response is a file, and letting the browser
+              handle the download avoids buffering it all in memory first. */}
+          <a href={exportHref} download>
+            <Download className="size-4" aria-hidden="true" />
+            Export
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
       <div className="space-y-4">
+        {toolbar}
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={`skeleton-${i}`}
             className="flex animate-pulse items-center gap-4 p-4"
           >
-            <div className="h-4 w-4 rounded bg-gray-200"></div>
-            <div className="h-8 w-8 rounded-full bg-gray-200"></div>
+            <div className="bg-muted h-4 w-4 rounded"></div>
+            <div className="bg-muted h-8 w-8 rounded-full"></div>
             <div className="flex-1 space-y-2">
-              <div className="h-4 w-24 rounded bg-gray-200"></div>
-              <div className="h-3 w-48 rounded bg-gray-200"></div>
+              <div className="bg-muted h-4 w-24 rounded"></div>
+              <div className="bg-muted h-3 w-48 rounded"></div>
             </div>
-            <div className="h-6 w-16 rounded-full bg-gray-200"></div>
-            <div className="h-4 w-16 rounded bg-gray-200"></div>
+            <div className="bg-muted h-6 w-16 rounded-full"></div>
+            <div className="bg-muted h-4 w-16 rounded"></div>
           </div>
         ))}
       </div>
@@ -145,6 +293,16 @@ export function OrdersTable() {
 
   return (
     <div className="space-y-4">
+      {toolbar}
+
+      {orders.length === 0 && (
+        <div className="text-muted-foreground rounded-lg border border-dashed px-6 py-14 text-center text-sm">
+          {debouncedSearch || status !== 'all'
+            ? 'No orders match these filters.'
+            : 'No orders yet.'}
+        </div>
+      )}
+
       {/* Bulk Actions */}
       {selectedOrders.length > 0 && (
         <div className="flex items-center gap-4 rounded-lg border border-orange-200 bg-orange-50 p-4">
@@ -245,7 +403,7 @@ export function OrdersTable() {
                       {formatOrderItems(order.items)}
                     </td> */}
                     <td className="px-6 py-4 text-sm font-bold text-gray-900">
-                      ${order.total.toFixed(2)}
+                      {formatIn(Number(order.total), order.currency)}
                     </td>
                     <td className="px-6 py-4">
                       <Badge

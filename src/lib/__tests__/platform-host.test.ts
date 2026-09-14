@@ -3,9 +3,12 @@
  */
 
 import {
+  isMarketingHost,
   isPlatformHost,
   isPlatformOwnStorefront,
   isPlatformPath,
+  marketingHost,
+  marketingHostAllows,
   platformHostAllows,
 } from '@/lib/platform-host';
 
@@ -101,5 +104,66 @@ describe('where the platform may advertise itself', () => {
         customDomain: 'minakitchen.ca',
       })
     ).toBe(false);
+  });
+});
+
+describe('the marketing host', () => {
+  const original = process.env.PLATFORM_MARKETING_HOST;
+
+  afterEach(() => {
+    if (original === undefined) delete process.env.PLATFORM_MARKETING_HOST;
+    else process.env.PLATFORM_MARKETING_HOST = original;
+  });
+
+  it('recognises the configured host, port and case included', () => {
+    process.env.PLATFORM_MARKETING_HOST = 'minakitchen.ca';
+
+    expect(isMarketingHost('minakitchen.ca')).toBe(true);
+    expect(isMarketingHost('MinaKitchen.CA')).toBe(true);
+    expect(isMarketingHost('minakitchen.ca:3000')).toBe(true);
+  });
+
+  // The whole point: a restaurant's own host is never the marketing site.
+  it('is not a vendor subdomain or a custom domain', () => {
+    process.env.PLATFORM_MARKETING_HOST = 'minakitchen.ca';
+
+    expect(isMarketingHost('jollofhub.minakitchen.ca')).toBe(false);
+    expect(isMarketingHost('jollofhub.com')).toBe(false);
+    expect(isMarketingHost('admin.minakitchen.ca')).toBe(false);
+  });
+
+  // Unset must leave an existing deployment exactly as it was: the apex keeps
+  // resolving the `default` vendor until someone opts in.
+  it('matches nothing when unset', () => {
+    delete process.env.PLATFORM_MARKETING_HOST;
+
+    expect(isMarketingHost('minakitchen.ca')).toBe(false);
+    expect(marketingHost()).toBeNull();
+  });
+
+  it('serves the pitch, signup and contact — and nothing of a restaurant', () => {
+    for (const allowed of ['/', '/for-restaurants', '/signup', '/contact']) {
+      expect(marketingHostAllows(allowed)).toBe(true);
+    }
+
+    for (const refused of [
+      '/menu',
+      '/packages',
+      '/checkout',
+      '/orders',
+      '/admin',
+      '/admin/login',
+      '/platform',
+      '/auth/login',
+    ]) {
+      expect(marketingHostAllows(refused)).toBe(false);
+    }
+  });
+
+  // Verification links are built from the vendor's own host, because that is
+  // where the session cookie has to land. Serving the route here would invite
+  // one to be minted on a host that refuses it.
+  it('does not serve email verification', () => {
+    expect(marketingHostAllows('/auth/verify-email')).toBe(false);
   });
 });

@@ -40,6 +40,7 @@ import { formatDistanceToNow } from 'date-fns';
 import type { Package } from '@/types';
 import { useAdminPackages } from '@/hooks/queries/use-admin-queries';
 import { useUpdatePackageStatus, useDeletePackage } from '@/hooks/mutations';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface PackagesTableProps {
   initialPackages?: Package[];
@@ -47,6 +48,7 @@ interface PackagesTableProps {
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- props are part of the public component API; data is currently fetched internally via useAdminPackages
 export function PackagesTable(_props: Readonly<PackagesTableProps>) {
+  const { format } = useCurrency();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -198,7 +200,7 @@ export function PackagesTable(_props: Readonly<PackagesTableProps>) {
                   </TableCell>
                   <TableCell>{getTypeBadge(pkg.type)}</TableCell>
                   <TableCell className="font-medium">
-                    ${pkg.price.toFixed(2)}
+                    {format(Number(pkg.price))}
                   </TableCell>
                   <TableCell>
                     {pkg.includedItems?.reduce(

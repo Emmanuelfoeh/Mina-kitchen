@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/card';
 import { Clock, Users, Star, CheckCircle } from 'lucide-react';
 import type { Package, MenuItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface PackageCardProps {
   package: Package;
@@ -23,6 +24,7 @@ export function PackageCard({
   menuItems,
   onSelect,
 }: PackageCardProps) {
+  const { format } = useCurrency();
   // Calculate total items and savings
   const totalItems = pkg.includedItems.reduce(
     (sum, item) => sum + item.quantity,
@@ -161,11 +163,11 @@ export function PackageCard({
             <div className="text-sm text-gray-600">
               Individual price:{' '}
               <span className="line-through">
-                ${individualPrice.toFixed(2)}
+                {format(Number(individualPrice))}
               </span>
             </div>
             <div className="text-sm font-semibold text-red-600">
-              You save: ${savings.toFixed(2)}
+              You save: {format(Number(savings))}
             </div>
           </div>
         )}

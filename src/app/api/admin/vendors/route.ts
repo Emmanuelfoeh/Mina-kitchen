@@ -10,6 +10,11 @@ import {
   paginationMeta,
   safeJsonParse,
 } from '@/lib/query-params';
+import {
+  DEFAULT_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrency,
+} from '@/lib/money';
 
 /** #rrggbb only — the value is written into a CSS custom property. */
 const hexColor = z
@@ -33,6 +38,15 @@ const vendorSchema = z.object({
   businessEmail: z.email('Invalid email'),
   businessPhone: z.string().min(1, 'Phone is required'),
   description: z.string().optional(),
+  /**
+   * The storefront currency. Settable here because changing it relabels every
+   * price the vendor has entered without converting any of them — a correction
+   * a platform admin makes deliberately, not something a vendor should be able
+   * to do from their own settings page by accident.
+   */
+  currency: z
+    .enum(Object.keys(SUPPORTED_CURRENCIES) as [SupportedCurrency])
+    .default(DEFAULT_CURRENCY),
   plan: z.enum(VendorPlan).default('STARTER'),
   status: z.enum(VendorStatus).default('PENDING_VERIFICATION'),
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']).default('MONTHLY'),

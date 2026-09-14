@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { MenuItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 const statusColors = {
   active: 'bg-green-100 text-green-800',
@@ -38,6 +39,7 @@ const statusLabels = {
 };
 
 export function MenuItemsGrid() {
+  const { format } = useCurrency();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -217,7 +219,7 @@ export function MenuItemsGrid() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-lg font-bold">
-                  ${item.basePrice.toFixed(2)}
+                  {format(Number(item.basePrice))}
                 </span>
                 <Badge variant="outline">{item.category.name}</Badge>
               </div>

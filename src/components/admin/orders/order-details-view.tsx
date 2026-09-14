@@ -19,6 +19,7 @@ import { PaymentStatusUpdater } from './payment-status-updater';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface OrderDetailsViewProps {
   orderId: string;
@@ -27,6 +28,7 @@ interface OrderDetailsViewProps {
 interface OrderDetails {
   id: string;
   orderNumber: string;
+  currency?: string;
   customer: {
     id: string;
     name: string;
@@ -84,7 +86,11 @@ const statusColors: Record<string, string> = {
 };
 
 export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
+  const { formatIn } = useCurrency();
   const [order, setOrder] = useState<OrderDetails | null>(null);
+  // The order's own currency, not the store's current one: a receipt must not
+  // be relabelled because the vendor switched afterwards.
+  const money = (amount: number) => formatIn(amount, order?.currency);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -280,7 +286,7 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
                       </div>
                       <div className="text-right">
                         <p className="font-medium text-gray-900">
-                          ${item.totalPrice.toFixed(2)}
+                          {money(Number(item.totalPrice))}
                         </p>
                       </div>
                     </div>
@@ -299,7 +305,7 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
                                 {custom.name}: {custom.value}
                                 {custom.price && custom.price > 0 && (
                                   <span className="ml-1 text-green-600">
-                                    (+${custom.price.toFixed(2)})
+                                    (+{money(Number(custom.price))})
                                   </span>
                                 )}
                               </span>
@@ -332,27 +338,27 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Subtotal</span>
-                <span>${order.subtotal.toFixed(2)}</span>
+                <span>{money(Number(order.subtotal))}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Tax</span>
-                <span>${order.tax.toFixed(2)}</span>
+                <span>{money(Number(order.tax))}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Delivery Fee</span>
-                <span>${order.deliveryFee.toFixed(2)}</span>
+                <span>{money(Number(order.deliveryFee))}</span>
               </div>
               {order.tip > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Tip</span>
-                  <span>${order.tip.toFixed(2)}</span>
+                  <span>{money(Number(order.tip))}</span>
                 </div>
               )}
               <Separator />
               <div className="flex justify-between text-lg font-bold">
                 <span>Total</span>
                 <span className="text-orange-600">
-                  ${order.total.toFixed(2)}
+                  {money(Number(order.total))}
                 </span>
               </div>
             </div>

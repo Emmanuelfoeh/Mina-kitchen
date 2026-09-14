@@ -1,11 +1,41 @@
 'use client';
 
-import { Search, Bell, ExternalLink, User } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { useUserStore } from '@/stores/user-store';
 import { useEffect } from 'react';
+import { ExternalLink } from 'lucide-react';
+import type { UserRole } from '@prisma/client';
+
+import {
+  AdminIdentity,
+  vendorInitials,
+} from '@/components/admin/admin-identity';
+import { Button } from '@/components/ui/button';
+import { useUserStore } from '@/stores/user-store';
+
+/**
+ * The admin's top bar.
+ *
+ * Two controls were removed rather than restyled. A search field that had no
+ * state, no handler and no results page, and a notification bell whose red dot
+ * was painted unconditionally into the markup — it never reflected anything,
+ * so it could never stop reflecting it either. A control that looks live and
+ * does nothing costs more trust than a missing one.
+ *
+ * (The orders page has its own search, status filter and sort selects, and
+ * those are not wired either. They belong with that page's data fetching, not
+ * up here.)
+ *
+ * On a phone this bar carries the vendor's identity, because the bottom bar
+ * carries the navigation.
+ */
+
+/** What to call each role in the admin's own chrome. */
+const ROLE_LABEL: Record<UserRole, string> = {
+  PLATFORM_ADMIN: 'Platform admin',
+  VENDOR_OWNER: 'Owner',
+  VENDOR_STAFF: 'Staff',
+  CUSTOMER: 'Customer',
+};
 
 export function AdminHeader() {
   const { user, isAuthenticated, initializeAuth } = useUserStore();
@@ -16,78 +46,42 @@ export function AdminHeader() {
     }
   }, [isAuthenticated, initializeAuth]);
 
-  // Get user initials for avatar fallback
-  const getUserInitials = (name: string | undefined | null) => {
-    if (!name) return 'U';
-    return name
-      .split(' ')
-      .map(n => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  };
-
   return (
-    <header className="sticky top-0 z-10 flex w-full items-center justify-between border-b border-gray-100 bg-white px-8 py-4">
-      <div className="w-96">
-        <div className="relative">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            placeholder="Search orders, dishes, or customers..."
-            className="border-gray-200 bg-gray-50 pl-10 transition-colors focus:bg-white"
+    <header className="bg-background sticky top-0 z-10 flex h-14 w-full items-center justify-between gap-4 border-b px-4 md:h-15 md:px-6">
+      {/* The sidebar already names the vendor from `md` up. */}
+      <AdminIdentity showHost={false} className="md:hidden" />
+
+      <div className="ml-auto flex items-center gap-3">
+        <Button variant="outline" size="sm" asChild className="hidden md:flex">
+          <Link href="/">
+            <ExternalLink className="size-4" aria-hidden="true" />
+            View store
+          </Link>
+        </Button>
+
+        {user ? (
+          <div className="flex items-center gap-2.5 border-l pl-3 md:pl-4">
+            <div className="hidden text-right sm:block">
+              <p className="text-sm leading-tight font-semibold">
+                {user.name || user.email}
+              </p>
+              <p className="text-muted-foreground text-[11.5px] leading-tight">
+                {ROLE_LABEL[user.role as UserRole] ?? 'Team'}
+              </p>
+            </div>
+            <span
+              aria-hidden="true"
+              className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+            >
+              {vendorInitials(user.name || user.email)}
+            </span>
+          </div>
+        ) : (
+          <div
+            className="bg-muted size-9 animate-pulse rounded-full"
+            aria-hidden="true"
           />
-        </div>
-      </div>
-
-      <div className="flex items-center gap-6">
-        {/* View Store Button */}
-        <Link href="/">
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-2 text-gray-700 transition-colors hover:border-[#f2330d] hover:text-[#f2330d]"
-          >
-            <ExternalLink className="h-4 w-4" />
-            <span className="hidden sm:inline">View Store</span>
-          </Button>
-        </Link>
-
-        <button className="relative text-gray-400 transition-colors hover:text-gray-600">
-          <Bell className="h-5 w-5" />
-          <span className="absolute top-0 right-0 h-2 w-2 translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500"></span>
-        </button>
-
-        <div className="flex items-center gap-3 border-l border-gray-100 pl-6">
-          {user ? (
-            <>
-              <div className="hidden text-right sm:block">
-                <p className="text-sm leading-none font-bold text-gray-900">
-                  {user.name || 'Admin User'}
-                </p>
-                <p className="mt-1 text-xs font-medium text-gray-500">
-                  {user.role === 'VENDOR_OWNER' ? 'Administrator' : 'Manager'}
-                </p>
-              </div>
-              <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-orange-100">
-                <span className="text-sm font-semibold text-orange-600">
-                  {getUserInitials(user.name)}
-                </span>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="hidden text-right sm:block">
-                <p className="text-sm leading-none font-bold text-gray-900">
-                  Loading...
-                </p>
-                <p className="mt-1 text-xs font-medium text-gray-500">Admin</p>
-              </div>
-              <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-100">
-                <User className="h-5 w-5 text-gray-400" />
-              </div>
-            </>
-          )}
-        </div>
+        )}
       </div>
     </header>
   );

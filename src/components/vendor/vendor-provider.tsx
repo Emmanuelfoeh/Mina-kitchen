@@ -1,13 +1,22 @@
 'use client';
 
-import { createContext, useContext, useEffect, ReactNode } from 'react';
+import { createContext, useContext, ReactNode } from 'react';
+
 import { useVendor } from '@/hooks/use-vendor';
+import { useVendorPlan } from '@/hooks/queries/use-vendor-plan';
 import { planHasFeature } from '@/lib/plans';
 import { isPlatformOwnStorefront } from '@/lib/platform-host';
-import type { Vendor } from '@/types';
+import type { PublicVendor } from '@/types';
 
 interface VendorContextValue {
-  vendor: Vendor | null;
+  /**
+   * The public branding record — deliberately **not** a full `Vendor`.
+   *
+   * It carries no `plan`, no `status` and nothing billing, because the
+   * endpoint behind it is public. Code that needs those is on an admin surface
+   * and should use `useVendorPlan()`.
+   */
+  vendor: PublicVendor | null;
   isLoading: boolean;
   branding: {
     name: string;
@@ -32,8 +41,30 @@ const VendorContext = createContext<VendorContextValue>({
   isPlatformStore: false,
 });
 
-export function VendorProvider({ children }: { children: ReactNode }) {
-  const { data: vendor, isLoading } = useVendor();
+interface VendorProviderProps {
+  children: ReactNode;
+  /**
+   * The vendor the server already resolved for this host.
+   *
+   * Seeded so the storefront's name and mark are in the first paint instead of
+   * arriving after `/api/vendor/current`. Without it the server-rendered HTML
+   * held a loading skeleton where the restaurant's name belongs.
+   */
+  initialVendor?: PublicVendor | null;
+}
+
+export function VendorProvider({
+  children,
+  initialVendor,
+}: Readonly<VendorProviderProps>) {
+  const { data: vendor, isLoading } = useVendor(initialVendor);
+
+  // The vendor's colour is NOT injected here. The root layout renders
+  // `brandTokens()` onto <html> server-side, so `--brand` is correct in the
+  // first byte of HTML rather than assigned after a fetch resolves. Setting it
+  // again from an effect would only reintroduce the repaint — and the
+  // variables this used to write (`--vendor-primary` and friends) were read by
+  // no stylesheet in the app.
 
   const branding = vendor
     ? {
@@ -47,22 +78,10 @@ export function VendorProvider({ children }: { children: ReactNode }) {
       }
     : null;
 
-  // Inject CSS variables for vendor colors once branding resolves.
-  const primaryColor = branding?.primaryColor;
-  const secondaryColor = branding?.secondaryColor;
-  const accentColor = branding?.accentColor;
-  useEffect(() => {
-    if (!primaryColor || !secondaryColor || !accentColor) return;
-    const root = document.documentElement;
-    root.style.setProperty('--vendor-primary', primaryColor);
-    root.style.setProperty('--vendor-secondary', secondaryColor);
-    root.style.setProperty('--vendor-accent', accentColor);
-  }, [primaryColor, secondaryColor, accentColor]);
-
   return (
     <VendorContext.Provider
       value={{
-        vendor: vendor || null,
+        vendor: vendor ?? null,
         isLoading,
         branding,
         isPlatformStore: vendor ? isPlatformOwnStorefront(vendor) : false,
@@ -82,48 +101,42 @@ export function useVendorContext() {
 }
 
 /**
- * Hook to check if a feature is available for current vendor's plan
+ * Whether the signed-in vendor's plan includes a feature.
+ *
+ * Reads plan and status from `useVendorPlan()`, which asks the capability-gated
+ * `/api/admin/vendor`. It used to read them off the public branding record,
+ * where neither field is ever sent: `plan` fell through to `'STARTER'` for
+ * every vendor on the platform, and `canUseFeature()` — whose first act is to
+ * check the status is ACTIVE or TRIALING — compared `undefined` and returned
+ * **false for everybody**. Both failures were silent, because the payload was
+ * typed as a full `Vendor`.
+ *
+ * The old explicit "trial has expired" check is gone with it: `trialEndsAt`
+ * is not on this payload, and it does not need to be. `pnpm billing:sweep`
+ * moves a lapsed trial out of TRIALING, so the status already answers it —
+ * and a client clock is the wrong thing to decide a billing question with.
+ *
+ * Still presentation only. `src/lib/plans.ts` is what the server enforces
+ * from, and it re-checks on every write.
  */
 export function useVendorFeature() {
-  const { vendor } = useVendorContext();
+  const { data, isLoading } = useVendorPlan();
 
-  const hasFeature = (feature: string): boolean => {
-    if (!vendor) return false;
-    // Reads the same table the server enforces from. This map used to be a
-    // literal right here, which meant the client's idea of what a plan
-    // included could drift from the server's — and the server had no idea at
-    // all, because nothing enforced it.
-    return planHasFeature(vendor.plan, feature);
-  };
+  const plan = data?.plan ?? 'STARTER';
+  const status = data?.status ?? 'PENDING_VERIFICATION';
+
+  const hasFeature = (feature: string): boolean =>
+    data ? planHasFeature(plan, feature) : false;
 
   const canUseFeature = (feature: string): boolean => {
-    if (!vendor) return false;
+    if (!data) return false;
 
-    // Check if vendor is active
-    if (
-      vendor.status !== 'ACTIVE' &&
-      vendor.status !== 'TRIALING' &&
-      vendor.status !== 'PAST_DUE'
-    ) {
-      return false;
-    }
-
-    // Check if trial expired
-    if (
-      vendor.status === 'TRIALING' &&
-      vendor.trialEndsAt &&
-      new Date(vendor.trialEndsAt) < new Date()
-    ) {
+    if (status !== 'ACTIVE' && status !== 'TRIALING' && status !== 'PAST_DUE') {
       return false;
     }
 
     return hasFeature(feature);
   };
 
-  return {
-    hasFeature,
-    canUseFeature,
-    plan: vendor?.plan || 'STARTER',
-    status: vendor?.status || 'PENDING_VERIFICATION',
-  };
+  return { hasFeature, canUseFeature, plan, status, isLoading };
 }

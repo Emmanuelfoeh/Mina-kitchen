@@ -6,6 +6,7 @@ import { AuditAction, changedFields, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { z } from 'zod';
 import { safeJsonParse } from '@/lib/query-params';
+import { SUPPORTED_CURRENCIES, type SupportedCurrency } from '@/lib/money';
 
 /** #rrggbb only — the value is written into a CSS custom property. */
 const hexColor = z
@@ -31,6 +32,15 @@ const vendorUpdateSchema = z.object({
   businessEmail: z.email().optional(),
   businessPhone: z.string().optional(),
   description: z.string().optional(),
+  /**
+   * The storefront currency. Settable here because changing it relabels every
+   * price the vendor has entered without converting any of them — a correction
+   * a platform admin makes deliberately, not something a vendor should be able
+   * to do from their own settings page by accident.
+   */
+  currency: z
+    .enum(Object.keys(SUPPORTED_CURRENCIES) as [SupportedCurrency])
+    .optional(),
   plan: z.enum(VendorPlan).optional(),
   status: z.enum(VendorStatus).optional(),
   billingCycle: z.enum(['MONTHLY', 'ANNUAL']).optional(),
@@ -176,6 +186,7 @@ export const PATCH = requirePlatformAdmin(
           ...(validatedData.description !== undefined && {
             description: validatedData.description || null,
           }),
+          ...(validatedData.currency && { currency: validatedData.currency }),
           ...(validatedData.plan && { plan: validatedData.plan }),
           ...(validatedData.status && { status: validatedData.status }),
           ...(validatedData.billingCycle && {

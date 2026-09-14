@@ -1,13 +1,17 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+
+import { hasStorefrontChrome } from '@/components/navigation/chrome';
+
 import { CartSidebar } from './cart-sidebar';
 
-export function ConditionalCartSidebar() {
+export function ConditionalCartSidebar({
+  marketing = false,
+}: { marketing?: boolean } = {}) {
   const pathname = usePathname();
 
-  // Don't show cart on admin pages
-  if (pathname?.startsWith('/admin')) {
+  if (!hasStorefrontChrome(pathname, { marketing })) {
     return null;
   }
 

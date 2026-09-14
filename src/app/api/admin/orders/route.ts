@@ -3,7 +3,8 @@ import { AuditAction, recordAudit } from '@/lib/audit';
 import { NextRequest, NextResponse, after } from 'next/server';
 import { z } from 'zod';
 import { NotificationService } from '@/lib/notifications';
-import { parsePagination, parseSort, paginationMeta } from '@/lib/query-params';
+import { parsePagination, paginationMeta } from '@/lib/query-params';
+import { buildOrderSort, buildOrderWhere } from '@/lib/order-filters';
 
 type OrderStatus =
   | 'PENDING'
@@ -14,14 +15,6 @@ type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
-const SORTABLE_FIELDS = [
-  'createdAt',
-  'updatedAt',
-  'orderNumber',
-  'total',
-  'status',
-] as const;
-
 export const GET = withVendor(
   { capability: 'orders:read' },
   async (request: NextRequest, { db }) => {
@@ -29,60 +22,12 @@ export const GET = withVendor(
       const { searchParams } = new URL(request.url);
       const pagination = parsePagination(searchParams, 20);
       const { limit, skip } = pagination;
-      const search = searchParams.get('search') || '';
-      const status = searchParams.get('status') || '';
-      // Only these columns may be sorted on; anything else fell through to
-      // Prisma as an unknown field and surfaced as a 500.
-      const sort = parseSort(searchParams, SORTABLE_FIELDS, 'createdAt');
 
-      // Build where clause with vendor filter
-      const where: {
-        OR?: Array<{
-          orderNumber?: { contains: string; mode: 'insensitive' };
-          customer?: {
-            OR: Array<{
-              name?: { contains: string; mode: 'insensitive' };
-              email?: { contains: string; mode: 'insensitive' };
-            }>;
-          };
-        }>;
-        status?: OrderStatus;
-      } = {};
-
-      // Search by order number or customer name/email
-      if (search) {
-        where.OR = [
-          {
-            orderNumber: {
-              contains: search,
-              mode: 'insensitive',
-            },
-          },
-          {
-            customer: {
-              OR: [
-                {
-                  name: {
-                    contains: search,
-                    mode: 'insensitive',
-                  },
-                },
-                {
-                  email: {
-                    contains: search,
-                    mode: 'insensitive',
-                  },
-                },
-              ],
-            },
-          },
-        ];
-      }
-
-      // Filter by status
-      if (status && status !== 'all') {
-        where.status = status as OrderStatus;
-      }
+      // Shared with the CSV export, so a download cannot disagree with the
+      // screen it was taken from. Only whitelisted columns may be sorted on:
+      // anything else reached Prisma as an unknown field and surfaced as a 500.
+      const where = buildOrderWhere(searchParams);
+      const sort = buildOrderSort(searchParams);
 
       // Get orders with pagination
       const [orders, totalCount] = await Promise.all([

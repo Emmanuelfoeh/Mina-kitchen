@@ -21,11 +21,21 @@ import {
   generateWebsiteSchema,
 } from '@/lib/metadata';
 import { getRequestBaseUrl } from '@/lib/vendor-metadata';
-import { getCurrentVendor } from '@/lib/vendor-context';
+import {
+  getBrandVendor,
+  getCurrentVendor,
+  isMarketingRequest,
+  publicBranding,
+} from '@/lib/vendor-context';
+import { brandStyle } from '@/lib/brand';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { VendorProvider } from '@/components/vendor/vendor-provider';
 import { StorefrontNotice } from '@/components/vendor/storefront-notice';
+import {
+  MarketingFooter,
+  MarketingNav,
+} from '@/components/navigation/marketing-chrome';
 import './globals.css';
 
 const geistSans = Geist({
@@ -44,20 +54,29 @@ export async function generateMetadata(): Promise<Metadata> {
   // Title, description and OG image come from the vendor being served. This
   // was hardcoded to one restaurant, so every store on the platform shipped
   // "Mina Kitchen — Authentic African Cuisine in Toronto" as its own title.
-  const [baseUrl, vendor] = await Promise.all([
+  const [baseUrl, vendor, marketing] = await Promise.all([
     getRequestBaseUrl(),
     getCurrentVendor(),
+    isMarketingRequest(),
   ]);
 
-  const name = vendor?.name ?? 'Mina Kitchen';
-  const description =
-    vendor?.description ??
-    `Order online from ${name}. Fresh ingredients, bold flavours, delivered to your door.`;
+  // The platform's own host is not a restaurant, and must not describe itself
+  // as one. Without this the apex would sell online ordering under the name of
+  // whichever vendor happened to be the fallback.
+  const platformName = process.env.NEXT_PUBLIC_PLATFORM_NAME || 'Mina Platform';
+
+  const name = marketing ? platformName : (vendor?.name ?? 'Mina Kitchen');
+  const description = marketing
+    ? `${platformName} gives your restaurant its own online ordering site — your name, your colours, your menu.`
+    : (vendor?.description ??
+      `Order online from ${name}. Fresh ingredients, bold flavours, delivered to your door.`);
 
   return buildMetadata({
     title: name,
     description,
-    keywords: [name, 'food delivery', 'online ordering', 'restaurant'],
+    keywords: marketing
+      ? [platformName, 'online ordering for restaurants', 'restaurant website']
+      : [name, 'food delivery', 'online ordering', 'restaurant'],
     url: '/',
     type: 'website',
     baseUrl,
@@ -70,9 +89,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [baseUrl, vendor] = await Promise.all([
+  const [baseUrl, vendor, brandVendor, marketing] = await Promise.all([
     getRequestBaseUrl(),
     getCurrentVendor(),
+    getBrandVendor(),
+    isMarketingRequest(),
   ]);
 
   // Structured data describes the store actually being served. Emitted only
@@ -89,7 +110,12 @@ export default async function RootLayout({
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
-    <html lang="en">
+    // The vendor's colour is rendered here, in the first byte of HTML, rather
+    // than assigned by an effect after `/api/vendor/current` answers. It used
+    // to be the latter, which meant every storefront painted the platform
+    // default and then repainted once the fetch landed — and since nothing in
+    // the CSS read the variable it set, the repaint changed nothing anyway.
+    <html lang="en" style={brandStyle(brandVendor)}>
       <head>
         <AnalyticsScript nonce={nonce} />
         {/* Structured Data */}
@@ -128,18 +154,18 @@ export default async function RootLayout({
         <SkipLink href="#main-content">Skip to main content</SkipLink>
         <AccessibilityProvider>
           <QueryProvider>
-            <VendorProvider>
+            <VendorProvider initialVendor={publicBranding(brandVendor)}>
               <ErrorBoundary>
                 <AnalyticsProvider>
                   <AuthProvider>
                     <NavigationTracker />
-                    <StorefrontNotice />
-                    <ConditionalNav />
+                    <StorefrontNotice vendor={vendor} />
+                    {marketing ? <MarketingNav /> : <ConditionalNav />}
                     <main id="main-content" tabIndex={-1}>
                       {children}
                     </main>
-                    <ConditionalFooter />
-                    <ConditionalCartSidebar />
+                    {marketing ? <MarketingFooter /> : <ConditionalFooter />}
+                    <ConditionalCartSidebar marketing={marketing} />
                     <Toaster position="top-right" />
                     {/* <AnalyticsDebugPanel /> */}
                     {/* <ContrastChecker /> */}

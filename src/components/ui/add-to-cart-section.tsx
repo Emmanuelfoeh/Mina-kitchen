@@ -6,13 +6,14 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { TouchTarget } from '@/components/ui/touch-target';
 import { Plus, Minus, ShoppingCart, Check, AlertCircle } from 'lucide-react';
-import { formatCurrency, generateId } from '@/utils';
+import { generateId } from '@/utils';
 import { useCartStore } from '@/stores/cart-store';
 import {
   announceCartOperation,
   announceFormSuccess,
 } from '@/lib/screen-reader';
 import { useCartTracking } from '@/hooks/use-analytics';
+import { useCurrency } from '@/hooks/use-currency';
 import type {
   MenuItem,
   Package,
@@ -44,6 +45,7 @@ export function AddToCartSection({
   onSuccess,
   onError,
 }: AddToCartSectionProps) {
+  const { format } = useCurrency();
   const [quantity, setQuantity] = useState(1);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>({
@@ -200,7 +202,7 @@ export function AddToCartSection({
       }
       return 'Currently Unavailable';
     }
-    return `Add to Cart - ${formatCurrency(totalPrice)}`;
+    return `Add to Cart - ${format(totalPrice)}`;
   };
 
   const isButtonDisabled = () => {
@@ -268,16 +270,16 @@ export function AddToCartSection({
             <div className="text-xs text-gray-600 sm:text-sm">Total</div>
             <div
               className="text-xl font-bold text-green-600 sm:text-2xl"
-              aria-label={`Total price: ${formatCurrency(totalPrice)}`}
+              aria-label={`Total price: ${format(totalPrice)}`}
             >
-              {formatCurrency(totalPrice)}
+              {format(totalPrice)}
             </div>
             {quantity > 1 && (
               <div
                 className="text-xs text-gray-500"
-                aria-label={`Price per item: ${formatCurrency(unitPrice)}`}
+                aria-label={`Price per item: ${format(unitPrice)}`}
               >
-                {formatCurrency(unitPrice)} each
+                {format(unitPrice)} each
               </div>
             )}
           </div>
@@ -321,7 +323,7 @@ export function AddToCartSection({
           aria-label={
             isButtonDisabled()
               ? getButtonText()
-              : `Add ${quantity} ${quantity === 1 ? 'item' : 'items'} to cart for ${formatCurrency(totalPrice)}`
+              : `Add ${quantity} ${quantity === 1 ? 'item' : 'items'} to cart for ${format(totalPrice)}`
           }
         >
           <ShoppingCart

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useCurrency } from '@/hooks/use-currency';
 import {
   MapPin,
   ShoppingBag,
@@ -70,6 +71,7 @@ const statusIcons: Record<string, LucideIcon> = {
 };
 
 export function UserProfileDetails({ user }: UserProfileDetailsProps) {
+  const { format } = useCurrency();
   const [activeTab, setActiveTab] = useState('overview');
 
   const formatDate = (dateString: string) => {
@@ -111,7 +113,9 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Total Spent</p>
-                  <p className="text-2xl font-bold">${totalSpent.toFixed(2)}</p>
+                  <p className="text-2xl font-bold">
+                    {format(Number(totalSpent))}
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -140,7 +144,7 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
                 <div>
                   <p className="text-sm text-gray-500">Avg Order Value</p>
                   <p className="text-2xl font-bold">
-                    ${averageOrderValue.toFixed(2)}
+                    {format(Number(averageOrderValue))}
                   </p>
                 </div>
               </div>
@@ -229,7 +233,7 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
                           {order.status.replace('_', ' ')}
                         </Badge>
                         <p className="font-bold text-gray-900">
-                          ${order.total.toFixed(2)}
+                          {format(Number(order.total))}
                         </p>
                         <Button variant="outline" size="sm">
                           View Details

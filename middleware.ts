@@ -4,8 +4,10 @@ import { jwtVerify, type JWTPayload } from 'jose';
 
 import { isVendorAdminRole } from '@/lib/permissions';
 import {
+  isMarketingHost,
   isPlatformHost,
   isPlatformPath,
+  marketingHostAllows,
   platformHostAllows,
 } from '@/lib/platform-host';
 
@@ -80,6 +82,34 @@ export async function middleware(request: NextRequest) {
     return new NextResponse('Not found', { status: 404 });
   }
 
+  // The marketing host sells the platform and serves no restaurant. `/` is the
+  // pitch, rewritten rather than duplicated so there is one copy of that page.
+  const onMarketingHost = !onPlatformHost && isMarketingHost(hostname);
+
+  if (onMarketingHost) {
+    if (!marketingHostAllows(pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/';
+      return NextResponse.redirect(url);
+    }
+
+    if (pathname === '/' || pathname === '/for-restaurants') {
+      const url = request.nextUrl.clone();
+      url.pathname = '/for-restaurants';
+
+      const headers = new Headers(request.headers);
+      headers.set('x-platform-marketing', '1');
+      headers.set('x-vendor-hostname', hostname);
+
+      const nonce = crypto.randomUUID().replace(/-/g, '');
+      headers.set('x-nonce', nonce);
+
+      const rewritten = NextResponse.rewrite(url, { request: { headers } });
+      applySecurityHeaders(rewritten, nonce);
+      return rewritten;
+    }
+  }
+
   // Extract subdomain or detect custom domain
   const host = hostname.split(':')[0];
   let subdomain = 'default';
@@ -122,6 +152,10 @@ export async function middleware(request: NextRequest) {
   requestHeaders.set('x-vendor-subdomain', subdomain);
   requestHeaders.set('x-vendor-hostname', hostname);
   if (onPlatformHost) requestHeaders.set('x-platform-host', '1');
+  // No restaurant is being served here. Without this the apex would resolve
+  // the `default` vendor and the marketing pages would quietly wear one
+  // restaurant's branding.
+  if (onMarketingHost) requestHeaders.set('x-platform-marketing', '1');
 
   // A fresh nonce per response, read by the layout so its inline scripts are
   // the only ones the browser will execute.

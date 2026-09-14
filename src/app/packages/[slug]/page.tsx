@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { Suspense } from 'react';
 import { generateSlug } from '@/lib/utils';
 import { BreadcrumbGenerator } from '@/lib/navigation';
+import { formatMoney } from '@/lib/money';
+import { getCurrentVendor } from '@/lib/vendor-context';
 import {
   initializeScreenReaderSupport,
   announceNavigation,
@@ -124,11 +126,16 @@ export async function generateMetadata({
   params,
 }: PackagePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const pkg = await getPackageBySlug(slug);
+  const [pkg, vendor] = await Promise.all([
+    getPackageBySlug(slug),
+    getCurrentVendor(),
+  ]);
+
+  const storeName = vendor?.name ?? 'Our kitchen';
 
   if (!pkg) {
     return {
-      title: 'Package Not Found - Mina Kitchen',
+      title: `Package not found · ${storeName}`,
       description: 'The requested meal package could not be found.',
     };
   }
@@ -138,19 +145,11 @@ export async function generateMetadata({
   const canonicalUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'https://minakitchen.com'}/packages/${slug}`;
 
   return {
-    title:
-      pkg.seoTitle ||
-      `${pkg.name} - Authentic African Meal Package | Mina Kitchen`,
+    title: pkg.seoTitle || `${pkg.name} · ${storeName}`,
     description:
       pkg.seoDescription ||
-      `${pkg.description} Save ${savings.toFixed(2)} with this curated meal package. Order online for delivery or pickup.`,
-    keywords: [
-      'African food package',
-      'meal deal',
-      'authentic cuisine',
-      pkg.name,
-      pkg.type,
-    ],
+      `${pkg.description} Save ${formatMoney(savings, vendor?.currency)} on this package. Order online from ${storeName}.`,
+    keywords: [pkg.name, storeName, 'meal package', pkg.type],
     openGraph: {
       title: pkg.name,
       description: pkg.description,
@@ -215,10 +214,13 @@ export default async function PackagePage({ params }: PackagePageProps) {
   }
 
   // Fetch related data
-  const [allPackages, allMenuItems] = await Promise.all([
+  const [allPackages, allMenuItems, vendor] = await Promise.all([
     getAllPackages(),
     getAllMenuItems(),
+    getCurrentVendor(),
   ]);
+
+  const money = (amount: number) => formatMoney(amount, vendor?.currency);
 
   // Initialize screen reader support
   if (typeof window !== 'undefined') {
@@ -255,6 +257,7 @@ export default async function PackagePage({ params }: PackagePageProps) {
                 <ProductInformation
                   name={pkg.name}
                   price={pkg.price}
+                  currency={vendor?.currency}
                   originalPrice={individualPrice}
                   savings={savings}
                   description={pkg.description}
@@ -272,7 +275,7 @@ export default async function PackagePage({ params }: PackagePageProps) {
                       Great Value!
                     </h3>
                     <p className="text-green-700">
-                      Save ${savings.toFixed(2)} compared to ordering items
+                      Save {money(savings)} compared to ordering items
                       individually
                     </p>
                     <p className="text-sm text-green-600">
@@ -348,7 +351,7 @@ export default async function PackagePage({ params }: PackagePageProps) {
                 </div>
                 <div className="text-center">
                   <p className="text-lg font-semibold text-green-600 sm:text-xl">
-                    ${savings.toFixed(2)}
+                    {money(savings)}
                   </p>
                   <p className="text-xs text-gray-600 sm:text-sm">You Save</p>
                 </div>
@@ -407,7 +410,7 @@ export default async function PackagePage({ params }: PackagePageProps) {
                         {menuItem.category?.name}
                       </span>
                       <span className="font-medium text-green-600">
-                        ${menuItem.basePrice?.toFixed(2)} each
+                        {money(Number(menuItem.basePrice ?? 0))} each
                       </span>
                     </div>
                     {packageItem.includedCustomizations &&

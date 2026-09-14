@@ -8,10 +8,15 @@ import { db } from '@/lib/db';
 import { issueEmailVerification } from '@/lib/email-verification';
 import { logger } from '@/lib/logger';
 import { SecurityHeaders, SecurityMiddleware } from '@/lib/security';
+import {
+  DEFAULT_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrency,
+} from '@/lib/money';
 import { subdomainSchema } from '@/lib/subdomain';
 import { checkSubdomainAvailable } from '@/lib/subdomain-availability';
 import { passwordSchema } from '@/lib/validations';
-import { getRequestBaseUrl } from '@/lib/vendor-metadata';
+import { vendorStorefrontUrl } from '@/lib/platform-host';
 
 /**
  * Public vendor signup.
@@ -28,6 +33,18 @@ import { getRequestBaseUrl } from '@/lib/vendor-metadata';
 const signupSchema = z.object({
   restaurantName: z.string().min(1, 'Restaurant name is required').max(100),
   subdomain: subdomainSchema,
+  /**
+   * What this restaurant sells in.
+   *
+   * Asked at signup because it is the one money decision that cannot be
+   * corrected later without repricing: changing it does not convert anything,
+   * it relabels every price already entered. For the same reason it is absent
+   * from the vendor's own settings allowlist and only a platform admin can
+   * change it afterwards.
+   */
+  currency: z
+    .enum(Object.keys(SUPPORTED_CURRENCIES) as [SupportedCurrency])
+    .default(DEFAULT_CURRENCY),
   ownerName: z.string().min(1, 'Your name is required').max(100),
   email: z.email('Invalid email').transform(value => value.toLowerCase()),
   password: passwordSchema,
@@ -93,6 +110,7 @@ export async function POST(request: NextRequest) {
             subdomain: input.subdomain,
             businessEmail: input.email,
             businessPhone: input.businessPhone,
+            currency: input.currency,
             // Nothing about this store is public until the owner confirms
             // their address and puts something on the menu.
             status: 'PENDING_VERIFICATION',
@@ -141,9 +159,18 @@ export async function POST(request: NextRequest) {
 
     const { vendor, owner } = created;
 
+    // The link must point at the NEW vendor's own host, not at whichever host
+    // the signup form was served from.
+    //
+    // `/auth/verify-email` signs the owner in by setting `auth-token`, and the
+    // token it mints is bound to their vendor. Opened anywhere else — the
+    // platform's marketing site, or the flagship restaurant on the apex — the
+    // cookie lands on a host where `getAuthUser` refuses it, because auth is
+    // vendor-bound. The owner would be "signed in" and then bounced straight
+    // back to a login page.
     const { sent, expiresAt } = await issueEmailVerification({
       user: owner,
-      baseUrl: await getRequestBaseUrl(),
+      baseUrl: vendorStorefrontUrl(vendor),
       vendorName: vendor.name,
     });
 
@@ -155,6 +182,7 @@ export async function POST(request: NextRequest) {
       target: { type: 'Vendor', id: vendor.id, label: vendor.name },
       after: {
         subdomain: vendor.subdomain,
+        currency: vendor.currency,
         status: vendor.status,
         ownerId: owner.id,
         verificationEmailDelivered: sent,

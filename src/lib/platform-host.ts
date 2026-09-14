@@ -43,6 +43,78 @@ export function isPlatformHost(hostname: string): boolean {
   return false;
 }
 
+/**
+ * The host the platform sells itself on, e.g. `minakitchen.ca`.
+ *
+ * Three planes, three hosts, and this is the third:
+ *
+ *  - `PLATFORM_MARKETING_HOST` — the product. `/` is the pitch.
+ *  - `<vendor>.minakitchen.ca` / a custom domain — a restaurant's storefront.
+ *  - `PLATFORM_ADMIN_HOST` — the operator console.
+ *
+ * Before this, the apex served the **flagship restaurant's storefront**, and
+ * the pitch was one footer link away at `/for-restaurants`. A restaurateur who
+ * heard about the platform and typed the domain landed on jollof rice and an
+ * "Order now" button.
+ *
+ * **Unset means unchanged**, not broken: the apex keeps resolving to the
+ * `default` vendor exactly as before, so an existing deployment is unaffected
+ * until it opts in. Set it, and the flagship restaurant becomes an ordinary
+ * vendor on its own subdomain like everyone else.
+ */
+export function marketingHost(): string | null {
+  const configured = process.env.PLATFORM_MARKETING_HOST?.trim();
+  return configured ? configured.toLowerCase() : null;
+}
+
+/**
+ * Whether this request arrived on the marketing host.
+ *
+ * `www.localhost` is accepted in development so the split can be exercised
+ * without DNS, and without taking `localhost` itself away from whoever is
+ * working on a storefront.
+ */
+export function isMarketingHost(hostname: string): boolean {
+  const host = hostname.split(':')[0].toLowerCase();
+  if (!host) return false;
+
+  const configured = marketingHost();
+  if (configured && host === configured) return true;
+
+  if (process.env.NODE_ENV !== 'production') {
+    return host === 'www.localhost';
+  }
+
+  return false;
+}
+
+/**
+ * Paths the marketing host serves.
+ *
+ * Narrow on purpose. No storefront, no vendor admin, no console: a restaurant
+ * that does not exist here must not be half-reachable, and `/admin` here would
+ * be a login form for a session this host can never hold — auth is
+ * vendor-bound.
+ *
+ * `/auth/verify-email` is absent deliberately. Verification links are built
+ * from the vendor's own host (see the signup route), because that is where the
+ * session cookie has to land.
+ */
+export function marketingHostAllows(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    pathname === '/for-restaurants' ||
+    pathname === '/signup' ||
+    pathname === '/contact' ||
+    pathname.startsWith('/api/vendors/signup') ||
+    pathname.startsWith('/api/contact') ||
+    pathname.startsWith('/_next') ||
+    pathname === '/favicon.ico' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml'
+  );
+}
+
 /** The URL space that only exists on the platform host. */
 export const PLATFORM_PATH_PREFIX = '/platform';
 

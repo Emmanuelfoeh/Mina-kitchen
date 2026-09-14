@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AddToCartSection } from '@/components/ui/add-to-cart-section';
 import { Flame, AlertCircle } from 'lucide-react';
-import { formatCurrency } from '@/utils';
+
 import {
   announceCustomizationChange,
   announcePriceUpdate,
@@ -16,6 +16,7 @@ import {
 } from '@/lib/screen-reader';
 import { useCustomizationTracking } from '@/hooks/use-analytics';
 import type { MenuItem, SelectedCustomization, CartItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface CustomizationInterfaceProps {
   item: MenuItem;
@@ -33,6 +34,7 @@ export function CustomizationInterface({
   onAddToCart,
   disabled = false,
 }: CustomizationInterfaceProps) {
+  const { format } = useCurrency();
   const [selectedCustomizations, setSelectedCustomizations] = useState<
     SelectedCustomization[]
   >([]);
@@ -405,7 +407,7 @@ export function CustomizationInterface({
                         {option.priceModifier !== 0 && (
                           <span className="text-sm font-medium text-[#f2330d] sm:text-base">
                             {option.priceModifier > 0 ? '+' : ''}
-                            {formatCurrency(option.priceModifier)}
+                            {format(option.priceModifier)}
                           </span>
                         )}
                       </div>
@@ -467,7 +469,7 @@ export function CustomizationInterface({
                         {option.priceModifier !== 0 && (
                           <span className="text-sm font-medium text-[#f2330d] sm:text-base">
                             {option.priceModifier > 0 ? '+' : ''}
-                            {formatCurrency(option.priceModifier)}
+                            {format(option.priceModifier)}
                           </span>
                         )}
                       </div>

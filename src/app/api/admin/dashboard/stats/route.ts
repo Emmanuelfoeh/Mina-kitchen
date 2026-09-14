@@ -1,8 +1,44 @@
+import { Prisma } from '@prisma/client';
+
 import { withVendor } from '@/lib/request-context';
+
+/** Orders that represent money actually taken. */
+const REVENUE_STATUSES = [
+  'CONFIRMED',
+  'PREPARING',
+  'READY',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+] as const;
+
+/**
+ * The ranges the dashboard's timeframe control offers.
+ *
+ * The control has existed since the dashboard was built and selected nothing:
+ * `activeFrame` was React state that styled the active tab and was never sent
+ * anywhere, so Week, Month and Year all rendered the same seven days.
+ */
+const RANGES = {
+  week: { unit: 'day', days: 7 },
+  month: { unit: 'day', days: 30 },
+  year: { unit: 'month', days: 365 },
+} as const;
+
+type RangeKey = keyof typeof RANGES;
+
+function parseRange(value: string | null): RangeKey {
+  return value === 'month' || value === 'year' ? value : 'week';
+}
+
+interface RevenueBucket {
+  bucket: Date;
+  revenue: number;
+  orders: number;
+}
 
 export const GET = withVendor(
   { capability: 'orders:read' },
-  async (_request, { db, vendor }) => {
+  async (request, { db, vendor }) => {
     try {
       // Get current date for calculations
       const now = new Date();
@@ -116,30 +152,39 @@ export const GET = withVendor(
           ? ((avgOrderValue - prevMonthAvg) / prevMonthAvg) * 100
           : 0;
 
-      // Get daily revenue for the chart (last 7 days)
-      const dailyRevenue = await db.order.groupBy({
-        by: ['createdAt'],
-        _sum: {
-          total: true,
-        },
-        where: {
-          status: {
-            in: [
-              'CONFIRMED',
-              'PREPARING',
-              'READY',
-              'OUT_FOR_DELIVERY',
-              'DELIVERED',
-            ],
-          },
-          createdAt: {
-            gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // Last 7 days
-          },
-        },
-        orderBy: {
-          createdAt: 'asc',
-        },
-      });
+      // Revenue per calendar bucket, for the chart.
+      //
+      // This was `groupBy: ['createdAt']`, which groups by the exact
+      // timestamp — and every order has its own, down to the millisecond. So
+      // "daily revenue" returned one row per ORDER, and the chart plotted a
+      // point per order while labelling each with its weekday. A busy Saturday
+      // drew six points all called "Sat".
+      //
+      // Grouping by a truncated date needs SQL Prisma's query builder cannot
+      // express, so this drops to raw. Raw is deliberately NOT scoped by the
+      // vendor extension (see `db-scoped.ts`), which is exactly why the
+      // vendorId predicate is written out here.
+      const range = parseRange(new URL(request.url).searchParams.get('range'));
+      const since = new Date(Date.now() - RANGES[range].days * 86_400_000);
+
+      const revenueBuckets = await db.$queryRaw<RevenueBucket[]>`
+        SELECT
+          date_trunc(${RANGES[range].unit}, "createdAt") AS bucket,
+          SUM("total")::float8                          AS revenue,
+          COUNT(*)::int                                 AS orders
+        FROM "orders"
+        WHERE "vendorId" = ${vendor.id}
+          AND "createdAt" >= ${since}
+          AND "status"::text IN (${Prisma.join([...REVENUE_STATUSES])})
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `;
+
+      const dailyRevenue = revenueBuckets.map(row => ({
+        date: new Date(row.bucket).toISOString(),
+        revenue: Number(row.revenue) || 0,
+        orders: Number(row.orders) || 0,
+      }));
 
       // Get popular dishes (top 5 by order count)
       const popularDishes = await db.orderItem.groupBy({
@@ -244,6 +289,7 @@ export const GET = withVendor(
           },
         },
         dailyRevenue,
+        range,
         popularDishes: popularDishesWithDetails,
         recentOrders,
       });

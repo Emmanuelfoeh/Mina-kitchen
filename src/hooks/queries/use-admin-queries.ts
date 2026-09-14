@@ -3,13 +3,19 @@ import { apiGet } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import type { Order, MenuItem, Package } from '@/types';
 
+/** The timeframes the dashboard offers. */
+export type DashboardRange = 'week' | 'month' | 'year';
+
 /**
  * Admin Dashboard Stats Hook
- * Used by multiple dashboard components - automatically deduplicated
+ * Used by multiple dashboard components - automatically deduplicated.
+ *
+ * `range` reaches the server, which is new: the timeframe control used to be
+ * local state that styled a tab and changed no data.
  */
-export function useAdminDashboardStats() {
+export function useAdminDashboardStats(range: DashboardRange = 'week') {
   return useQuery({
-    queryKey: queryKeys.admin.dashboard.stats(),
+    queryKey: queryKeys.admin.dashboard.stats(range),
     queryFn: async ({ signal }) => {
       const data = await apiGet<{
         metrics: {
@@ -31,7 +37,7 @@ export function useAdminDashboardStats() {
           revenue: number;
           orders: number;
         }>;
-      }>('/api/admin/dashboard/stats', { signal });
+      }>(`/api/admin/dashboard/stats?range=${range}`, { signal });
       return data;
     },
     staleTime: 2 * 60 * 1000, // 2 minutes - dashboard data should be relatively fresh

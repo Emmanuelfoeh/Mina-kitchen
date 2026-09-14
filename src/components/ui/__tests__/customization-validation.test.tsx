@@ -11,8 +11,17 @@ const mockUseCartStore = useCartStore as jest.MockedFunction<
 
 // Mock utils
 jest.mock('../../../utils', () => ({
-  formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,
   generateId: () => 'test-id',
+}));
+
+// Prices come from the vendor's currency now, not a fixed CAD formatter. The
+// component reads it through this hook, so the hook is what the test pins.
+jest.mock('../../../hooks/use-currency', () => ({
+  useCurrency: () => ({
+    currency: 'NGN',
+    symbol: '₦',
+    format: (amount: number) => `₦${amount.toFixed(2)}`,
+  }),
 }));
 
 const mockMenuItem: MenuItem = {
@@ -103,8 +112,10 @@ describe('CustomizationInterface Validation', () => {
     const hotRadio = screen.getByRole('radio', { name: /hot.*1\.50/i });
     fireEvent.click(hotRadio);
 
-    // Total should be $10.99 + $1.50 = $12.49
-    expect(screen.getByText('$12.49')).toBeInTheDocument();
+    // Total should be 10.99 + 1.50 = 12.49, in the VENDOR's currency —
+    // the mocked hook renders naira, so a component that still reached for a
+    // hardcoded dollar formatter would fail here.
+    expect(screen.getByText('₦12.49')).toBeInTheDocument();
   });
 
   it('handles unavailable options correctly', () => {

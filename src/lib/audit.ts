@@ -38,6 +38,9 @@ export const AuditAction = {
   StaffInvitationRevoked: 'staff.invitation_revoked',
   StaffInvitationAccepted: 'staff.invitation_accepted',
 
+  /** A bulk read of customer names, emails and phone numbers. */
+  CustomersExported: 'user.exported',
+
   UserCreated: 'user.created',
   UserUpdated: 'user.updated',
   UserRoleChanged: 'user.role_changed',
@@ -47,6 +50,8 @@ export const AuditAction = {
   OrderStatusChanged: 'order.status_changed',
   OrderPaymentStatusChanged: 'order.payment_status_changed',
   OrderBulkStatusChanged: 'order.bulk_status_changed',
+  /** A bulk read of customer names, emails and phone numbers. */
+  OrdersExported: 'order.exported',
 
   BillingCheckoutStarted: 'billing.checkout_started',
   BillingSubscriptionCreated: 'billing.subscription_created',

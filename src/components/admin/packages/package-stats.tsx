@@ -3,8 +3,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Package, TrendingUp, DollarSign, Users } from 'lucide-react';
 import { useAdminPackageStats } from '@/hooks/queries/use-admin-queries';
+import { useCurrency } from '@/hooks/use-currency';
 
 export function PackageStats() {
+  const { format } = useCurrency();
   const { data: stats, isLoading } = useAdminPackageStats();
 
   if (isLoading) {
@@ -60,7 +62,7 @@ export function PackageStats() {
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">
-            ${stats.totalRevenue.toFixed(2)}
+            {format(Number(stats.totalRevenue))}
           </div>
         </CardContent>
       </Card>
@@ -74,7 +76,7 @@ export function PackageStats() {
         </CardHeader>
         <CardContent>
           <div className="text-2xl font-bold">
-            ${stats.averagePackagePrice.toFixed(2)}
+            {format(Number(stats.averagePackagePrice))}
           </div>
         </CardContent>
       </Card>

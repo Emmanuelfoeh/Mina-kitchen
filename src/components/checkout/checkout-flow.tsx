@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { calculateTax, calculateDeliveryFee } from '@/utils';
 import type { Address } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 type CheckoutStep = 'delivery' | 'address' | 'scheduling' | 'summary';
 
@@ -30,6 +31,7 @@ interface CheckoutData {
 }
 
 export function CheckoutFlow() {
+  const { format } = useCurrency();
   const router = useRouter();
   const {
     items,
@@ -291,18 +293,20 @@ export function CheckoutFlow() {
                         'With customizations'}
                     </p>
                   </div>
-                  <p className="font-medium">${item.totalPrice.toFixed(2)}</p>
+                  <p className="font-medium">
+                    {format(Number(item.totalPrice))}
+                  </p>
                 </div>
               ))}
 
               <div className="space-y-2 border-t pt-4">
                 <div className="flex justify-between text-sm">
                   <span>Subtotal</span>
-                  <span>${subtotal.toFixed(2)}</span>
+                  <span>{format(Number(subtotal))}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span>Tax</span>
-                  <span>${tax.toFixed(2)}</span>
+                  <span>{format(Number(tax))}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span>
@@ -311,12 +315,12 @@ export function CheckoutFlow() {
                       : 'Service Fee'}
                   </span>
                   <span>
-                    {deliveryFee > 0 ? `$${deliveryFee.toFixed(2)}` : 'Free'}
+                    {deliveryFee > 0 ? format(Number(deliveryFee)) : 'Free'}
                   </span>
                 </div>
                 <div className="flex justify-between border-t pt-2 text-lg font-bold">
                   <span>Total</span>
-                  <span>${total.toFixed(2)}</span>
+                  <span>{format(Number(total))}</span>
                 </div>
               </div>
             </div>

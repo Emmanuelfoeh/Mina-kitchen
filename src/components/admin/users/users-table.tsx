@@ -1,7 +1,7 @@
 'use client';
 
 import type { UserRole } from '@prisma/client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   MoreHorizontal,
   Eye,
@@ -12,8 +12,11 @@ import {
   ShieldOff,
   ChevronLeft,
   ChevronRight,
+  Download,
   Mail,
   Phone,
+  RefreshCw,
+  Search,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +28,20 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import {
+  USER_ROLES,
+  USER_STATUS_FILTERS,
+  type UserStatusFilter,
+} from '@/lib/user-filters';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -34,7 +51,10 @@ interface UserItem {
   name: string;
   phone?: string;
   role: UserRole;
+  /** The enabled flag. Badly named; see `user-filters.ts`. */
   isVerified: boolean;
+  /** When they confirmed their email address, if they have. */
+  emailVerifiedAt: string | null;
   createdAt: string;
   updatedAt: string;
   _count: {
@@ -71,9 +91,18 @@ const roleColors: Record<string, string> = {
 };
 
 const statusColors = {
-  verified: 'bg-green-100 text-green-700 border-green-200',
-  pending: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+  enabled: 'bg-success-subtle text-success-fg border-success-border',
+  disabled: 'bg-muted text-muted-foreground border-border',
 };
+
+/** Sort options, as `field:direction`. */
+const SORT_OPTIONS = [
+  { value: 'createdAt:desc', label: 'Newest first' },
+  { value: 'createdAt:asc', label: 'Oldest first' },
+  { value: 'name:asc', label: 'Name A–Z' },
+  { value: 'email:asc', label: 'Email A–Z' },
+  { value: 'role:asc', label: 'Role' },
+] as const;
 
 export function UsersTable() {
   const [users, setUsers] = useState<UserItem[]>([]);
@@ -81,24 +110,45 @@ export function UsersTable() {
     UsersResponse['pagination'] | null
   >(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+
+  // These three had no setters at all — `const [roleFilter] = useState('all')`
+  // — while the controls that should have driven them sat on the page above,
+  // also stateless. The API has supported every one of them since it was
+  // written; only the wiring was missing.
   const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter] = useState('all');
-  const [statusFilter] = useState('all');
-  const [sortBy] = useState('createdAt');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sort, setSort] = useState<string>(SORT_OPTIONS[0].value);
+
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
+  const [sortBy, sortOrder] = sort.split(':');
+
+  const filterParams = useMemo(
+    () => ({
+      search: debouncedSearch,
+      role: roleFilter,
+      status: statusFilter,
+      sortBy,
+      sortOrder,
+    }),
+    [debouncedSearch, roleFilter, statusFilter, sortBy, sortOrder]
+  );
+
+  // What downloads is what is on screen, minus the pagination.
+  const exportHref = `/api/admin/users/export?${new URLSearchParams(
+    filterParams
+  ).toString()}`;
 
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       const params = new URLSearchParams({
+        ...filterParams,
         page: currentPage.toString(),
         limit: '20',
-        search: searchTerm,
-        role: roleFilter,
-        status: statusFilter,
-        sortBy: sortBy,
-        sortOrder: 'desc',
       });
 
       const response = await fetch(`/api/admin/users?${params}`);
@@ -112,11 +162,46 @@ export function UsersTable() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, searchTerm, roleFilter, statusFilter, sortBy]);
+  }, [currentPage, filterParams]);
 
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  // Narrowing the set returns to the first page: page 3 of a filtered list is
+  // usually empty, which reads as "no results" rather than "past the end".
+  // Done in handlers so nothing sets state from an effect.
+  function changeSearch(value: string) {
+    setSearchTerm(value);
+    setCurrentPage(1);
+    setSelectedUsers([]);
+  }
+
+  function changeRole(value: string) {
+    setRoleFilter(value);
+    setCurrentPage(1);
+    setSelectedUsers([]);
+  }
+
+  function changeStatus(value: string) {
+    setStatusFilter(value);
+    setCurrentPage(1);
+    setSelectedUsers([]);
+  }
+
+  function changeSort(value: string) {
+    setSort(value);
+    setCurrentPage(1);
+  }
+
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      await fetchUsers();
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   async function updateUserStatus(userId: string, isVerified: boolean) {
     try {
@@ -222,9 +307,98 @@ export function UsersTable() {
     }
   }, []);
 
+  const toolbar = (
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="relative min-w-0 flex-1">
+        <Search
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+          aria-hidden="true"
+        />
+        <Input
+          value={searchTerm}
+          onChange={event => changeSearch(event.target.value)}
+          placeholder="Name, email or customer ID"
+          aria-label="Search customers"
+          className="pl-9"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={roleFilter} onValueChange={changeRole}>
+          <SelectTrigger className="w-full sm:w-40" aria-label="Filter by role">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Any role</SelectItem>
+            {USER_ROLES.map(role => (
+              <SelectItem key={role} value={role}>
+                {ROLE_LABELS[role] ?? role}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={statusFilter} onValueChange={changeStatus}>
+          <SelectTrigger
+            className="w-full sm:w-48"
+            aria-label="Filter by status"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(
+              Object.entries(USER_STATUS_FILTERS) as Array<
+                [UserStatusFilter, string]
+              >
+            ).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={sort} onValueChange={changeSort}>
+          <SelectTrigger className="w-full sm:w-40" aria-label="Sort customers">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_OPTIONS.map(option => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={refresh}
+          disabled={refreshing}
+          aria-label="Refresh customers"
+          title="Refresh"
+        >
+          <RefreshCw
+            className={cn('size-4', refreshing && 'animate-spin')}
+            aria-hidden="true"
+          />
+        </Button>
+
+        <Button variant="outline" asChild>
+          <a href={exportHref} download>
+            <Download className="size-4" aria-hidden="true" />
+            Export
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
       <div className="space-y-4 p-6">
+        {toolbar}
         {Array.from({ length: 5 }).map((_, index) => (
           <div
             key={index}
@@ -246,6 +420,16 @@ export function UsersTable() {
 
   return (
     <div className="space-y-4">
+      <div className="px-6 pt-6">{toolbar}</div>
+
+      {users.length === 0 && (
+        <div className="text-muted-foreground mx-6 rounded-lg border border-dashed px-6 py-14 text-center text-sm">
+          {debouncedSearch || roleFilter !== 'all' || statusFilter !== 'all'
+            ? 'No customers match these filters.'
+            : 'No customers yet.'}
+        </div>
+      )}
+
       {/* Bulk Actions */}
       {selectedUsers.length > 0 && (
         <div className="mx-6 mt-6 flex items-center gap-4 rounded-lg border border-orange-200 bg-orange-50 p-4">
@@ -366,17 +550,29 @@ export function UsersTable() {
                       </Badge>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'text-xs font-medium',
-                          user.isVerified
-                            ? statusColors.verified
-                            : statusColors.pending
+                      {/* `isVerified` is the enabled flag despite its name;
+                          whether the person confirmed their address is
+                          `emailVerifiedAt`. Rendering one as the other told an
+                          owner that a disabled account was merely awaiting
+                          confirmation. */}
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-xs font-medium',
+                            user.isVerified
+                              ? statusColors.enabled
+                              : statusColors.disabled
+                          )}
+                        >
+                          {user.isVerified ? 'Enabled' : 'Disabled'}
+                        </Badge>
+                        {!user.emailVerifiedAt && (
+                          <span className="text-warning-fg text-[11px] font-medium">
+                            Email not confirmed
+                          </span>
                         )}
-                      >
-                        {user.isVerified ? 'Active' : 'Pending'}
-                      </Badge>
+                      </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
                       <div className="font-medium">{user._count.orders}</div>

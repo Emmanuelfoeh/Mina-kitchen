@@ -1,13 +1,16 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+
+import { hasStorefrontChrome } from './chrome';
 import { Footer } from './footer';
 
-export function ConditionalFooter() {
+export function ConditionalFooter({
+  marketing = false,
+}: { marketing?: boolean } = {}) {
   const pathname = usePathname();
 
-  // Don't show footer on admin pages
-  if (pathname?.startsWith('/admin')) {
+  if (!hasStorefrontChrome(pathname, { marketing })) {
     return null;
   }
 

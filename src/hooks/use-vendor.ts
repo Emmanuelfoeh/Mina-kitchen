@@ -1,18 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, ApiError } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { Vendor } from '@/types';
+import type { PublicVendor, Vendor } from '@/types';
 
 /**
- * Hook to get current vendor information from the server.
- * Primarily used for displaying vendor branding in the UI.
+ * The vendor this host belongs to, for branding.
+ *
+ * `initialVendor` is seeded by the root layout, which has already resolved the
+ * vendor server-side. Without it every page began by rendering a skeleton
+ * where the restaurant's name goes and filled it in once this endpoint
+ * answered — so the store's own name was absent from the server-rendered HTML
+ * that search engines and the first paint both see.
+ *
+ * `undefined` means the server did not seed one; `null` means it resolved and
+ * there is genuinely no vendor for this host, which is a real answer and not a
+ * loading state.
  */
-export function useVendor() {
-  return useQuery<Vendor | null>({
+export function useVendor(initialVendor?: PublicVendor | null) {
+  return useQuery<PublicVendor | null>({
     queryKey: queryKeys.vendor.current(),
+    ...(initialVendor !== undefined ? { initialData: initialVendor } : {}),
     queryFn: async ({ signal }) => {
       try {
-        return await apiGet<Vendor>('/api/vendor/current', { signal });
+        return await apiGet<PublicVendor>('/api/vendor/current', { signal });
       } catch (error) {
         // No vendor resolved for this host is an expected state, not an error.
         if (error instanceof ApiError && error.status === 404) {

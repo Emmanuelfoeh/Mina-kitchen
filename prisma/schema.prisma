@@ -27,6 +27,20 @@ model Vendor {
   businessPhone String
   description   String?
 
+  /// ISO 4217 code for the STOREFRONT: what menu prices, package prices and
+  /// order totals are denominated in.
+  ///
+  /// Deliberately distinct from `Invoice.currency`, which is what the platform
+  /// charged this vendor for their own subscription. A Lagos restaurant sells
+  /// in NGN and may be billed in USD; conflating the two would put the wrong
+  /// symbol on one of them.
+  ///
+  /// Defaults to CAD because that is what existing rows already mean — every
+  /// price in this database was entered while the only formatter in the app
+  /// rendered `en-CA`/CAD. A default that relabelled those numbers would be a
+  /// silent repricing rather than a migration.
+  currency String @default("CAD")
+
   // Features & Billing
   plan         VendorPlan   @default(STARTER)
   status       VendorStatus @default(PENDING_VERIFICATION)
@@ -377,6 +391,16 @@ model Order {
   deliveryFee         Decimal       @db.Decimal(10, 2)
   tip                 Decimal       @default(0) @db.Decimal(10, 2)
   total               Decimal       @db.Decimal(10, 2)
+
+  /// What this order was actually priced in, captured when it was placed.
+  ///
+  /// A snapshot, not a lookup, for the same reason `Invoice.planAtIssue` is:
+  /// an order is a historical record. Reading the vendor's CURRENT currency
+  /// would silently reprice every past order the day a vendor switches — a
+  /// ₦18,000 receipt would start rendering as GH₵18,000, and the customer's
+  /// order history would disagree with what they paid.
+  currency            String        @default("CAD")
+
   status              OrderStatus   @default(PENDING)
   deliveryType        DeliveryType
   scheduledFor        DateTime?

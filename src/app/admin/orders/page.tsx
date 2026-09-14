@@ -1,92 +1,47 @@
 import { Suspense } from 'react';
-import { Search, Download, RefreshCw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { OrdersTable } from '@/components/admin/orders/orders-table';
-import { OrdersStats } from '@/components/admin/orders/orders-stats';
 
+import { OrdersStats } from '@/components/admin/orders/orders-stats';
+import { OrdersTable } from '@/components/admin/orders/orders-table';
+import { Card, CardContent } from '@/components/ui/card';
+
+/**
+ * Order management.
+ *
+ * This page used to render its own search field, status select, sort select,
+ * "Refresh" and "Export Orders" — none of them connected to anything. No
+ * state, no handlers, and `OrdersTable` below them passed `search: ''` and
+ * `status: undefined` to the query no matter what was on screen. The API had
+ * supported all three filters since it was written; only the middle was
+ * missing.
+ *
+ * The controls now live inside `OrdersTable`, which owns the query. That is
+ * the point: a filter and the request it narrows should not be able to end up
+ * in different components again.
+ */
 export default function OrderManagementPage() {
   return (
-    <div className="space-y-8">
-      {/* Header Section */}
-      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Order Management</h1>
-          <p className="mt-1 text-gray-500">
-            Manage customer orders, update status, and track deliveries
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <Button variant="outline" className="gap-2 bg-white">
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </Button>
-          <Button variant="outline" className="gap-2 bg-white">
-            <Download className="h-4 w-4" />
-            Export Orders
-          </Button>
-        </div>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
+        <p className="text-muted-foreground mt-1">
+          Track what is cooking, update statuses and look up a customer&rsquo;s
+          order.
+        </p>
       </div>
 
-      {/* Order Statistics */}
-      <Suspense fallback={<div>Loading stats...</div>}>
+      <Suspense
+        fallback={<div className="bg-muted h-24 animate-pulse rounded-xl" />}
+      >
         <OrdersStats />
       </Suspense>
 
-      {/* Orders Management */}
       <Card>
-        <CardHeader>
-          <CardTitle>All Orders</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-gray-400" />
-              <Input
-                placeholder="Search by order number, customer name, or email..."
-                className="pl-10"
-              />
-            </div>
-            <Select defaultValue="all">
-              <SelectTrigger className="w-full sm:w-48">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="PENDING">Pending</SelectItem>
-                <SelectItem value="CONFIRMED">Confirmed</SelectItem>
-                <SelectItem value="PREPARING">Preparing</SelectItem>
-                <SelectItem value="READY">Ready</SelectItem>
-                <SelectItem value="OUT_FOR_DELIVERY">
-                  Out for Delivery
-                </SelectItem>
-                <SelectItem value="DELIVERED">Delivered</SelectItem>
-                <SelectItem value="CANCELLED">Cancelled</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select defaultValue="createdAt">
-              <SelectTrigger className="w-full sm:w-48">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="createdAt">Date Created</SelectItem>
-                <SelectItem value="total">Order Total</SelectItem>
-                <SelectItem value="status">Status</SelectItem>
-                <SelectItem value="scheduledFor">Scheduled Time</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Orders Table */}
-          <Suspense fallback={<div>Loading orders...</div>}>
+        <CardContent className="p-4 md:p-6">
+          <Suspense
+            fallback={
+              <div className="bg-muted h-96 animate-pulse rounded-lg" />
+            }
+          >
             <OrdersTable />
           </Suspense>
         </CardContent>

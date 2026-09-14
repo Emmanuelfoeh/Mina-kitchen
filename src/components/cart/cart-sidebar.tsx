@@ -4,7 +4,7 @@ import { X, Plus, Minus, ShoppingCart, Wifi, WifiOff } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCartSafe } from './cart-provider';
-import { formatCurrency } from '@/utils';
+
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +12,7 @@ import { PriceBreakdown } from './price-breakdown';
 import { useCallback, useEffect, useRef } from 'react';
 import { trapFocus, announceToScreenReader } from '@/lib/accessibility';
 import type { CartItem, SelectedCustomization } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 export function CartSidebar() {
   const router = useRouter();
@@ -194,6 +195,7 @@ interface CartItemCardProps {
 }
 
 function CartItemCard({ item, onRemove, onUpdateQuantity }: CartItemCardProps) {
+  const { format } = useCurrency();
   // Comprehensive mapping for customization names based on common patterns
   const formatCustomizationName = (customizationId: string): string => {
     // Create a mapping of common customization patterns to readable names
@@ -374,7 +376,7 @@ function CartItemCard({ item, onRemove, onUpdateQuantity }: CartItemCardProps) {
             {item.name || 'Menu Item'}
           </h3>
           <p className="mt-1 text-xs text-gray-500">
-            {formatCurrency(item.unitPrice)} each
+            {format(item.unitPrice)} each
           </p>
 
           {/* Customizations */}
@@ -430,9 +432,7 @@ function CartItemCard({ item, onRemove, onUpdateQuantity }: CartItemCardProps) {
 
         {/* Price and Controls */}
         <div className="flex flex-col items-end gap-2">
-          <p className="text-sm font-semibold">
-            {formatCurrency(item.totalPrice)}
-          </p>
+          <p className="text-sm font-semibold">{format(item.totalPrice)}</p>
 
           {/* Quantity Controls */}
           <div className="flex items-center gap-1">

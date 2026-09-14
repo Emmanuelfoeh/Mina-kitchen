@@ -24,6 +24,8 @@ export interface Vendor {
   businessEmail: string;
   businessPhone: string;
   description?: string;
+  /** ISO 4217 for the storefront. See `src/lib/money.ts`. */
+  currency: string;
 
   // Features & Billing
   plan: VendorPlan;
@@ -57,11 +59,46 @@ export interface Vendor {
 
 export type { VendorPlan, VendorStatus, BillingCycle };
 
+/**
+ * What a vendor looks like to a browser on a public page.
+ *
+ * `GET /api/vendor/current` serves exactly this, and the root layout seeds
+ * exactly this. It is a separate type rather than a `Partial<Vendor>` so the
+ * compiler refuses the mistake that disabled three features at once: client
+ * code typed its payload as `Vendor`, read `plan` and `status` off it, and got
+ * `undefined` — with no error, because the type promised they were there.
+ *
+ * Anything needing plan, status or billing is an admin surface and should ask
+ * the capability-gated `/api/admin/vendor`.
+ */
+export interface PublicVendor {
+  id: string;
+  name: string;
+  subdomain: string;
+  customDomain: string | null;
+  logo?: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  businessEmail: string;
+  businessPhone: string;
+  description?: string;
+  /**
+   * ISO 4217 for the storefront.
+   *
+   * Public on purpose, unlike plan and status: a diner cannot read a price
+   * without it, and it is already visible in every amount on the page.
+   */
+  currency: string;
+}
+
 export interface VendorSettings {
   /** Storefront hero copy, set by the vendor on /admin/settings. */
   tagline?: string;
   headline?: string;
   heroImage?: string;
+  /** The vendor's own words, rendered on /about. */
+  story?: string;
 
   allowCustomDomain?: boolean;
   maxMenuItems?: number;
@@ -235,6 +272,14 @@ export interface Order {
   deliveryFee: number;
   tip: number;
   total: number;
+  /**
+   * What this order was priced in, captured when it was placed.
+   *
+   * Render amounts with this, not the vendor's current currency — otherwise a
+   * vendor switching currency reprices every receipt in every customer's
+   * order history.
+   */
+  currency: string;
   status: OrderStatus;
   deliveryType: 'delivery' | 'pickup';
   deliveryAddress?: Address;

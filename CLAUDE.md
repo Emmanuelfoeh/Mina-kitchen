@@ -48,6 +48,94 @@ Request flow:
 6. **`src/lib/vendor-context.ts`** — `getCurrentVendor(surface)` / `getCurrentVendorId(surface)` for Server Components, reading the middleware headers via `next/headers`. Both default to the `storefront` surface.
 7. **`src/hooks/use-vendor.ts`** + **`src/components/vendor/`** — client-side branding (colors/logo) via `/api/vendor/current`; `VendorProvider` is mounted in `src/app/layout.tsx`.
 
+### The design system
+
+**One rule governs colour.** Neutrals carry structure (surfaces, borders, text);
+the **vendor's brand carries action** (primary button, active nav item,
+add-to-cart, focus ring); **status carries meaning** and is fixed
+platform-wide. Everything lives in `src/app/globals.css`.
+
+- **`src/lib/brand.ts` is the only place a hex becomes tokens.** Pure — no db,
+  no `next/*` — so the server renders the values and the client reads the same
+  ones back. `brandTokens(vendor)` yields `--brand`, `--brand-ink`,
+  `--brand-hover`, `--brand-subtle`, `--brand-muted`, `--brand-border`,
+  `--brand-ring`. `brandInk()` **measures contrast both ways and returns the
+  better one** — a lightness threshold picks white on the platform's own
+  default orange, which is 2.8:1 and fails. Every value is sanitised: these
+  strings land in a `style` attribute, so anything that is not a plain hex is
+  refused and the default used.
+- **The root layout paints `<html style={brandStyle(brandVendor)}>`**, so the
+  brand is in the first byte of HTML. It used to be assigned by a `useEffect`
+  after `/api/vendor/current` answered — into variables no stylesheet read.
+- **`--primary` resolves to `--brand`.** That one line is what makes every
+  `bg-primary` belong to the restaurant being served.
+- **Tailwind's `gray-*` ramp is re-pointed** onto the warm neutrals in
+  `@theme`, so the ~1800 existing `text-gray-500`-style literals resolve to the
+  system without editing the components holding them. `slate-*` is deliberately
+  untouched — it is the platform console's own palette.
+- **Status never relies on colour alone.** `src/components/ui/status.tsx`
+  (`StatusPill` / `StatusLabel` / `StatusDot`) always pairs a silhouette and a
+  word with the colour: active `#0f7a3d` and suspended `#b3261e` measure ΔE 4.1
+  under deuteranopia, so the dots alone are the same dot to a red-green
+  colourblind reader.
+- **Charts are never brand-tinted** (`--chart-1` is a neutral ink). A chart
+  that repaints per vendor makes "was this week good" a different question on
+  every storefront.
+- Controls are **44px and tighten to 36px from `md`** — a phone behind a
+  service counter is where the admin is actually used.
+- Dark mode tokens are defined and coherent, but **nothing sets `.dark`**;
+  turning it on is still a decision.
+
+### Public vendor vs. full vendor
+
+`PublicVendor` (in `src/types`) is what may cross into the browser on a public
+page — exactly what `GET /api/vendor/current` serves and what
+`publicBranding()` produces for the root layout to seed into `VendorProvider`.
+It carries **no `plan`, no `status`, nothing billing**.
+
+Typing that payload as a full `Vendor` silently disabled three things at once:
+`useVendorFeature().plan` fell through to `'STARTER'` for every vendor,
+`canUseFeature()` compared an undefined status and returned false for
+everybody, and `StorefrontNotice` handed `vendorAccess()` a record with no
+status so the arrears banner could never render. Anything needing plan or
+status is an admin surface: use `useVendorPlan()` (`/api/admin/vendor`,
+capability-gated), or decide on the server, as the notice now does.
+
+### Storefront content: the vendor's, or nothing
+
+Every public page renders the vendor's own data or omits the section. No page
+may assert a fact on a vendor's behalf. This was not a style rule until
+recently — the storefront shipped one restaurant's identity to all of them:
+
+- three **invented testimonials** with names and cities, on every home page;
+- three **meal packages with invented prices** linking to the real `/packages`;
+- **"1k+ Happy Eaters"**, a "Top Rated" badge painted on `index === 0`, and a
+  "Popular Dishes" heading over a `limit: 3` query;
+- a contact page giving **+1 (555) 123-4567** and `hello@chefskitchen.ca`;
+- an about page claiming **"15+ Years Experience"** for everyone;
+- `/menu`, `/packages` and `/contact` metadata naming one restaurant and one
+  city.
+
+Rules that follow from it:
+
+- **Prose comes from a field a vendor can edit.** `settings.story` (About),
+  `headline` / `tagline` (home). All optional; the page renders less when they
+  are blank and never a substitute.
+- **Facts come from the record.** `businessPhone`, `businessEmail`,
+  `settings.address`, `settings.openingHours`, `settings.servesCuisine`.
+  `src/lib/opening-hours.ts` parses the schema.org strings and returns nothing
+  when nothing is stored. It derives **no "open now"** — `Vendor` has no
+  timezone, so the only available answer would be the reader's.
+- **Page metadata uses `generateVendorMetadata()`**, never `@/lib/metadata`
+  with literal copy.
+- A section with no data **is not rendered**. An unfinished store must read as
+  unfinished, never as somebody else.
+
+`/contact` mounts `ContactForm`, which posts to `POST /api/contact` and stores
+an `Inquiry`. The page previously rendered its own `<form>` with no handler, so
+"we'll get back to you within 24 hours" sat above a control that discarded the
+message — while the working component and endpoint both already existed.
+
 ### Roles and capabilities
 
 Four roles (`UserRole`): `CUSTOMER`, `VENDOR_STAFF`, `VENDOR_OWNER`, `PLATFORM_ADMIN`.
@@ -77,6 +165,52 @@ In a Server Component, call `forVendor(vendorId)` directly after `getCurrentVend
 **Do not write `where: { vendorId }` by hand on a scoped client** — the extension adds it, and naming a _different_ vendor throws `VendorScopeError` rather than being silently overridden. Two things it deliberately does not scope, both documented in `db-scoped.ts`: nested relation filters (reach the scope through the parent, e.g. `where: { order: { vendorId: vendor.id } }` on `OrderItem`) and raw SQL. Creates still pass `vendorId: vendor.id` explicitly because Prisma's generated input types require it; the extension verifies it matches.
 
 Cross-vendor work uses the unscoped `db` from `@/lib/db` explicitly, which is what makes it visible in review. `PLATFORM_ADMIN` is the platform-level role that manages all vendors (see `src/app/admin/super-admin/`, `src/app/api/admin/vendors/`); those endpoints stay on `requirePlatformAdmin` + unscoped `db`.
+
+### The vendor admin shell
+
+- `src/components/admin/admin-nav.ts` is the one list of destinations, shared
+  by the desktop sidebar and `AdminMobileNav`. Each names the capability it
+  needs — presentation only, the server re-checks.
+- **`AdminMobileNav` is the navigation under `md`.** There was none: the
+  sidebar is `hidden md:flex` with nothing behind it, so on a phone the admin
+  had no way to reach another page.
+- **Sign out goes through `useAdminSignOut()`**, which calls
+  `POST /api/auth/logout` and clears the store. The old button cleared a
+  cookie named `admin-token` — which does not exist; the session is
+  `auth-token` and is `httpOnly` — then redirected to the login page of a
+  session that was still open.
+- `AdminIdentity` renders the vendor's own name and mark. The shell used to
+  say "Mina's Kitchen" with the initials "AE" to every vendor on the platform.
+- **`hasStorefrontChrome()`** (`src/components/navigation/chrome.ts`) is the
+  single rule for nav/footer/cart. Three copies of it each checked only
+  `/admin`, so `/platform` rendered a diner's navbar and a shopping cart on top
+  of the operator console.
+
+### Admin list filters
+
+`src/lib/order-filters.ts` builds the `where` for the admin order list **and**
+the CSV export, so a download cannot disagree with the screen it was taken
+from. It carries no `vendorId`: callers run on a client already bound to one
+vendor by `withVendor`, and naming it again throws `VendorScopeError`.
+
+The filter controls live inside `OrdersTable`, which owns the query. They were
+previously rendered by the page above it with no state and no handlers, while
+the component passed `search: ''` and `status: undefined` regardless — the API
+had implemented all three filters since it was written. Keep a control and the
+request it narrows in the same component.
+
+`src/lib/user-filters.ts` does the same for `/admin/customers`. Its status
+vocabulary is the thing to know: **`User.isVerified` is the account
+enabled/disabled flag, not an email check** — whether someone confirmed their
+address is `emailVerifiedAt`. The two were conflated, so "Inactive" and
+"Pending" ran the identical query and a disabled account was labelled as merely
+awaiting confirmation. They are separate filters and separate badges now.
+
+`GET /api/admin/orders/export` and `/api/admin/users/export` return CSV via
+`src/lib/csv.ts`, which quotes per RFC 4180 and **defuses spreadsheet
+formulas**: customers type their own names, and a cell beginning `=`, `+`, `-`
+or `@` is executable content in the owner's Excel. Both write an audit row —
+they are bulk reads of names, emails and phone numbers.
 
 ### Audit log
 
@@ -114,6 +248,37 @@ Email verification (`src/lib/email-verification.ts`) is also wired into `/api/au
 - **Counting**: menu items, packages and staff are counted from the source — small, bounded, indexed, and a cached number that drifts would lock a paying vendor out. Only `ordersPerMonth` uses `UsageCounter`, because that one grows without bound. Its increment happens **inside the order transaction** (`recordUsage(tx, …)`), so a rolled-back checkout cannot spend the allowance. `pnpm usage:recompute [vendorId]` repairs drift.
 - The client gate (`useVendorFeature`, `FeatureGate`) stays, but only as presentation. Nothing about it is a control.
 
+### Three hosts
+
+The product is three planes on three hosts, and they never share a URL space:
+
+| Host                                    | Serves                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `PLATFORM_MARKETING_HOST` (the apex)    | The pitch. `/` is `/for-restaurants`, plus `/signup` and `/contact`. **No restaurant.** |
+| `<subdomain>.<apex>` or a custom domain | One vendor's storefront and their `/admin`                                              |
+| `PLATFORM_ADMIN_HOST`                   | The operator console, `/platform/*`                                                     |
+
+`src/lib/platform-host.ts` is the boundary for all three and is Edge-safe.
+
+**`PLATFORM_MARKETING_HOST` unset leaves everything as it was** — the apex
+keeps resolving the `default` vendor, so an existing deployment is unaffected
+until it opts in. Set it and the flagship restaurant becomes an ordinary vendor
+on its own subdomain. `www.localhost` is accepted in development so the split
+can be exercised without taking `localhost` away from storefront work.
+
+On the marketing host middleware sets `x-platform-marketing`, and
+`getCurrentVendor()` / `getBrandVendor()` answer **null** — otherwise the apex
+would quietly wear the flagship restaurant's name, colours and structured data
+while selling the platform. The chrome swaps too: `MarketingNav` /
+`MarketingFooter` instead of a diner's navbar, footer and cart.
+
+**No sign-in is offered there.** Auth is vendor-bound, so a session minted on
+the platform's host is refused on a restaurant's; owners sign in at their own
+address. For the same reason `/auth/verify-email` is not served there, and
+`POST /api/vendors/signup` builds its verification link from
+`vendorStorefrontUrl(vendor)` — the new vendor's host, not the host the form
+was served from.
+
 ### The platform plane
 
 The operator and the vendors are **separate hosts**, not separate sections. `PLATFORM_ADMIN_HOST` (e.g. `admin.minakitchen.ca`; `admin.localhost` in dev) serves `/platform/*` and `/api/platform/*` and nothing else; on a vendor host those paths 404 whoever holds the session. `src/lib/platform-host.ts` is the boundary and is Edge-safe. Unset in production means the platform plane is unreachable — the safe way to be misconfigured.
@@ -144,6 +309,40 @@ See `DEPLOYMENT.md` for the webhook URL, plan codes and the required cron.
 - **`/admin/settings`** + `GET|PATCH /api/admin/vendor` — a vendor edits its own branding, business details and opening hours, without a platform admin. The schema is an **allowlist**: `subdomain`, `customDomain`, `plan`, `status`, `billingCycle` and `trialEndsAt` are not in it, because a vendor that could set its own status could un-suspend itself. The `settings` JSON blob is merged, never replaced — it also holds plan limits and feature flags this endpoint knows nothing about.
 - **Subdomain rules** live in `src/lib/subdomain.ts` — reserved words, format, suggestion — shared by signup and the platform admin. It is deliberately free of any DB import (the signup form imports it in the browser; `@/lib/db` there drags `pg` in and fails the build). The database check is `src/lib/subdomain-availability.ts`.
 - **Staff invitations** (`src/lib/invitations.ts`, `/api/admin/staff/invitations`, `/auth/accept-invitation`) — the vendor names an address and a role; the invitee proves they own it and sets their own password. Tokens are stored as a SHA-256 hash, never in the clear, and re-inviting replaces the row so an address never has two live tokens. Accepting when an account already exists **promotes** it and leaves the password untouched — otherwise "invite a colleague" would be an account-takeover path. `POST /api/admin/users` now creates diners only.
+
+### Money
+
+`Vendor.currency` (ISO 4217) is what the **storefront** sells in — menu prices,
+package prices, order totals. Deliberately distinct from `Invoice.currency`,
+which is what the platform charged that vendor for their own subscription: a
+Lagos restaurant sells in NGN and may be billed in USD.
+
+`src/lib/money.ts` is the only formatter. Pure — no db, no React — so a Server
+Component and the client component that hydrates it produce the same string; a
+price that changes on hydration is a price the customer has seen twice.
+
+- **Server:** `formatMoney(amount, vendor?.currency)`.
+- **Client:** `useCurrency().format(amount)`, which reads the currency off the
+  vendor context (seeded server-side, so it is right in the first paint).
+- `amount` is **major units** — a `Decimal(10,2)` read out as a number. Billing
+  is integers in minor units and is formatted by the billing panel.
+- **`Order.currency` is a snapshot**, captured at checkout, like
+  `Invoice.planAtIssue`. Render a past order with `formatIn(amount,
+order.currency)`, never the vendor's current one — otherwise a vendor
+  switching currency reprices every receipt in every customer's history.
+- The currency is the vendor's; the **formatting convention is the reader's**,
+  so no locale is passed.
+
+What this replaced: one `Intl.NumberFormat('en-CA', { currency: 'CAD' })` called
+from thirteen files, plus `` `$${n.toFixed(2)}` `` typed by hand in twenty more
+— some with `aria-label`s that read amounts out as "dollars". On a platform
+billing through Paystack, every West African storefront priced in Canadian
+dollars.
+
+**Changing a vendor's currency relabels every price without converting any of
+them.** So it is chosen at signup and can afterwards only be changed by a
+platform admin (`/api/admin/vendors/[id]`); it is deliberately absent from the
+vendor's own settings allowlist, for the same reason `plan` and `status` are.
 
 ### Database access
 

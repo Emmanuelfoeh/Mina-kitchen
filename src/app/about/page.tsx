@@ -1,245 +1,151 @@
 import { Metadata } from 'next';
-import Image from 'next/image';
-import { Plus_Jakarta_Sans } from 'next/font/google';
-import { BadgeCheck, Leaf, Users, Utensils, Medal, Camera } from 'lucide-react';
-import { generateMetadata } from '@/lib/metadata';
+import Link from 'next/link';
+import { ArrowRight, Clock, MapPin, UtensilsCrossed } from 'lucide-react';
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-plus-jakarta',
-});
+import { Button } from '@/components/ui/button';
+import { parseOpeningHours } from '@/lib/opening-hours';
+import { getCurrentVendor } from '@/lib/vendor-context';
+import { generateVendorMetadata } from '@/lib/vendor-metadata';
+import type { VendorSettings } from '@/types';
 
-export const metadata: Metadata = generateMetadata({
-  title: 'About Chef Adebayo - Our Story',
-  description:
-    "Learn about Chef Adebayo's journey from West Africa to Canada and our commitment to authentic African cuisine. Discover our mission, values, and passion for bringing traditional flavors to Toronto.",
-  keywords: [
-    'Chef Adebayo',
-    'African chef Toronto',
-    'West African cuisine story',
-    'authentic African cooking',
-    'Nigerian chef Canada',
-    'African restaurant story',
-    'traditional African recipes',
-    'culinary heritage',
-    'African food culture',
-  ],
-  url: '/about',
-  type: 'article',
-});
+/**
+ * Who this restaurant is, in their own words.
+ *
+ * The page this replaces told one story to every storefront on the platform: a
+ * chef's journey across oceans, "over 15 years of experience in both
+ * traditional African…", a "15+ Years Experience" badge and a "40+" counter,
+ * over a stock photograph. None of it was any given vendor's, and a vendor had
+ * no way to change a word of it — there was no field to change.
+ *
+ * There is one now. `settings.story` is written on /admin/settings and is the
+ * only prose here. A vendor who has written nothing gets a short, true page
+ * built from what they have actually entered; they never get a biography that
+ * belongs to someone else.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const vendor = await getCurrentVendor();
 
-export default function AboutPage() {
+  return generateVendorMetadata(
+    vendor ? `About ${vendor.name}` : 'About us',
+    vendor?.description?.trim() || undefined
+  );
+}
+
+export default async function AboutPage() {
+  const vendor = await getCurrentVendor();
+  const settings = (vendor?.settings ?? {}) as VendorSettings;
+
+  const storeName = vendor?.name ?? 'This kitchen';
+  const story = settings.story?.trim();
+  const description = vendor?.description?.trim();
+  const cuisines = (settings.servesCuisine ?? []).filter(Boolean);
+  const address = settings.address;
+  const week = parseOpeningHours(settings.openingHours);
+  const openDays = week.filter(day => day.hours).length;
+
+  // Paragraph breaks are the only formatting a plain textarea can express, so
+  // they are the only formatting honoured here.
+  const paragraphs = story
+    ? story
+        .split(/\n{2,}/)
+        .map(part => part.trim())
+        .filter(Boolean)
+    : [];
+
+  const facts = [
+    cuisines.length > 0 && {
+      icon: UtensilsCrossed,
+      label: 'What we cook',
+      value: cuisines.join(' · '),
+    },
+    address && {
+      icon: MapPin,
+      label: 'Where we are',
+      value: [address.addressLocality, address.addressRegion]
+        .filter(Boolean)
+        .join(', '),
+    },
+    openDays > 0 && {
+      icon: Clock,
+      label: 'Open',
+      value: openDays === 7 ? 'Every day' : `${openDays} days a week`,
+    },
+  ].filter(Boolean) as Array<{
+    icon: typeof Clock;
+    label: string;
+    value: string;
+  }>;
+
   return (
-    <div
-      className={`${plusJakarta.variable} bg-background-light font-display text-text-dark dark:bg-background-dark min-h-screen transition-colors duration-200 dark:text-white`}
-    >
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 pb-16">
-        {/* Hero Section */}
-        <div className="mb-16 px-4 pt-6 md:px-10 md:pt-10">
-          <div className="bg-surface-dark relative flex min-h-[400px] flex-col items-center justify-center overflow-hidden rounded-[2rem] p-6 text-center shadow-2xl md:min-h-[500px] md:rounded-[3rem] md:p-12">
-            <div
-              className="absolute inset-0 z-0 scale-105 bg-cover bg-center opacity-40"
-              style={{
-                backgroundImage:
-                  "url('https://lh3.googleusercontent.com/aida-public/AB6AXuDnYnucxkMMU-xIxaQ9B5gAb1Eg6aGjkGK_K1n_TrIkIYtmMyhD3E3CKqzRGWJZXfM316zqVgUhDR4C_TAPKa5tJ7n93UYAQFkmoMqoh0XxhS6XovGjEVqoty1kGCRes8y1ELtOFJ4tE88XJorFr4lGmNOVHxB5RgQf_qKey96kWLffymyTNAcGRH4yJRwN6ZssG1t3TdMJaZ2QtwJkt10BNpMmWcoLUxM_WueW2d9rVinrmJJJNlhY1ocwRB5wPAe5MrQdFLVzktY')",
-              }}
-            />
-            <div className="from-background-dark via-background-dark/70 absolute inset-0 z-10 bg-gradient-to-t to-transparent" />
-            <div className="relative z-20 max-w-3xl">
-              <span className="border-primary/30 bg-primary/20 text-primary mb-6 inline-block rounded-full border px-4 py-1 text-sm font-bold">
-                Welcome to My Kitchen
-              </span>
-              <h1 className="mb-6 text-4xl leading-tight font-black text-white md:text-6xl lg:text-7xl">
-                Bringing African <span className="text-accent-gold">Soul</span>{' '}
-                to Canadian Soil
-              </h1>
-              <p className="text-lg leading-relaxed font-medium text-gray-300 md:text-xl">
-                A culinary journey that spans across oceans, blending heritage
-                flavors with fresh local ingredients.
+    <div className="bg-background min-h-screen">
+      <div className="mx-auto max-w-4xl px-4 py-12 md:px-10 lg:py-20">
+        <header className="flex flex-col gap-4">
+          <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+            About
+          </span>
+          <h1 className="text-4xl font-bold tracking-tight text-balance lg:text-5xl">
+            {storeName}
+          </h1>
+          {description && (
+            <p className="text-muted-foreground text-lg leading-relaxed text-pretty">
+              {description}
+            </p>
+          )}
+        </header>
+
+        {facts.length > 0 && (
+          <dl className="mt-10 grid gap-4 sm:grid-cols-3">
+            {facts.map(fact => {
+              const Icon = fact.icon;
+              return (
+                <div
+                  key={fact.label}
+                  className="bg-card flex flex-col gap-2 rounded-xl border p-5 shadow-sm"
+                >
+                  <dt className="text-muted-foreground flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
+                    <Icon className="text-brand size-3.5" aria-hidden="true" />
+                    {fact.label}
+                  </dt>
+                  <dd className="font-semibold">{fact.value}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        )}
+
+        {paragraphs.length > 0 && (
+          <div className="mt-12 flex flex-col gap-5">
+            {paragraphs.map((paragraph, index) => (
+              <p
+                key={index}
+                className="text-base leading-relaxed text-pretty md:text-lg"
+              >
+                {paragraph}
               </p>
-            </div>
+            ))}
           </div>
-        </div>
+        )}
 
-        {/* Journey Section */}
-        <div className="mb-24 px-4 md:px-10">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
-            <div className="order-2 lg:order-1">
-              <div className="relative">
-                <div className="bg-accent-gold/10 absolute -top-4 -left-4 h-24 w-24 rounded-full blur-3xl" />
-                <h2 className="text-primary mb-4 text-sm font-bold tracking-[0.2em] uppercase">
-                  Our Journey
-                </h2>
-                <h3 className="text-text-dark mb-6 text-3xl leading-tight font-extrabold md:text-4xl dark:text-white">
-                  From the Vibrant Streets of Lagos to the Heart of Toronto
-                </h3>
-                <div className="text-text-muted space-y-4 text-lg leading-relaxed dark:text-gray-400">
-                  <p>
-                    Born into a family where the kitchen was the pulse of the
-                    home, I grew up surrounded by the intoxicating aromas of
-                    roasted spices and simmering stews. My journey didn&apos;t
-                    just start with a recipe; it started with a feeling of
-                    community and shared joy.
-                  </p>
-                  <p>
-                    When I moved to Canada, I brought more than just my luggage.
-                    I brought my mother&apos;s secret spice blends, my
-                    grandmother&apos;s patience for the perfect Jollof, and a
-                    dream to share the authentic taste of West Africa with my
-                    new neighbors.
-                  </p>
-                  <p>
-                    Chef&apos;s Kitchen was born out of a desire to create a
-                    bridge between two worlds—using the incredible bounty of
-                    Canadian produce to showcase the depth and complexity of
-                    African cuisine.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="order-1 grid grid-cols-2 gap-4 lg:order-2">
-              <div className="relative h-64 w-full translate-y-8 transform overflow-hidden rounded-3xl shadow-lg">
-                <Image
-                  alt="Fresh Spices"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuCMkiY_FAo5BwKDsXq9MlsZro5K7faeaR8lI6fexWoI-0G9_86POcTZwkFTLyqcCivBODPH8pxtAw9FNCttBebrr-amL5AeWbNkE-Lkxap0zKUWT08QIS3ObQXw_2pV6riNG-RA44M_zkd7WWcNtftyFJv-M5iWdJNYwrtkn8mPFJe-rr9o7yDcyiVW8Fb9s0DVbHRaOU7zhR3AmX2s5oeBOaWoh7NgK9F20vQRRlKc854J2_Kxl5kVAVEes6KL9rMn9aKpklsO61U"
-                  fill
-                  className="object-cover"
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                />
-              </div>
-              <div className="relative h-80 w-full overflow-hidden rounded-3xl shadow-lg">
-                <Image
-                  alt="Chef Cooking"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuBHn3vGNzW-OG7pHl9G1aHp4aPAruvt-C9uh0I8lq2a4lD9-OXD0E9Xc9hYUrHWnB49XDXY3UTPm4JM8L__zVEoe6YIlVPodZW7jwEIaCtYFQW96xd0x4CnqvcoClnujnOZ0Rove8K3r_N6AOf9Fb6QGpYo3rjnlHJ_PyLu7P3mbLtR1r9jWZ1rkdmMPw6crHTe8R1SEcriVllDW_bD9crDD9HyoJ8PEbdTVoARkcnofrNbzgKKI5L64lN159tQbb2sqf5Mam9PiIQ"
-                  fill
-                  className="object-cover"
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Nothing written yet: say so plainly rather than pad the page. */}
+        {paragraphs.length === 0 && !description && (
+          <p className="text-muted-foreground mt-12 text-base leading-relaxed">
+            {storeName} hasn&apos;t written an introduction yet. The menu is the
+            best place to start.
+          </p>
+        )}
 
-        {/* Mission Section */}
-        <div className="mb-24 px-4 md:px-10">
-          <div className="bg-neutral-light/50 dark:bg-surface-dark/50 border-neutral-light dark:border-neutral-dark rounded-[2.5rem] border p-8 md:p-16">
-            <div className="mx-auto mb-16 max-w-3xl text-center">
-              <h2 className="mb-6 text-3xl font-extrabold md:text-4xl">
-                Our Mission
-              </h2>
-              <p className="text-text-muted text-lg dark:text-gray-400">
-                To provide an authentic, gourmet African dining experience that
-                honors tradition while embracing modern techniques and local
-                sustainability.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-              <div className="dark:bg-surface-dark border-neutral-light dark:border-neutral-dark rounded-3xl border bg-white p-8 text-center shadow-sm transition-shadow hover:shadow-xl">
-                <div className="bg-primary/10 text-primary mx-auto mb-6 flex size-14 items-center justify-center rounded-2xl">
-                  <BadgeCheck size={32} />
-                </div>
-                <h4 className="mb-3 text-xl font-bold">Authenticity</h4>
-                <p className="text-text-muted text-sm dark:text-gray-400">
-                  We never compromise on the traditional spices and methods that
-                  define our heritage flavors.
-                </p>
-              </div>
-              <div className="dark:bg-surface-dark border-neutral-light dark:border-neutral-dark rounded-3xl border bg-white p-8 text-center shadow-sm transition-shadow hover:shadow-xl">
-                <div className="bg-accent-gold/10 text-accent-gold mx-auto mb-6 flex size-14 items-center justify-center rounded-2xl">
-                  <Leaf size={32} />
-                </div>
-                <h4 className="mb-3 text-xl font-bold">Quality</h4>
-                <p className="text-text-muted text-sm dark:text-gray-400">
-                  Sourcing the freshest local Canadian produce to ensure every
-                  dish meets our high standards.
-                </p>
-              </div>
-              <div className="dark:bg-surface-dark border-neutral-light dark:border-neutral-dark rounded-3xl border bg-white p-8 text-center shadow-sm transition-shadow hover:shadow-xl">
-                <div className="bg-earth-tone/10 text-earth-tone mx-auto mb-6 flex size-14 items-center justify-center rounded-2xl">
-                  <Users size={32} />
-                </div>
-                <h4 className="mb-3 text-xl font-bold">Community</h4>
-                <p className="text-text-muted text-sm dark:text-gray-400">
-                  Food is a language of love. We aim to bring people together
-                  through shared culinary experiences.
-                </p>
-              </div>
-            </div>
-          </div>
+        <div className="mt-12 flex flex-wrap gap-3 border-t pt-10">
+          <Button asChild>
+            <Link href="/menu">
+              See the menu
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/contact">Get in touch</Link>
+          </Button>
         </div>
-
-        {/* Chef Profile Section */}
-        <div className="px-4 md:px-10">
-          <div className="bg-earth-tone relative overflow-hidden rounded-[2.5rem] text-white">
-            <div className="bg-primary/10 absolute top-0 right-0 h-full w-1/2 translate-x-1/4 skew-x-12" />
-            <div className="grid grid-cols-1 gap-0 lg:grid-cols-12">
-              <div className="relative z-10 flex items-center justify-center p-8 md:p-12 lg:col-span-5">
-                <div className="aspect-[4/5] w-full max-w-sm overflow-hidden rounded-3xl border-8 border-white shadow-xl">
-                  <Image
-                    alt="Executive Chef"
-                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuDDuwktG5lAJsMZppjqVsvgAS6cQsglY-GSQ7hYdF4g3nfpm-AiAi2QVWm7B7kik3Nqmv43snMPN9UrLMdC6nmwx3CceHpACU7337Zr3gFO3l8-Us1CCk58eENFxpvY108dPSbgCsDPnMJh_Ooj0ydFRRxiCGRvjRh2Iyj6usvFjiyN9DUVvBAO5qDs7SH0S3gss0Iv78Q8Edm4JhkCp5li1-jGYDhzdfX8IgeVhRBJG7_McM92emCg3zzikCam0n7llRSrrH_lZzI"
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 768px) 100vw, 400px"
-                  />
-                </div>
-              </div>
-              <div className="relative z-10 flex flex-col justify-center p-8 md:p-16 lg:col-span-7">
-                <span className="text-accent-gold mb-4 text-sm font-bold tracking-widest uppercase">
-                  The Visionary
-                </span>
-                <h2 className="mb-6 text-4xl font-black md:text-5xl">
-                  Meet Chef Adebayo
-                </h2>
-                <p className="text-neutral-light/80 mb-8 text-lg leading-relaxed">
-                  With over 15 years of experience in both traditional African
-                  catering and contemporary Canadian hospitality, Chef Adebayo
-                  brings a unique perspective to the plate. Known for his
-                  &quot;no-shortcuts&quot; approach, he personally oversees
-                  every spice blend used in the kitchen.
-                </p>
-                <div className="mb-10 flex flex-wrap gap-4">
-                  <div className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2">
-                    <Utensils className="text-accent-gold" size={20} />
-                    <span className="text-sm font-bold">
-                      Culinary Arts Graduate
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2">
-                    <Medal className="text-accent-gold" size={20} />
-                    <span className="text-sm font-bold">
-                      15+ Years Experience
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-6">
-                  <div className="text-center">
-                    <p className="text-2xl font-black text-white">5k+</p>
-                    <p className="text-accent-gold text-[10px] font-bold uppercase">
-                      Happy Clients
-                    </p>
-                  </div>
-                  <div className="h-10 w-px bg-white/20" />
-                  <div className="text-center">
-                    <p className="text-2xl font-black text-white">40+</p>
-                    <p className="text-accent-gold text-[10px] font-bold uppercase">
-                      Original Recipes
-                    </p>
-                  </div>
-                  <div className="h-10 w-px bg-white/20" />
-                  <div className="flex gap-3">
-                    <div className="hover:bg-primary flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/20 transition-colors">
-                      <Camera size={20} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
+      </div>
     </div>
   );
 }

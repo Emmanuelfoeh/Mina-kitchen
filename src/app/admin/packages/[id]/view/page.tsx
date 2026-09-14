@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import type { Package } from '@/types';
+import { formatMoney } from '@/lib/money';
+import { getCurrentVendor } from '@/lib/vendor-context';
 
 interface ViewPackagePageProps {
   params: {
@@ -37,6 +39,7 @@ export async function generateMetadata({
 export default async function ViewPackagePage({
   params,
 }: ViewPackagePageProps) {
+  const vendor = await getCurrentVendor('admin');
   const { id } = await params;
 
   // Get cookies for authentication
@@ -270,7 +273,7 @@ export default async function ViewPackagePage({
               <div className="flex items-center justify-between">
                 <span className="text-gray-600">Price</span>
                 <span className="text-2xl font-bold text-green-600">
-                  ${packageData.price.toFixed(2)}
+                  {formatMoney(Number(packageData.price), vendor?.currency)}
                 </span>
               </div>
               <Separator />

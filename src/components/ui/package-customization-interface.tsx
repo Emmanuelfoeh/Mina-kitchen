@@ -9,8 +9,9 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Minus, ShoppingCart, AlertCircle } from 'lucide-react';
-import { formatCurrency, generateId } from '@/utils';
+import { generateId } from '@/utils';
 import { useCartStore } from '@/stores/cart-store';
+import { useCurrency } from '@/hooks/use-currency';
 import type {
   Package,
   MenuItem,
@@ -43,6 +44,7 @@ export function PackageCustomizationInterface({
   onAddToCart,
   disabled = false,
 }: PackageCustomizationInterfaceProps) {
+  const { format } = useCurrency();
   // Debug logging
 
   const [customizations, setCustomizations] = useState<
@@ -265,14 +267,12 @@ export function PackageCustomizationInterface({
           <div className="mb-2 flex items-center justify-between">
             <span className="text-sm text-gray-600">Package Price</span>
             <span className="font-medium text-gray-900">
-              {formatCurrency(pkg.price)}
+              {format(pkg.price)}
             </span>
           </div>
           <div className="mb-2 flex items-center justify-between">
             <span className="text-sm text-gray-600">Items Total</span>
-            <span className="font-medium text-gray-900">
-              {formatCurrency(0)}
-            </span>
+            <span className="font-medium text-gray-900">{format(0)}</span>
           </div>
         </div>
 
@@ -533,7 +533,7 @@ export function PackageCustomizationInterface({
     if (customizations.length === 0) return 'No items in package';
     if (totalPrice <= 0) return 'Package has no valid items';
     if (validationErrors.length > 0) return 'Please complete required fields';
-    return `Add Package to Cart - ${formatCurrency(totalPrice)}`;
+    return `Add Package to Cart - ${format(totalPrice)}`;
   };
 
   const totalPrice = calculateTotalPrice();
@@ -579,7 +579,7 @@ export function PackageCustomizationInterface({
 
                   <div className="text-right">
                     <div className="text-lg font-semibold text-gray-900">
-                      {formatCurrency(menuItem.basePrice)}
+                      {format(menuItem.basePrice)}
                     </div>
                     <div className="mt-2 flex items-center space-x-2">
                       <Button
@@ -674,7 +674,7 @@ export function PackageCustomizationInterface({
                                   {option.priceModifier !== 0 && (
                                     <span className="text-sm font-medium text-green-600">
                                       {option.priceModifier > 0 ? '+' : ''}
-                                      {formatCurrency(option.priceModifier)}
+                                      {format(option.priceModifier)}
                                     </span>
                                   )}
                                 </div>
@@ -717,7 +717,7 @@ export function PackageCustomizationInterface({
                                   {option.priceModifier !== 0 && (
                                     <span className="text-sm font-medium text-green-600">
                                       {option.priceModifier > 0 ? '+' : ''}
-                                      {formatCurrency(option.priceModifier)}
+                                      {format(option.priceModifier)}
                                     </span>
                                   )}
                                 </div>
@@ -772,13 +772,13 @@ export function PackageCustomizationInterface({
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm text-[#5c4a45]">Original Package Price</span>
           <span className="font-medium text-[#1c100d]">
-            {formatCurrency(originalPrice)}
+            {format(originalPrice)}
           </span>
         </div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm text-[#5c4a45]">Customized Total</span>
           <span className="font-medium text-[#1c100d]">
-            {formatCurrency(totalPrice)}
+            {format(totalPrice)}
           </span>
         </div>
         {priceDifference !== 0 && (
@@ -790,7 +790,7 @@ export function PackageCustomizationInterface({
               }`}
             >
               {priceDifference > 0 ? '+' : ''}
-              {formatCurrency(priceDifference)}
+              {format(priceDifference)}
             </span>
           </div>
         )}

@@ -24,6 +24,7 @@ import {
   Repeat,
 } from 'lucide-react';
 import type { Package, MenuItem, SelectedCustomization } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 import { SubscriptionSetup } from './subscription-setup';
 
 interface PackageCustomizationModalProps {
@@ -45,6 +46,7 @@ export function PackageCustomizationModal({
   isOpen,
   onClose,
 }: PackageCustomizationModalProps) {
+  const { format } = useCurrency();
   const { addItem } = useCartStore();
   const [activeTab, setActiveTab] = useState('one-time');
   const [customizations, setCustomizations] = useState<
@@ -324,7 +326,7 @@ export function PackageCustomizationModal({
 
                               <div className="text-right">
                                 <div className="text-lg font-semibold text-gray-900">
-                                  ${menuItem.basePrice.toFixed(2)}
+                                  {format(Number(menuItem.basePrice))}
                                 </div>
                                 <div className="mt-2 flex items-center space-x-2">
                                   <Button
@@ -451,13 +453,13 @@ export function PackageCustomizationModal({
                   Original Package Price
                 </div>
                 <div className="text-lg font-semibold text-gray-900">
-                  ${originalPrice.toFixed(2)}
+                  {format(Number(originalPrice))}
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-sm text-gray-600">Customized Total</div>
                 <div className="text-lg font-semibold text-gray-900">
-                  ${totalPrice.toFixed(2)}
+                  {format(Number(totalPrice))}
                 </div>
                 {priceDifference !== 0 && (
                   <div
@@ -477,7 +479,7 @@ export function PackageCustomizationModal({
               className="w-full rounded-lg bg-gradient-to-r from-orange-500 to-red-500 py-3 font-semibold text-white transition-all duration-200 hover:from-orange-600 hover:to-red-600"
             >
               <ShoppingCart className="mr-2 h-5 w-5" />
-              Add Package to Cart - ${totalPrice.toFixed(2)}
+              Add Package to Cart - {format(Number(totalPrice))}
             </Button>
           </div>
         )}

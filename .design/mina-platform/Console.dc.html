@@ -1,0 +1,874 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+        />
+        <style>
+          body {
+            margin: 0;
+            font-family:
+              'Geist',
+              ui-sans-serif,
+              system-ui,
+              -apple-system,
+              'Segoe UI',
+              sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+          }
+          a {
+            color: #334155;
+            text-decoration: none;
+          }
+          a:hover {
+            color: #0f172a;
+          }
+          .mono {
+            font-family:
+              'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          }
+          .eyebrow {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+          }
+          .panel {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+          }
+        </style>
+      </helmet>
+
+      <div
+        style="
+          display: flex;
+          flex-direction: column;
+          height: 100%;
+          background: #f1f5f9;
+        "
+      >
+        <!-- Console header: slate, never a vendor's colour -->
+        <div
+          style="
+            height: 54px;
+            flex-shrink: 0;
+            background: #0f172a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            padding: 0 24px;
+          "
+        >
+          <div style="display: flex; align-items: center; gap: 28px">
+            <div style="display: flex; align-items: center; gap: 9px">
+              <div
+                style="
+                  width: 24px;
+                  height: 24px;
+                  border-radius: 6px;
+                  border: 1.5px solid #64748b;
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                "
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#cbd5e1"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 20V9M10 20V4M16 20v-7M22 20H2" />
+                </svg>
+              </div>
+              <span
+                style="
+                  font-size: 14.5px;
+                  font-weight: 650;
+                  color: #f8fafc;
+                  letter-spacing: -0.01em;
+                "
+                >Platform console</span
+              >
+            </div>
+            <div style="display: flex; align-items: center; gap: 3px">
+              <sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+                <div
+                  style="height: 30px; display: flex; align-items: center; padding: 0 12px; border-radius: 7px; background: {{n.bg}}; font-size: 13.5px; font-weight: {{n.weight}}; color: {{n.fg}};"
+                >
+                  {{n.label}}
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="font-size: 12.5px; color: #94a3b8"
+              >admin.minakitchen.app</span
+            >
+            <div
+              style="
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: #334155;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 11px;
+                font-weight: 650;
+                color: #e2e8f0;
+              "
+            >
+              EF
+            </div>
+          </div>
+        </div>
+
+        <div
+          style="
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            flex-grow: 1;
+            min-height: 0;
+          "
+        >
+          <!-- Needs attention: only rendered when non-empty -->
+          <div
+            style="
+              border: 1px solid #fcd34d;
+              background: #fffbeb;
+              border-radius: 12px;
+              padding: 13px 16px;
+              display: flex;
+              align-items: center;
+              gap: 16px;
+            "
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                flex-shrink: 0;
+              "
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#92400e"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M12 9v4M12 17h.01M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+                />
+              </svg>
+              <span style="font-size: 13.5px; font-weight: 650; color: #78350f"
+                >Needs attention</span
+              >
+            </div>
+            <div style="width: 1px; height: 20px; background: #fcd34d"></div>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: 22px;
+                flex-grow: 1;
+              "
+            >
+              <sc-for list="{{attention}}" as="a" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 7px">
+                  <span
+                    class="mono"
+                    style="font-size: 14px; font-weight: 650; color: #78350f"
+                    >{{a.count}}</span
+                  >
+                  <span style="font-size: 13px; color: #92400e"
+                    >{{a.label}}</span
+                  >
+                </div>
+              </sc-for>
+            </div>
+            <div
+              style="
+                height: 30px;
+                display: flex;
+                align-items: center;
+                padding: 0 13px;
+                border-radius: 7px;
+                background: #78350f;
+                color: #fffbeb;
+                font-size: 12.5px;
+                font-weight: 600;
+                flex-shrink: 0;
+              "
+            >
+              Review queue
+            </div>
+          </div>
+
+          <!-- Tiles -->
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(4, minmax(0, 1fr));
+              gap: 16px;
+            "
+          >
+            <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+              <div
+                class="panel"
+                style="
+                  padding: 17px 18px;
+                  display: flex;
+                  flex-direction: column;
+                  gap: 10px;
+                "
+              >
+                <span class="eyebrow" style="color: #94a3b8">{{t.label}}</span>
+                <span
+                  class="mono"
+                  style="
+                    font-size: 27px;
+                    font-weight: 600;
+                    letter-spacing: -0.022em;
+                    line-height: 1;
+                  "
+                  >{{t.value}}</span
+                >
+                <span style="font-size: 12px; color: #64748b">{{t.note}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div
+            style="
+              display: grid;
+              grid-template-columns: minmax(0, 1fr) 312px;
+              gap: 16px;
+              flex-grow: 1;
+              min-height: 0;
+            "
+          >
+            <!-- Vendor table -->
+            <div
+              class="panel"
+              style="
+                padding: 0;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+              "
+            >
+              <div
+                style="
+                  padding: 14px 18px;
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 16px;
+                  border-bottom: 1px solid #f1f5f9;
+                "
+              >
+                <span
+                  style="
+                    font-size: 15px;
+                    font-weight: 650;
+                    letter-spacing: -0.01em;
+                  "
+                  >Vendors</span
+                >
+                <div style="display: flex; align-items: center; gap: 9px">
+                  <div
+                    style="
+                      width: 210px;
+                      height: 32px;
+                      border-radius: 8px;
+                      border: 1px solid #e2e8f0;
+                      background: #f8fafc;
+                      display: flex;
+                      align-items: center;
+                      gap: 8px;
+                      padding: 0 11px;
+                    "
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#94a3b8"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    >
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <span style="font-size: 12.5px; color: #94a3b8"
+                      >Name or subdomain</span
+                    >
+                  </div>
+                  <div
+                    style="
+                      height: 32px;
+                      display: flex;
+                      align-items: center;
+                      gap: 7px;
+                      padding: 0 12px;
+                      border-radius: 8px;
+                      background: #0f172a;
+                      color: #f8fafc;
+                      font-size: 12.5px;
+                      font-weight: 600;
+                    "
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                    >
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    New vendor
+                  </div>
+                </div>
+              </div>
+
+              <div
+                style="
+                  display: grid;
+                  grid-template-columns: minmax(0, 1fr) 108px 150px 118px 40px;
+                  gap: 14px;
+                  padding: 9px 18px;
+                  background: #f8fafc;
+                  border-bottom: 1px solid #f1f5f9;
+                "
+              >
+                <sc-for list="{{cols}}" as="c" hint-placeholder-count="5">
+                  <span
+                    class="eyebrow"
+                    style="color: #94a3b8; text-align: {{c.align}};"
+                    >{{c.t}}</span
+                  >
+                </sc-for>
+              </div>
+
+              <div
+                style="display: flex; flex-direction: column; overflow: hidden"
+              >
+                <sc-for list="{{vendors}}" as="v" hint-placeholder-count="7">
+                  <div
+                    style="
+                      display: grid;
+                      grid-template-columns: minmax(
+                          0,
+                          1fr
+                        ) 108px 150px 118px 40px;
+                      gap: 14px;
+                      padding: 11px 18px;
+                      border-bottom: 1px solid #f1f5f9;
+                      align-items: center;
+                    "
+                  >
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        gap: 10px;
+                        min-width: 0;
+                      "
+                    >
+                      <div
+                        style="width: 26px; height: 26px; border-radius: 7px; background: {{v.brand}}; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: {{v.ink}}; flex-shrink: 0;"
+                      >
+                        {{v.initial}}
+                      </div>
+                      <div
+                        style="
+                          display: flex;
+                          flex-direction: column;
+                          gap: 0;
+                          min-width: 0;
+                        "
+                      >
+                        <span
+                          style="
+                            font-size: 13.5px;
+                            font-weight: 600;
+                            letter-spacing: -0.006em;
+                          "
+                          >{{v.name}}</span
+                        >
+                        <span
+                          class="mono"
+                          style="font-size: 11px; color: #94a3b8"
+                          >{{v.host}}</span
+                        >
+                      </div>
+                    </div>
+                    <span style="font-size: 12.5px; color: #475569"
+                      >{{v.plan}}</span
+                    >
+                    <div style="display: flex; align-items: center; gap: 7px">
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="{{v.stateFg}}"
+                        stroke-width="2.3"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="{{v.stateIcon}}" />
+                      </svg>
+                      <span
+                        style="font-size: 12.5px; font-weight: 550; color: {{v.stateFg}};"
+                        >{{v.state}}</span
+                      >
+                    </div>
+                    <span
+                      class="mono"
+                      style="font-size: 12.5px; text-align: right; color: {{v.mrrFg}};"
+                      >{{v.mrr}}</span
+                    >
+                    <div style="display: flex; justify-content: flex-end">
+                      <div
+                        style="
+                          width: 28px;
+                          height: 28px;
+                          border-radius: 7px;
+                          border: 1px solid #e2e8f0;
+                          display: flex;
+                          align-items: center;
+                          justify-content: center;
+                        "
+                      >
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#64748b"
+                          stroke-width="1.9"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path
+                            d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"
+                          />
+                          <circle cx="12" cy="12" r="2.6" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <!-- Status breakdown -->
+            <div
+              style="
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+                min-height: 0;
+              "
+            >
+              <div
+                class="panel"
+                style="
+                  padding: 18px;
+                  display: flex;
+                  flex-direction: column;
+                  gap: 15px;
+                "
+              >
+                <div style="display: flex; flex-direction: column; gap: 3px">
+                  <span
+                    style="
+                      font-size: 15px;
+                      font-weight: 650;
+                      letter-spacing: -0.01em;
+                    "
+                    >By lifecycle state</span
+                  >
+                  <span style="font-size: 12px; color: #64748b"
+                    >128 vendors</span
+                  >
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 11px">
+                  <sc-for list="{{states}}" as="s" hint-placeholder-count="6">
+                    <div
+                      style="display: flex; flex-direction: column; gap: 5px"
+                    >
+                      <div style="display: flex; align-items: center; gap: 9px">
+                        <svg
+                          width="13"
+                          height="13"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="{{s.color}}"
+                          stroke-width="2.4"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          style="flex-shrink: 0"
+                        >
+                          <path d="{{s.icon}}" />
+                        </svg>
+                        <span
+                          style="font-size: 13px; color: #334155; flex-grow: 1"
+                          >{{s.label}}</span
+                        >
+                        <span
+                          class="mono"
+                          style="
+                            font-size: 12.5px;
+                            font-weight: 600;
+                            color: #0f172a;
+                          "
+                          >{{s.count}}</span
+                        >
+                      </div>
+                      <div
+                        style="
+                          height: 5px;
+                          border-radius: 999px;
+                          background: #f1f5f9;
+                          overflow: hidden;
+                          margin-left: 22px;
+                        "
+                      >
+                        <div
+                          style="width: {{s.pct}}; height: 100%; background: {{s.color}}; border-radius: 999px;"
+                        ></div>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+
+              <div
+                class="panel"
+                style="
+                  padding: 18px;
+                  display: flex;
+                  flex-direction: column;
+                  gap: 13px;
+                "
+              >
+                <span
+                  style="
+                    font-size: 15px;
+                    font-weight: 650;
+                    letter-spacing: -0.01em;
+                  "
+                  >Collected, 30 days</span
+                >
+                <div style="display: flex; flex-direction: column; gap: 10px">
+                  <sc-for list="{{revenue}}" as="r" hint-placeholder-count="2">
+                    <div
+                      style="
+                        display: flex;
+                        align-items: baseline;
+                        justify-content: space-between;
+                        gap: 12px;
+                      "
+                    >
+                      <span style="font-size: 13px; color: #475569"
+                        >{{r.currency}}</span
+                      >
+                      <span
+                        class="mono"
+                        style="
+                          font-size: 17px;
+                          font-weight: 600;
+                          letter-spacing: -0.014em;
+                        "
+                        >{{r.amount}}</span
+                      >
+                    </div>
+                  </sc-for>
+                </div>
+                <span
+                  style="
+                    font-size: 11.5px;
+                    line-height: 1.5;
+                    color: #94a3b8;
+                    padding-top: 2px;
+                    border-top: 1px solid #f1f5f9;
+                  "
+                  >Held apart by currency. A single total across NGN and GHS
+                  would be a number with no meaning.</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </x-dc>
+
+    <script
+      data-dc-script
+      data-props='{"$preview":{"width":1440,"height":940}}'
+    >
+      class Component extends DCLogic {
+        ink(hex) {
+          const h = String(hex).replace('#', '');
+          const c = [0, 2, 4].map(i => {
+            const s = parseInt(h.slice(i, i + 2), 16) / 255;
+            return s <= 0.03928
+              ? s / 12.92
+              : Math.pow((s + 0.055) / 1.055, 2.4);
+          });
+          return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.42
+            ? '#1c1917'
+            : '#ffffff';
+        }
+        renderVals() {
+          // Lifecycle colours are fixed platform-wide and validated as a set. Every
+          // row carries an icon AND a word: suspended (#d03b3b) and active (#0ca30c)
+          // measure ΔE 4.1 under deuteranopia, so colour alone would make the two
+          // states indistinguishable for a red-green colourblind operator.
+          const S = {
+            pending: {
+              color: '#8a94a6',
+              icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8v4',
+            },
+            trialing: {
+              color: '#2a78d6',
+              icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2',
+            },
+            active: { color: '#0ca30c', icon: 'm4 12.5 5 5L20 6.5' },
+            pastDue: {
+              color: '#b8860b',
+              icon: 'M12 9v4M12 17h.01M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+            },
+            suspended: { color: '#d03b3b', icon: 'M9 6v12M15 6v12' },
+            cancelled: { color: '#4b5563', icon: 'M6 6l12 12M18 6L6 18' },
+          };
+          const vendor = (
+            name,
+            host,
+            initial,
+            brand,
+            plan,
+            state,
+            mrr,
+            paid
+          ) => ({
+            name: name,
+            host: host,
+            initial: initial,
+            brand: brand,
+            ink: this.ink(brand),
+            plan: plan,
+            state: state.label,
+            stateFg: state.s.color,
+            stateIcon: state.s.icon,
+            mrr: mrr,
+            mrrFg: paid ? '#0f172a' : '#94a3b8',
+          });
+          return {
+            nav: [
+              { label: 'Vendors', bg: '#1e293b', fg: '#f8fafc', weight: '600' },
+              {
+                label: 'Domains',
+                bg: 'transparent',
+                fg: '#94a3b8',
+                weight: '450',
+              },
+              {
+                label: 'Billing',
+                bg: 'transparent',
+                fg: '#94a3b8',
+                weight: '450',
+              },
+              {
+                label: 'Audit log',
+                bg: 'transparent',
+                fg: '#94a3b8',
+                weight: '450',
+              },
+            ],
+            attention: [
+              { count: '3', label: 'domains verified, waiting to go live' },
+              { count: '4', label: 'vendors past due' },
+              { count: '2', label: 'trials ending this week' },
+            ],
+            tiles: [
+              { label: 'Vendors', value: '128', note: '104 storefronts live' },
+              {
+                label: 'New, 30 days',
+                value: '17',
+                note: 'up from 12 the month before',
+              },
+              {
+                label: 'Orders, 30 days',
+                value: '9,412',
+                note: 'across every storefront',
+              },
+              {
+                label: 'Trials running',
+                value: '9',
+                note: '2 end within 7 days',
+              },
+            ],
+            cols: [
+              { t: 'Vendor', align: 'left' },
+              { t: 'Plan', align: 'left' },
+              { t: 'State', align: 'left' },
+              { t: 'Monthly', align: 'right' },
+              { t: '', align: 'right' },
+            ],
+            vendors: [
+              vendor(
+                'Jollof Hub',
+                'jollofhub',
+                'J',
+                '#E1552B',
+                'Growth',
+                { label: 'Active', s: S.active },
+                '₦ 24,000',
+                true
+              ),
+              vendor(
+                'Accra Grill',
+                'accragrill',
+                'A',
+                '#1F7A5C',
+                'Scale',
+                { label: 'Active', s: S.active },
+                'GH₵ 420',
+                true
+              ),
+              vendor(
+                'Suya Bros',
+                'suyabros',
+                'S',
+                '#6B4BC4',
+                'Starter',
+                { label: 'Trialing', s: S.trialing },
+                '—',
+                false
+              ),
+              vendor(
+                'Mama Put Kitchen',
+                'mamaput',
+                'M',
+                '#0F62C4',
+                'Growth',
+                { label: 'Past due', s: S.pastDue },
+                '₦ 24,000',
+                true
+              ),
+              vendor(
+                'Banku House',
+                'bankuhouse',
+                'B',
+                '#B45309',
+                'Starter',
+                { label: 'Suspended', s: S.suspended },
+                '—',
+                false
+              ),
+              vendor(
+                'Lagos Grillhouse',
+                'lagosgrill',
+                'L',
+                '#0E7490',
+                'Starter',
+                { label: 'Pending', s: S.pending },
+                '—',
+                false
+              ),
+              vendor(
+                'Waakye Corner',
+                'waakye',
+                'W',
+                '#7C2D12',
+                'Growth',
+                { label: 'Cancelled', s: S.cancelled },
+                '—',
+                false
+              ),
+            ],
+            states: [
+              {
+                label: 'Active',
+                count: '96',
+                pct: '75%',
+                color: S.active.color,
+                icon: S.active.icon,
+              },
+              {
+                label: 'Trialing',
+                count: '9',
+                pct: '7%',
+                color: S.trialing.color,
+                icon: S.trialing.icon,
+              },
+              {
+                label: 'Past due',
+                count: '4',
+                pct: '3%',
+                color: S.pastDue.color,
+                icon: S.pastDue.icon,
+              },
+              {
+                label: 'Suspended',
+                count: '6',
+                pct: '5%',
+                color: S.suspended.color,
+                icon: S.suspended.icon,
+              },
+              {
+                label: 'Pending verification',
+                count: '5',
+                pct: '4%',
+                color: S.pending.color,
+                icon: S.pending.icon,
+              },
+              {
+                label: 'Cancelled',
+                count: '8',
+                pct: '6%',
+                color: S.cancelled.color,
+                icon: S.cancelled.icon,
+              },
+            ],
+            revenue: [
+              { currency: 'Nigerian naira', amount: '₦ 2,184,000' },
+              { currency: 'Ghanaian cedi', amount: 'GH₵ 14,280' },
+            ],
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -17,6 +17,7 @@ import { useUserStore } from '@/stores/user-store';
 import { useSubscriptionStore } from '@/stores/subscription-store';
 import { Calendar, Clock, MapPin, Repeat } from 'lucide-react';
 import type { Package, Address } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface SubscriptionSetupProps {
   package: Package;
@@ -36,6 +37,7 @@ export function SubscriptionSetup({
   customizations,
   onSubscribe,
 }: SubscriptionSetupProps) {
+  const { format } = useCurrency();
   const { user } = useUserStore();
   const { addSubscription } = useSubscriptionStore();
 
@@ -167,7 +169,7 @@ export function SubscriptionSetup({
             </div>
             <p className="mb-2 text-sm text-gray-600">{pkg.description}</p>
             <div className="text-lg font-bold text-orange-600">
-              ${pkg.price.toFixed(2)} per{' '}
+              {format(Number(pkg.price))} per{' '}
               {pkg.type === 'daily'
                 ? 'day'
                 : pkg.type === 'weekly'
@@ -285,7 +287,7 @@ export function SubscriptionSetup({
             disabled={!isFormValid}
             className="w-full rounded-lg bg-gradient-to-r from-orange-500 to-red-500 py-3 font-semibold text-white transition-all duration-200 hover:from-orange-600 hover:to-red-600"
           >
-            Start Subscription - ${pkg.price.toFixed(2)} per{' '}
+            Start Subscription - {format(Number(pkg.price))} per{' '}
             {pkg.type === 'daily'
               ? 'day'
               : pkg.type === 'weekly'

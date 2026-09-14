@@ -1,8 +1,9 @@
 'use client';
 
 import { useCartSafe } from './cart-provider';
-import { formatCurrency } from '@/utils';
+
 import { calculateTax, calculateDeliveryFee } from '@/utils';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface PriceBreakdownProps {
   showTitle?: boolean;
@@ -15,6 +16,7 @@ export function PriceBreakdown({
   showEstimatedTime = true,
   className = '',
 }: PriceBreakdownProps) {
+  const { format } = useCurrency();
   const { items } = useCartSafe();
 
   // Calculate values directly from items to ensure reactivity
@@ -37,24 +39,24 @@ export function PriceBreakdown({
           <span>
             Subtotal ({totalItems} {totalItems === 1 ? 'item' : 'items'})
           </span>
-          <span>{formatCurrency(subtotal)}</span>
+          <span>{format(subtotal)}</span>
         </div>
 
         <div className="flex justify-between text-sm">
           <span>Tax (HST 13%)</span>
-          <span>{formatCurrency(tax)}</span>
+          <span>{format(tax)}</span>
         </div>
 
         <div className="flex justify-between text-sm">
           <span>Delivery Fee</span>
-          <span>{formatCurrency(deliveryFee)}</span>
+          <span>{format(deliveryFee)}</span>
         </div>
       </div>
 
       <div className="border-t pt-2">
         <div className="flex justify-between text-lg font-semibold">
           <span>Total</span>
-          <span>{formatCurrency(total)}</span>
+          <span>{format(total)}</span>
         </div>
 
         {showEstimatedTime && (
@@ -75,10 +77,11 @@ interface PriceLineProps {
 }
 
 export function PriceLine({ label, amount, className = '' }: PriceLineProps) {
+  const { format } = useCurrency();
   return (
     <div className={`flex justify-between text-sm ${className}`}>
       <span>{label}</span>
-      <span>{formatCurrency(amount)}</span>
+      <span>{format(amount)}</span>
     </div>
   );
 }
@@ -95,10 +98,11 @@ export function SavingsLine({
   amount,
   className = '',
 }: SavingsLineProps) {
+  const { format } = useCurrency();
   return (
     <div className={`flex justify-between text-sm text-green-600 ${className}`}>
       <span>{label}</span>
-      <span>-{formatCurrency(amount)}</span>
+      <span>-{format(amount)}</span>
     </div>
   );
 }

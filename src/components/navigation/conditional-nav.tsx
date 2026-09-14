@@ -1,13 +1,16 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+
+import { hasStorefrontChrome } from './chrome';
 import { MainNav } from './main-nav';
 
-export function ConditionalNav() {
+export function ConditionalNav({
+  marketing = false,
+}: { marketing?: boolean } = {}) {
   const pathname = usePathname();
 
-  // Don't show main nav on admin pages (they have their own header)
-  if (pathname?.startsWith('/admin')) {
+  if (!hasStorefrontChrome(pathname, { marketing })) {
     return null;
   }
 

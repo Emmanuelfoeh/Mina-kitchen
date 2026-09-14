@@ -86,6 +86,12 @@ function toVendor(vendor: VendorRow): Vendor {
     businessEmail: vendor.businessEmail,
     businessPhone: vendor.businessPhone,
     description: vendor.description || undefined,
+    // Not `|| DEFAULT_CURRENCY`: the column is NOT NULL with a default, so an
+    // empty value here would mean the row was written by something that
+    // bypassed both, and quietly substituting a currency for a price is the
+    // failure this whole change exists to remove. `safeCurrency` at the
+    // formatting edge is the one place that decides.
+    currency: vendor.currency,
     plan: vendor.plan as Vendor['plan'],
     status: vendor.status as Vendor['status'],
     trialEndsAt: vendor.trialEndsAt || undefined,

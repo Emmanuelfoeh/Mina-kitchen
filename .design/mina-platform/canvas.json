@@ -1,0 +1,110 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1200,
+      "h": 1560,
+      "title": "Foundations"
+    },
+
+    {
+      "file": "Storefront.dc.html",
+      "x": 0,
+      "y": 1700,
+      "w": 1440,
+      "h": 1690,
+      "title": "Storefront — home"
+    },
+    {
+      "file": "Menu.dc.html",
+      "x": 1560,
+      "y": 1700,
+      "w": 1440,
+      "h": 1180,
+      "title": "Storefront — menu"
+    },
+
+    {
+      "file": "AdminOrders.dc.html",
+      "x": 0,
+      "y": 3510,
+      "w": 1440,
+      "h": 940,
+      "title": "Vendor admin — live orders"
+    },
+    {
+      "file": "AdminDashboard.dc.html",
+      "x": 1560,
+      "y": 3510,
+      "w": 1440,
+      "h": 1000,
+      "title": "Vendor admin — dashboard"
+    },
+
+    {
+      "file": "Console.dc.html",
+      "x": 0,
+      "y": 4630,
+      "w": 1440,
+      "h": 940,
+      "title": "Platform console"
+    },
+
+    {
+      "file": "MobileStore.dc.html",
+      "x": 0,
+      "y": 5690,
+      "w": 390,
+      "h": 844,
+      "title": "Storefront — phone"
+    },
+    {
+      "file": "MobileAdmin.dc.html",
+      "x": 500,
+      "y": 5690,
+      "w": 390,
+      "h": 844,
+      "title": "Vendor admin — phone"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "the-rule",
+      "x": 1320,
+      "y": 40,
+      "w": 260,
+      "text": "The whole system is one split.\n\nGreys carry structure. The vendor's colour carries action. Status colours carry meaning and never change.\n\nToday --vendor-primary is injected into the page and read by almost nothing — the storefront paints #f2330d regardless of what the vendor chose."
+    },
+    {
+      "id": "storefront-note",
+      "x": 3120,
+      "y": 1700,
+      "w": 280,
+      "text": "What came out of the home page:\n\n• 3 invented testimonials (\"Sarah M., Toronto\") shown on every vendor's storefront\n• 3 fake packages with invented prices that linked to the real /packages\n• \"1k+ Happy Eaters\" and the 5 stars under it\n\nWhat replaced them is vendor data: hours, delivery areas, minimum order, real dishes."
+    },
+    {
+      "id": "admin-note",
+      "x": 3120,
+      "y": 3510,
+      "w": 280,
+      "text": "The admin shell currently says \"Mina's Kitchen\" and shows the initials \"AE\" for every vendor on the platform.\n\nElapsed time escalates grey → amber → red on a fixed scale. Never the brand colour — a red-branded restaurant would read as permanently late.\n\nThe revenue chart is one fixed ink for the same reason."
+    },
+    {
+      "id": "console-note",
+      "x": 1560,
+      "y": 4630,
+      "w": 280,
+      "text": "Slate, never a vendor's colour — nothing here belongs to a vendor.\n\nEvery lifecycle state carries an icon as well as a dot: suspended (#d03b3b) and active (#0ca30c) measure ΔE 4.1 under deuteranopia, so colour alone would make them the same state to a red-green colourblind operator.\n\nRevenue is held apart by currency."
+    },
+    {
+      "id": "mobile-note",
+      "x": 1020,
+      "y": 5690,
+      "w": 280,
+      "text": "The admin sidebar is `hidden md:flex` and there is no drawer behind it — under 768px the vendor admin has no navigation at all. A phone behind the counter is where this gets used.\n\nThe bottom bar is that missing piece. Targets are 44px+; the shipped buttons are 36px everywhere."
+    }
+  ],
+  "launch": { "view": "canvas" }
+}

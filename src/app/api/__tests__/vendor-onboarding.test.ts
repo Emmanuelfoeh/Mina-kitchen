@@ -22,6 +22,9 @@ import { AuditAction } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { canServe } from '@/lib/vendor-access';
+import { DEFAULT_CURRENCY } from '@/lib/money';
+import { getVendorBySubdomain } from '@/lib/vendor';
+import { publicBranding } from '@/lib/vendor-context';
 import {
   resetDatabase,
   seedFixtures,
@@ -59,7 +62,9 @@ const SIGNUP = {
   businessPhone: '+1 416 555 0100',
 };
 
-async function signUp(overrides: Partial<typeof SIGNUP> = {}) {
+async function signUp(
+  overrides: Partial<typeof SIGNUP> & { currency?: string } = {}
+) {
   const response = await signup(
     makeRequest('/api/vendors/signup', {
       method: 'POST',
@@ -170,6 +175,52 @@ describe('signing up', () => {
       )
     );
     expect(taken.body.available).toBe(false);
+  });
+});
+
+describe('the storefront currency', () => {
+  // The whole point of the column: a Lagos restaurant's prices must not
+  // render as Canadian dollars, which is what the single hardcoded formatter
+  // did to every vendor on the platform.
+  it('stores the currency chosen at signup', async () => {
+    const { status } = await signUp({ currency: 'NGN' });
+    expect(status).toBe(201);
+
+    const vendor = await db.vendor.findUnique({
+      where: { subdomain: SIGNUP.subdomain },
+    });
+    expect(vendor?.currency).toBe('NGN');
+  });
+
+  // The column default has to match `DEFAULT_CURRENCY`, or a row written by
+  // the database and one written by the app disagree about what its own
+  // prices mean.
+  it('falls back to the platform default when none is chosen', async () => {
+    await signUp();
+
+    const vendor = await db.vendor.findUnique({
+      where: { subdomain: SIGNUP.subdomain },
+    });
+    expect(vendor?.currency).toBe(DEFAULT_CURRENCY);
+  });
+
+  it('refuses a currency the platform does not support', async () => {
+    const { status } = await signUp({ currency: 'XYZ' });
+    expect(status).toBe(400);
+  });
+
+  // It has to reach the browser, or the storefront cannot render a price.
+  it('travels to the client on the public branding record', async () => {
+    await signUp({ currency: 'GHS' });
+
+    // Through the real resolver, so this exercises the mapping the app uses.
+    const vendor = await getVendorBySubdomain(SIGNUP.subdomain);
+    const branding = publicBranding(vendor);
+
+    expect(branding?.currency).toBe('GHS');
+    // ...and nothing commercial rides along with it.
+    expect(branding).not.toHaveProperty('plan');
+    expect(branding).not.toHaveProperty('status');
   });
 });
 

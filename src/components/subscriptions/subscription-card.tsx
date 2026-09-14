@@ -22,6 +22,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import type { Subscription } from '@/stores/subscription-store';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface SubscriptionCardProps {
   subscription: Subscription;
@@ -32,6 +33,7 @@ export function SubscriptionCard({
   subscription,
   onEdit,
 }: SubscriptionCardProps) {
+  const { format } = useCurrency();
   const { pauseSubscription, resumeSubscription, cancelSubscription } =
     useSubscriptionStore();
   const [isLoading, setIsLoading] = useState(false);
@@ -136,7 +138,7 @@ export function SubscriptionCard({
             {getFrequencyLabel(subscription.packageType)}
           </div>
           <div className="text-lg font-bold text-orange-600">
-            ${subscription.price.toFixed(2)}
+            {format(Number(subscription.price))}
           </div>
         </div>
       </CardHeader>

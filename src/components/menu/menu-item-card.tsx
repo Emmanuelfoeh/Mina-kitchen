@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Flame, Leaf } from 'lucide-react';
-import { formatCurrency } from '@/utils';
+
 import type { MenuItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface MenuItemCardProps {
   menuItem: MenuItem;
@@ -18,6 +19,7 @@ export function MenuItemCard({
   onCustomizeClick,
   onQuickAdd,
 }: MenuItemCardProps) {
+  const { format } = useCurrency();
   const getStatusBadge = () => {
     switch (menuItem.status) {
       case 'sold_out':
@@ -93,7 +95,7 @@ export function MenuItemCard({
             {menuItem.name}
           </h3>
           <span className="ml-2 text-lg font-bold text-[#f2330d]">
-            {formatCurrency(menuItem.basePrice)}
+            {format(menuItem.basePrice)}
           </span>
         </div>
 
@@ -145,7 +147,7 @@ export function MenuItemCard({
                 className="w-full bg-[#f2330d] py-1.5 text-xs text-white hover:bg-[#d12b0a]"
                 size="sm"
               >
-                Quick Add - {formatCurrency(menuItem.basePrice)}
+                Quick Add - {format(menuItem.basePrice)}
               </Button>
             )}
         </div>

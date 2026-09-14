@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { userSchema } from '@/lib/validations';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
-import { parsePagination, parseSort, paginationMeta } from '@/lib/query-params';
+import { parsePagination, paginationMeta } from '@/lib/query-params';
+import { buildUserSort, buildUserWhere } from '@/lib/user-filters';
 
 /**
  * Diners only. Staff arrive through `/api/admin/staff/invitations`, where the
@@ -24,14 +25,6 @@ const bulkUpdateSchema = z.object({
 });
 
 // GET /api/admin/users - List all users with pagination and filtering
-const SORTABLE_FIELDS = [
-  'createdAt',
-  'name',
-  'email',
-  'role',
-  'isVerified',
-] as const;
-
 export const GET = withVendor(
   { capability: 'customers:read' },
   async (request: NextRequest, { db }) => {
@@ -39,43 +32,11 @@ export const GET = withVendor(
       const { searchParams } = new URL(request.url);
       const pagination = parsePagination(searchParams, 20);
       const { limit, skip } = pagination;
-      const search = searchParams.get('search') || '';
-      const role = searchParams.get('role') || 'all';
-      const status = searchParams.get('status') || 'all';
-      // Only these columns may be sorted on; anything else fell through to
-      // Prisma as an unknown field and surfaced as a 500.
-      const sort = parseSort(searchParams, SORTABLE_FIELDS, 'createdAt');
 
-      // Build where clause
-      const where: {
-        OR?: Array<{
-          name?: { contains: string; mode: 'insensitive' };
-          email?: { contains: string; mode: 'insensitive' };
-          id?: { contains: string; mode: 'insensitive' };
-        }>;
-        role?: 'CUSTOMER' | 'VENDOR_OWNER';
-        isVerified?: boolean;
-        vendorId?: string;
-      } = {};
-
-      // Search filter
-      if (search) {
-        where.OR = [
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { id: { contains: search, mode: 'insensitive' } },
-        ];
-      }
-
-      // Role filter
-      if (role !== 'all') {
-        where.role = role as 'CUSTOMER' | 'VENDOR_OWNER';
-      }
-
-      // Status filter
-      if (status !== 'all') {
-        where.isVerified = status === 'active';
-      }
+      // Shared with the CSV export, so a download cannot disagree with the
+      // screen it came from. Only whitelisted columns may be sorted on.
+      const where = buildUserWhere(searchParams);
+      const sort = buildUserSort(searchParams);
 
       // Get users with pagination
       const [users, totalCount] = await Promise.all([
@@ -91,6 +52,7 @@ export const GET = withVendor(
             phone: true,
             role: true,
             isVerified: true,
+            emailVerifiedAt: true,
             createdAt: true,
             updatedAt: true,
             _count: {

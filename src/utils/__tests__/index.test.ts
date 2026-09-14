@@ -1,6 +1,5 @@
 import { DELIVERY_FEE_CENTS, PICKUP_FEE_CENTS } from '../../lib/pricing-rates';
 import {
-  formatCurrency,
   formatDate,
   formatTime,
   generateId,
@@ -14,13 +13,9 @@ import {
 } from '../index';
 
 describe('Utility Functions', () => {
-  describe('formatCurrency', () => {
-    it('should format currency in CAD', () => {
-      expect(formatCurrency(10.99)).toBe('$10.99');
-      expect(formatCurrency(0)).toBe('$0.00');
-      expect(formatCurrency(1000)).toBe('$1,000.00');
-    });
-  });
+  // `formatCurrency` was removed: it was pinned to en-CA/CAD on a platform
+  // that sells in naira and cedis. Its replacement is covered by
+  // `src/lib/__tests__/money.test.ts`.
 
   describe('formatDate', () => {
     it('should format date correctly', () => {

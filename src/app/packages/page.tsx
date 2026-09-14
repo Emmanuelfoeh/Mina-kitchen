@@ -1,48 +1,45 @@
 import { Suspense } from 'react';
 import { Metadata } from 'next';
+
 import { PackageBrowser } from '@/components/packages/package-browser';
 import { PackageSkeleton } from '@/components/packages/package-skeleton';
-import { generateMetadata } from '@/lib/metadata';
+import { getCurrentVendor } from '@/lib/vendor-context';
+import { generateVendorMetadata } from '@/lib/vendor-metadata';
 
-export const metadata: Metadata = generateMetadata({
-  title: 'Meal Packages - Weekly African Food Delivery',
-  description:
-    'Save time and money with our curated African meal packages. Choose from Daily, Weekly, or Monthly plans featuring authentic Jollof rice, soups, and traditional dishes delivered fresh to your door.',
-  keywords: [
-    'African meal packages Toronto',
-    'weekly meal delivery',
-    'African food subscription',
-    'meal prep Toronto',
-    'African catering packages',
-    'Jollof rice packages',
-    'family meal plans',
-    'African food boxes',
-    'meal delivery service',
-    'authentic African meals',
-    'weekly food delivery',
-    'African cuisine packages',
-  ],
-  url: '/packages',
-  type: 'website',
-});
+/**
+ * Meal packages, for whichever vendor this host resolves to.
+ *
+ * The heading and description here were one restaurant's — "authentic West
+ * African cuisine… the rich flavors of Africa" — with SEO keywords naming
+ * Toronto. A vendor selling something else got that anyway.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const vendor = await getCurrentVendor();
+
+  return generateVendorMetadata(
+    vendor ? `Meal packages · ${vendor.name}` : 'Meal packages',
+    vendor
+      ? `Order a week of meals from ${vendor.name} in one go, delivered on a schedule that suits you.`
+      : undefined
+  );
+}
 
 export default function PackagesPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header Section */}
-        <div className="mb-12 text-center">
-          <h1 className="mb-4 text-4xl font-bold text-gray-900 md:text-5xl">
-            Meal Packages
+    <div className="bg-background min-h-screen">
+      <div className="border-b">
+        <div className="mx-auto max-w-[1440px] px-4 py-10 md:px-10 lg:py-14">
+          <h1 className="text-4xl font-bold tracking-tight lg:text-5xl">
+            Meal packages
           </h1>
-          <p className="mx-auto max-w-3xl text-lg text-gray-600">
-            Discover our carefully curated meal packages featuring authentic
-            West African cuisine. Perfect for individuals, families, or anyone
-            looking to experience the rich flavors of Africa.
+          <p className="text-muted-foreground mt-3 max-w-2xl text-lg leading-relaxed text-pretty">
+            Order a week of meals in one go, delivered on a schedule that suits
+            you.
           </p>
         </div>
+      </div>
 
-        {/* Package Browser */}
+      <div className="mx-auto max-w-[1440px] px-4 py-8 md:px-10">
         <Suspense fallback={<PackageSkeleton />}>
           <PackageBrowser />
         </Suspense>

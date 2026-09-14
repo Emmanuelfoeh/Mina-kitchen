@@ -50,3 +50,6 @@ next-env.d.ts
 # local sqlite databases (project uses postgres)
 *.db
 *.db-journal
+
+# Design canvas: keep the .dc.html sources, ignore the seeded payload
+.design/**/*-design-system.html

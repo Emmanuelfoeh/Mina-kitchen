@@ -8,6 +8,7 @@ import {
 import { getAuthUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentVendorId } from '@/lib/vendor-context';
+import { safeCurrency } from '@/lib/money';
 import {
   assertWithinPlan,
   PlanLimitError,
@@ -244,6 +245,14 @@ export async function POST(request: NextRequest) {
       deliveryType: validatedData.deliveryType,
     });
 
+    // Read before the order is assembled: it supplies both the plan the
+    // allowance is checked against and the currency stamped onto the order.
+    const vendorRecord = await db.vendor.findUnique({
+      where: { id: vendorId },
+      select: { id: true, plan: true, settings: true, currency: true },
+    });
+    const vendorCurrency = safeCurrency(vendorRecord?.currency);
+
     const orderData = {
       vendorId,
       customerId,
@@ -252,6 +261,10 @@ export async function POST(request: NextRequest) {
       deliveryFee: fromCents(totals.deliveryFeeCents),
       tip: 0, // TODO: Add tip functionality
       total: fromCents(totals.totalCents),
+      // Captured now, never looked up later: an order is a record of what was
+      // charged, and a vendor changing currency must not reprice their
+      // customers' order history. See the note on the column.
+      currency: vendorCurrency,
       status: 'PENDING' as const,
       deliveryType: validatedData.deliveryType,
       deliveryAddressId: validatedData.deliveryAddressId || null,
@@ -287,13 +300,6 @@ export async function POST(request: NextRequest) {
       },
       deliveryAddress: true,
     };
-
-    // The vendor's monthly order allowance. Checked here rather than in the
-    // transaction so a diner is turned away before their cart is emptied.
-    const vendorRecord = await db.vendor.findUnique({
-      where: { id: vendorId },
-      select: { id: true, plan: true, settings: true },
-    });
 
     if (vendorRecord) {
       await assertWithinPlan(vendorRecord, 'ordersPerMonth');

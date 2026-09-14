@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ChevronLeft, ChevronRight, Plus, Flame, Leaf } from 'lucide-react';
-import { formatCurrency } from '@/utils';
+
 import { useRouter } from 'next/navigation';
 import { generateSlug } from '@/lib/utils';
 import type { MenuItem, Package } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface RelatedItemsProps {
   items: MenuItem[];
@@ -23,6 +24,7 @@ export function RelatedItems({
   onQuickAdd,
   className = '',
 }: RelatedItemsProps) {
+  const { format } = useCurrency();
   const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -183,7 +185,7 @@ export function RelatedItems({
             className="group min-w-[280px] flex-shrink-0 cursor-pointer overflow-hidden rounded-xl border border-transparent bg-white transition-all duration-300 hover:border-[#f2330d]/20 hover:shadow-lg"
             onClick={() => handleItemClick(item)}
             role="article"
-            aria-label={`${item.name} - ${formatCurrency(item.basePrice)} - ${item.description}`}
+            aria-label={`${item.name} - ${format(item.basePrice)} - ${item.description}`}
             tabIndex={0}
             onKeyDown={e => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -236,9 +238,9 @@ export function RelatedItems({
                 </h3>
                 <span
                   className="ml-2 text-sm font-bold text-[#f2330d]"
-                  aria-label={`Price: ${formatCurrency(item.basePrice)}`}
+                  aria-label={`Price: ${format(item.basePrice)}`}
                 >
-                  {formatCurrency(item.basePrice)}
+                  {format(item.basePrice)}
                 </span>
               </div>
 
@@ -296,6 +298,7 @@ export function RelatedPackages({
   onQuickAdd,
   className = '',
 }: RelatedPackagesProps) {
+  const { format } = useCurrency();
   const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -414,7 +417,7 @@ export function RelatedPackages({
             className="group min-w-[280px] flex-shrink-0 cursor-pointer overflow-hidden rounded-xl border border-transparent bg-white transition-all duration-300 hover:border-[#f2330d]/20 hover:shadow-lg"
             onClick={() => handlePackageClick(pkg)}
             role="article"
-            aria-label={`${pkg.name} package - ${formatCurrency(pkg.price)} - ${pkg.description}`}
+            aria-label={`${pkg.name} package - ${format(pkg.price)} - ${pkg.description}`}
             tabIndex={0}
             onKeyDown={e => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -447,10 +450,10 @@ export function RelatedPackages({
               {pkg.savingsAmount && pkg.savingsAmount > 0 && (
                 <div
                   className="absolute bottom-2 left-2"
-                  aria-label={`Savings: ${pkg.savingsAmount.toFixed(2)} dollars`}
+                  aria-label={`Savings: ${format(pkg.savingsAmount, { display: 'name' })}`}
                 >
                   <Badge className="border-0 bg-green-100 text-green-700">
-                    Save ${pkg.savingsAmount.toFixed(2)}
+                    Save {format(pkg.savingsAmount)}
                   </Badge>
                 </div>
               )}
@@ -463,9 +466,9 @@ export function RelatedPackages({
                 </h3>
                 <span
                   className="ml-2 text-sm font-bold text-[#f2330d]"
-                  aria-label={`Package price: ${formatCurrency(pkg.price)}`}
+                  aria-label={`Package price: ${format(pkg.price)}`}
                 >
-                  {formatCurrency(pkg.price)}
+                  {format(pkg.price)}
                 </span>
               </div>
 

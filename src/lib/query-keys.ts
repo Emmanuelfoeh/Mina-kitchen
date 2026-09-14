@@ -53,13 +53,16 @@ export const queryKeys = {
     all: ['vendor'] as const,
     current: () => [...queryKeys.vendor.all, 'current'] as const,
     list: () => [...queryKeys.vendor.all, 'list'] as const,
+    /** The vendor's own plan and status. Admin surfaces only. */
+    plan: () => [...queryKeys.vendor.all, 'plan'] as const,
   },
 
   // Admin queries
   admin: {
     all: ['admin'] as const,
     dashboard: {
-      stats: () => [...queryKeys.admin.all, 'dashboard', 'stats'] as const,
+      stats: (range: string = 'week') =>
+        [...queryKeys.admin.all, 'dashboard', 'stats', range] as const,
     },
     orders: {
       all: () => [...queryKeys.admin.all, 'orders'] as const,

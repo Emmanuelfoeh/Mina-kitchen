@@ -20,6 +20,10 @@ export async function GET() {
         id: vendor.id,
         name: vendor.name,
         subdomain: vendor.subdomain,
+        // The host the browser is already on. Included so the client shape
+        // matches what the root layout seeds the query with — a mismatch means
+        // fields present on first paint vanish when this endpoint answers.
+        customDomain: vendor.customDomain ?? null,
         logo: vendor.logo,
         primaryColor: vendor.primaryColor,
         secondaryColor: vendor.secondaryColor,
@@ -27,6 +31,8 @@ export async function GET() {
         businessEmail: vendor.businessEmail,
         businessPhone: vendor.businessPhone,
         description: vendor.description,
+        // A diner cannot read a price without it.
+        currency: vendor.currency,
         // Don't expose plan, status, billing info to public
       },
     });

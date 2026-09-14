@@ -7,6 +7,8 @@ import { DeleteMenuItemButton } from '@/components/admin/menu/delete-menu-item-b
 import Link from 'next/link';
 import Image from 'next/image';
 import { db } from '@/lib/db';
+import { formatMoney } from '@/lib/money';
+import { getCurrentVendor } from '@/lib/vendor-context';
 
 interface ViewMenuItemPageProps {
   params: Promise<{
@@ -31,6 +33,7 @@ const statusLabels = {
 export default async function ViewMenuItemPage({
   params,
 }: ViewMenuItemPageProps) {
+  const vendor = await getCurrentVendor('admin');
   const { id } = await params;
 
   // Fetch the menu item from database
@@ -135,7 +138,7 @@ export default async function ViewMenuItemPage({
                     Base Price
                   </p>
                   <p className="mt-1 text-lg font-semibold">
-                    ${menuItem.basePrice.toFixed(2)}
+                    {formatMoney(Number(menuItem.basePrice), vendor?.currency)}
                   </p>
                 </div>
                 <div>
@@ -220,7 +223,10 @@ export default async function ViewMenuItemPage({
                             {option.priceModifier !== 0 && (
                               <span className="text-sm font-medium">
                                 {option.priceModifier > 0 ? '+' : ''}$
-                                {option.priceModifier.toFixed(2)}
+                                {formatMoney(
+                                  Number(option.priceModifier),
+                                  vendor?.currency
+                                )}
                               </span>
                             )}
                             <Badge

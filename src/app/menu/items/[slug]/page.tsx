@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { forVendor } from '@/lib/db-scoped';
-import { getCurrentVendorId } from '@/lib/vendor-context';
+import { getCurrentVendor, getCurrentVendorId } from '@/lib/vendor-context';
 import { BreadcrumbGenerator } from '@/lib/navigation';
 import {
   DetailPageLayout,
@@ -192,11 +192,18 @@ export async function generateMetadata({
   params,
 }: MenuItemPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const item = await getMenuItemBySlug(slug);
+  const [item, vendor] = await Promise.all([
+    getMenuItemBySlug(slug),
+    getCurrentVendor(),
+  ]);
+
+  // The store being served, never a fixed one. Every dish on the platform used
+  // to be titled "… | Mina Kitchen" and described as African cuisine.
+  const storeName = vendor?.name ?? 'Our kitchen';
 
   if (!item) {
     return {
-      title: 'Menu Item Not Found - Mina Kitchen',
+      title: `Menu item not found · ${storeName}`,
       description: 'The requested menu item could not be found.',
     };
   }
@@ -204,13 +211,11 @@ export async function generateMetadata({
   const canonicalUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'https://minakitchen.ca'}/menu/items/${slug}`;
 
   return {
-    title:
-      item.seoTitle ||
-      `${item.name} - Authentic African Cuisine | Mina Kitchen`,
+    title: item.seoTitle || `${item.name} · ${storeName}`,
     description:
       item.seoDescription ||
-      `${item.description} Order online for delivery or pickup.`,
-    keywords: ['African food', 'authentic cuisine', item.name, ...item.tags],
+      `${item.description} Order online from ${storeName} for delivery or pickup.`,
+    keywords: [item.name, storeName, 'online ordering', ...item.tags],
     openGraph: {
       title: item.name,
       description: item.description,
@@ -238,6 +243,7 @@ export async function generateMetadata({
 }
 
 export default async function MenuItemPage({ params }: MenuItemPageProps) {
+  const vendor = await getCurrentVendor();
   const { slug } = await params;
   const item = await getMenuItemBySlug(slug);
 
@@ -269,6 +275,7 @@ export default async function MenuItemPage({ params }: MenuItemPageProps) {
               <ProductInformation
                 name={item.name}
                 price={item.basePrice}
+                currency={vendor?.currency}
                 description={item.description}
                 tags={item.tags}
                 chefNotes={item.chefNotes}

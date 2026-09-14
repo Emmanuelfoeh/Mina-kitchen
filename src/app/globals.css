@@ -3,56 +3,146 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ==========================================================================
+   The design system
+   --------------------------------------------------------------------------
+   One rule governs colour here, and it is worth stating before any value:
+
+     - NEUTRALS carry structure. Surfaces, borders, text, dividers, disabled
+       states. A warm grey ramp, so a photograph of food does not sit on a
+       blue-grey page.
+     - The VENDOR'S BRAND carries action. The primary button, the active nav
+       item, add-to-cart, focus rings, the selected chip. Nothing decorative.
+     - STATUS carries meaning. Paid, late, sold out, suspended. Fixed across
+       the whole platform and never vendor-tinted, because a restaurant whose
+       brand is red must not make every success read as a failure.
+
+   This replaces four overlapping colour systems that had accumulated here: a
+   neutral shadcn set, a warm "custom design system" set, the `--vendor-*`
+   variables nothing read, and ~1800 hardcoded `gray-*`/`orange-*` literals
+   scattered through the components.
+
+   The literals are handled by re-pointing Tailwind's `gray` ramp below rather
+   than by editing every file, so `text-gray-600` in an unmigrated component
+   already resolves to this system's ink. `slate-*` is deliberately left alone
+   — it is the platform console's own palette, and the two planes are supposed
+   to look different.
+   ========================================================================== */
+
 @theme {
-  /* Custom Design System Colors */
-  --color-accent-gold: #d4a017;
-  --color-earth-tone: #5d4037;
-  --color-background-light: #fcf9f8;
-  --color-background-dark: #221310;
-  --color-text-dark: #1c100d;
-  --color-text-muted: #9c5749;
+  /* --- Neutral ramp: warm, and the source of every structural colour ------ */
+  --color-n-0: #fdfcfb;
+  --color-n-50: #fafaf9;
+  --color-n-100: #f5f5f4;
+  --color-n-200: #e7e5e4;
+  --color-n-300: #d6d3d1;
+  --color-n-400: #a8a29e;
+  --color-n-500: #78716c;
+  --color-n-600: #57534e;
+  --color-n-700: #44403c;
+  --color-n-800: #292524;
+  --color-n-900: #1c1917;
+  --color-n-950: #0c0a09;
+
+  /* Tailwind's own `gray` re-pointed onto the same ramp. This is what makes
+     the hundreds of existing `text-gray-500` / `bg-gray-50` usages correct
+     instead of merely tolerated, with no edit to the components that hold
+     them. Migrating one to a semantic token is then a cleanup, not a fix. */
+  --color-gray-50: #fafaf9;
+  --color-gray-100: #f5f5f4;
+  --color-gray-200: #e7e5e4;
+  --color-gray-300: #d6d3d1;
+  --color-gray-400: #a8a29e;
+  --color-gray-500: #78716c;
+  --color-gray-600: #57534e;
+  --color-gray-700: #44403c;
+  --color-gray-800: #292524;
+  --color-gray-900: #1c1917;
+  --color-gray-950: #0c0a09;
+
+  /* --- The vendor's colour ----------------------------------------------- */
+  /* Values come from `src/lib/brand.ts`, rendered onto <html> by the root
+     layout. The defaults here are what an unresolved host gets. */
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-subtle: var(--brand-subtle);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-border: var(--brand-border);
+  --color-brand-ring: var(--brand-ring);
+
+  /* --- Status: fixed platform-wide, never themed -------------------------- */
+  --color-success: var(--success);
+  --color-success-fg: var(--success-fg);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-border: var(--warning-border);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-border: var(--danger-border);
+  --color-info: var(--info);
+  --color-info-fg: var(--info-fg);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-border: var(--info-border);
+
+  /* --- Legacy names, re-pointed at the ramp ------------------------------- */
+  /* `/`, `/contact` and a few components still spend these. They keep
+     resolving, but they now resolve to this system rather than to a fifth
+     palette of their own. Delete a line once nothing references it. */
+  --color-accent-gold: var(--warning);
+  --color-earth-tone: #57534e;
+  --color-background-light: #fdfcfb;
+  --color-background-dark: #1c1917;
+  --color-text-dark: #1c1917;
+  --color-text-muted: #78716c;
   --color-surface-light: #ffffff;
-  --color-surface-dark: #2d1a16;
-  --color-neutral-light: #f4e9e7;
-  --color-neutral-dark: #3a2520;
+  --color-surface-dark: #292524;
+  --color-neutral-light: #e7e5e4;
+  --color-neutral-dark: #44403c;
 
-  /* Custom Fonts */
-  --font-display: var(--font-plus-jakarta), 'Plus Jakarta Sans', sans-serif;
-
-  /* Existing theme updates */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  /* --- Type --------------------------------------------------------------- */
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
+  --font-display: var(--font-geist-sans);
+
+  /* --- Semantic surface tokens (shadcn contract) -------------------------- */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* --- Radius ------------------------------------------------------------- */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -61,7 +151,7 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  /* Custom breakpoints for responsive design */
+  /* --- Breakpoints, spacing, sizes ---------------------------------------- */
   --breakpoint-xs: 475px;
   --breakpoint-sm: 640px;
   --breakpoint-md: 768px;
@@ -69,16 +159,23 @@
   --breakpoint-xl: 1280px;
   --breakpoint-2xl: 1400px;
 
-  /* Custom spacing values */
   --spacing-18: 4.5rem;
   --spacing-88: 22rem;
   --spacing-128: 32rem;
 
-  /* Custom max-width values */
   --max-width-8xl: 88rem;
   --max-width-9xl: 96rem;
 
-  /* Custom animations */
+  /* --- Elevation ---------------------------------------------------------- */
+  --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.06);
+  --shadow-sm:
+    0 1px 3px rgba(28, 25, 23, 0.08), 0 1px 2px rgba(28, 25, 23, 0.04);
+  --shadow-md:
+    0 4px 12px rgba(28, 25, 23, 0.08), 0 1px 3px rgba(28, 25, 23, 0.04);
+  --shadow-lg:
+    0 12px 32px rgba(28, 25, 23, 0.1), 0 2px 8px rgba(28, 25, 23, 0.05);
+
+  /* --- Motion ------------------------------------------------------------- */
   --animate-slide-in-right: slideInRight 0.3s ease-out;
   --animate-slide-out-right: slideOutRight 0.3s ease-out;
   --animate-scale-in: scaleIn 0.2s ease-out;
@@ -87,76 +184,141 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 
-  /* Vendor-specific colors - dynamically injected by VendorProvider */
-  --vendor-primary: #ef4444;
-  --vendor-secondary: #f97316;
-  --vendor-accent: #eab308;
+  /* The vendor's colour. Overwritten per-request on <html> by the root layout
+     from `brandTokens()`; these defaults are what an unresolved host renders,
+     and they are also what the admin and console planes use, since neither
+     belongs to a vendor. `--brand-ink` is computed, not chosen — on this
+     default orange, white text measures 2.8:1 and fails. */
+  --brand: #ff6b35;
+  --brand-ink: #1c1917;
+  --brand-hover: #e05e2f;
+  --brand-subtle: rgba(255, 107, 53, 0.1);
+  --brand-muted: rgba(255, 107, 53, 0.16);
+  --brand-border: rgba(255, 107, 53, 0.28);
+  --brand-ring: rgba(255, 107, 53, 0.4);
+  --brand-secondary: #004e89;
+  --brand-accent: #f7931e;
+
+  /* Status. The `-fg` step is the text-on-light variant; the base is the mark
+     (dot, bar, icon). Both are needed: a colour legible as a 6px dot is
+     usually not legible as 12px type. */
+  --success: #0f7a3d;
+  --success-fg: #0b5c2e;
+  --success-subtle: rgba(15, 122, 61, 0.09);
+  --success-border: rgba(15, 122, 61, 0.22);
+  --warning: #a8620a;
+  --warning-fg: #7d4907;
+  --warning-subtle: rgba(168, 98, 10, 0.1);
+  --warning-border: rgba(168, 98, 10, 0.24);
+  --danger: #b3261e;
+  --danger-fg: #8c1e17;
+  --danger-subtle: rgba(179, 38, 30, 0.09);
+  --danger-border: rgba(179, 38, 30, 0.22);
+  --info: #1d5fa8;
+  --info-fg: #174a82;
+  --info-subtle: rgba(29, 95, 168, 0.09);
+  --info-border: rgba(29, 95, 168, 0.22);
+
+  /* Surfaces and ink, from the warm ramp. */
+  --background: #fdfcfb;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+
+  /* `--primary` IS the vendor's colour. This one line is what makes every
+     `bg-primary` button on the platform belong to the restaurant serving it,
+     instead of rendering the same near-black for all of them. */
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-ink);
+
+  --secondary: #f5f5f4;
+  --secondary-foreground: #292524;
+  --muted: #f5f5f4;
+  --muted-foreground: #78716c;
+  --accent: var(--brand-subtle);
+  --accent-foreground: var(--brand);
+  --destructive: var(--danger);
+  --border: #e7e5e4;
+  --input: #d6d3d1;
+  --ring: var(--brand);
+
+  /* Charts. Data colour is NOT the brand: a chart that repaints per vendor
+     makes "was this week good" a different question on every storefront, and
+     a red-branded vendor would read as permanently in the red. */
+  --chart-1: #57534e;
+  --chart-2: #2a78d6;
+  --chart-3: #1baf7a;
+  --chart-4: #a8620a;
+  --chart-5: #6b4bc4;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1c1917;
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-ink);
+  --sidebar-accent: var(--brand-subtle);
+  --sidebar-accent-foreground: var(--brand);
+  --sidebar-border: #e7e5e4;
+  --sidebar-ring: var(--brand);
 }
 
+/* Dark mode is fully defined but nothing currently sets `.dark` — there is no
+   toggle and no system-preference listener in the app. The tokens are kept
+   coherent with the ramp so turning it on is a decision rather than a rewrite;
+   see the note in the UI audit. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #0c0a09;
+  --foreground: #fafaf9;
+  --card: #1c1917;
+  --card-foreground: #fafaf9;
+  --popover: #1c1917;
+  --popover-foreground: #fafaf9;
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-ink);
+  --secondary: #292524;
+  --secondary-foreground: #fafaf9;
+  --muted: #292524;
+  --muted-foreground: #a8a29e;
+  --accent: var(--brand-muted);
+  --accent-foreground: #fafaf9;
+  --destructive: #e06158;
+  --border: rgba(250, 250, 249, 0.12);
+  --input: rgba(250, 250, 249, 0.18);
+  --ring: var(--brand);
+
+  --success: #34c759;
+  --success-fg: #6ee7a0;
+  --success-subtle: rgba(52, 199, 89, 0.14);
+  --success-border: rgba(52, 199, 89, 0.3);
+  --warning: #e0a53a;
+  --warning-fg: #f0c674;
+  --warning-subtle: rgba(224, 165, 58, 0.14);
+  --warning-border: rgba(224, 165, 58, 0.3);
+  --danger: #e06158;
+  --danger-fg: #f09a93;
+  --danger-subtle: rgba(224, 97, 88, 0.14);
+  --danger-border: rgba(224, 97, 88, 0.3);
+  --info: #5598e7;
+  --info-fg: #8db8ef;
+  --info-subtle: rgba(85, 152, 231, 0.14);
+  --info-border: rgba(85, 152, 231, 0.3);
+
+  --chart-1: #d6d3d1;
+  --chart-2: #3987e5;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #9085e9;
+
+  --sidebar: #1c1917;
+  --sidebar-foreground: #fafaf9;
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-ink);
+  --sidebar-accent: var(--brand-muted);
+  --sidebar-accent-foreground: #fafaf9;
+  --sidebar-border: rgba(250, 250, 249, 0.12);
+  --sidebar-ring: var(--brand);
 }
 
 @layer base {
@@ -170,9 +332,16 @@
     scroll-behavior: smooth;
   }
 
+  /* Money, order numbers and counts line up in columns and do not reflow the
+     row beside them when a digit changes. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+
   /* Enhanced focus indicators */
   :focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -180,21 +349,21 @@
   /* High contrast mode support */
   @media (prefers-contrast: high) {
     :root {
-      --color-primary: #000000;
-      --color-primary-foreground: #ffffff;
-      --color-secondary: #ffffff;
-      --color-secondary-foreground: #000000;
-      --color-border: #000000;
-      --color-ring: #0066cc;
+      --primary: #000000;
+      --primary-foreground: #ffffff;
+      --secondary: #ffffff;
+      --secondary-foreground: #000000;
+      --border: #000000;
+      --ring: #0066cc;
     }
 
     .dark {
-      --color-primary: #ffffff;
-      --color-primary-foreground: #000000;
-      --color-secondary: #000000;
-      --color-secondary-foreground: #ffffff;
-      --color-border: #ffffff;
-      --color-ring: #66ccff;
+      --primary: #ffffff;
+      --primary-foreground: #000000;
+      --secondary: #000000;
+      --secondary-foreground: #ffffff;
+      --border: #ffffff;
+      --ring: #66ccff;
     }
   }
 
@@ -237,14 +406,14 @@
   /* Enhanced button focus states */
   button:focus-visible,
   [role='button']:focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
-    box-shadow: 0 0 0 4px rgba(var(--color-ring), 0.2);
+    box-shadow: 0 0 0 4px var(--brand-ring);
   }
 
   /* Enhanced link focus states */
   a:focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
     text-decoration: underline;
     text-decoration-thickness: 2px;
@@ -254,15 +423,15 @@
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
-    border-color: var(--color-ring);
+    border-color: var(--ring);
   }
 
   /* Error states with better contrast */
   [aria-invalid='true'] {
-    border-color: var(--color-destructive);
-    box-shadow: 0 0 0 1px var(--color-destructive);
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 1px var(--destructive);
   }
 
   /* Skip link styles */
@@ -270,8 +439,8 @@
     position: absolute;
     top: -40px;
     left: 6px;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
+    background: var(--primary);
+    color: var(--primary-foreground);
     padding: 8px;
     text-decoration: none;
     border-radius: 4px;

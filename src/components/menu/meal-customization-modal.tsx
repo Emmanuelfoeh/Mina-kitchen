@@ -14,9 +14,10 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Minus, ShoppingCart, Flame } from 'lucide-react';
-import { formatCurrency, generateId } from '@/utils';
+import { generateId } from '@/utils';
 import { useCartStore } from '@/stores/cart-store';
 import type { MenuItem, SelectedCustomization, CartItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface MealCustomizationModalProps {
   menuItem: MenuItem;
@@ -29,6 +30,7 @@ export function MealCustomizationModal({
   isOpen,
   onClose,
 }: MealCustomizationModalProps) {
+  const { format } = useCurrency();
   const [quantity, setQuantity] = useState(1);
   const [selectedCustomizations, setSelectedCustomizations] = useState<
     SelectedCustomization[]
@@ -200,7 +202,7 @@ export function MealCustomizationModal({
               </p>
               <div className="flex items-center gap-2">
                 <span className="text-lg font-bold text-[#f2330d]">
-                  {formatCurrency(menuItem.basePrice)}
+                  {format(menuItem.basePrice)}
                 </span>
                 {menuItem.tags.includes('spicy') && (
                   <Badge className="border-0 bg-red-100 text-xs text-red-700">
@@ -258,7 +260,7 @@ export function MealCustomizationModal({
                           {option.priceModifier !== 0 && (
                             <span className="text-sm font-medium text-[#f2330d]">
                               {option.priceModifier > 0 ? '+' : ''}
-                              {formatCurrency(option.priceModifier)}
+                              {format(option.priceModifier)}
                             </span>
                           )}
                         </div>
@@ -299,7 +301,7 @@ export function MealCustomizationModal({
                           {option.priceModifier !== 0 && (
                             <span className="text-sm font-medium text-[#f2330d]">
                               {option.priceModifier > 0 ? '+' : ''}
-                              {formatCurrency(option.priceModifier)}
+                              {format(option.priceModifier)}
                             </span>
                           )}
                         </div>
@@ -372,7 +374,7 @@ export function MealCustomizationModal({
             <div className="text-right">
               <div className="text-sm text-[#5c4a45]">Total</div>
               <div className="text-2xl font-bold text-[#f2330d]">
-                {formatCurrency(totalPrice)}
+                {format(totalPrice)}
               </div>
             </div>
           </div>
@@ -392,7 +394,7 @@ export function MealCustomizationModal({
               className="flex-1 bg-[#f2330d] text-white hover:bg-[#d12b0a] disabled:cursor-not-allowed disabled:bg-gray-300"
             >
               <ShoppingCart className="mr-2 h-4 w-4" />
-              Add to Cart - {formatCurrency(totalPrice)}
+              Add to Cart - {format(totalPrice)}
             </Button>
           </div>
         </div>

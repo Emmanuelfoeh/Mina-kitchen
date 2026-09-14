@@ -11,8 +11,17 @@ const mockUseCartStore = useCartStore as jest.MockedFunction<
 
 // Mock utils
 jest.mock('../../../utils', () => ({
-  formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,
   generateId: () => 'test-id',
+}));
+
+// Prices come from the vendor's currency now, not a fixed CAD formatter. The
+// component reads it through this hook, so the hook is what the test pins.
+jest.mock('../../../hooks/use-currency', () => ({
+  useCurrency: () => ({
+    currency: 'NGN',
+    symbol: '₦',
+    format: (amount: number) => `₦${amount.toFixed(2)}`,
+  }),
 }));
 
 const mockMenuItem: MenuItem = {
@@ -144,12 +153,12 @@ describe('CustomizationInterface', () => {
     render(<CustomizationInterface item={mockMenuItem} />);
 
     // Select hot option (adds $1.50)
-    const hotOption = screen.getByRole('radio', { name: /hot.*\$1\.50/i });
+    const hotOption = screen.getByRole('radio', { name: /hot.*₦1\.50/i });
     fireEvent.click(hotOption);
 
     // Select extra sauce (adds $0.50)
     const extraSauceOption = screen.getByRole('checkbox', {
-      name: /extra sauce.*\$0\.50/i,
+      name: /extra sauce.*₦0\.50/i,
     });
     fireEvent.click(extraSauceOption);
 
@@ -161,7 +170,7 @@ describe('CustomizationInterface', () => {
 
     await waitFor(() => {
       // Base price $10.99 + Hot $1.50 + Extra Sauce $0.50 = $12.99
-      expect(screen.getByText('$12.99')).toBeInTheDocument();
+      expect(screen.getByText('₦12.99')).toBeInTheDocument();
     });
   });
 

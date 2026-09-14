@@ -1,8 +1,19 @@
 import React from 'react';
 
+import { formatMoney } from '@/lib/money';
+
 interface ProductInformationProps {
   name: string;
   price: number;
+  /**
+   * The vendor's ISO 4217 code.
+   *
+   * A prop rather than a hook: this renders inside a Server Component. It used
+   * to print `$` by hand and label the amount "dollars" to a screen reader,
+   * which on a Lagos storefront was wrong twice over — once visually, once
+   * spoken.
+   */
+  currency?: string | null;
   originalPrice?: number;
   savings?: number;
   description: string;
@@ -14,6 +25,7 @@ interface ProductInformationProps {
 export function ProductInformation({
   name,
   price,
+  currency,
   description,
   tags = [],
   chefNotes,
@@ -40,23 +52,23 @@ export function ProductInformation({
         >
           <p
             className="text-2xl font-bold text-green-600"
-            aria-label={`Current price: ${price.toFixed(2)} dollars`}
+            aria-label={`Current price: ${formatMoney(price, currency, { display: 'name' })}`}
           >
-            ${price.toFixed(2)}
+            {formatMoney(price, currency)}
           </p>
           {/* {originalPrice && savings && savings > 0 && (
             <div className="text-sm" role="group" aria-label="Pricing details">
               <p
                 className="text-gray-500 line-through"
-                aria-label={`Original price: ${originalPrice.toFixed(2)} dollars`}
+                aria-label={`Original price: ${formatMoney(originalPrice, currency, { display: 'name' })}`}
               >
-                ${originalPrice.toFixed(2)}
+                {formatMoney(originalPrice, currency)}
               </p>
               <p
                 className="font-medium text-green-600"
-                aria-label={`You save: ${savings.toFixed(2)} dollars`}
+                aria-label={`You save: ${formatMoney(savings, currency, { display: 'name' })}`}
               >
-                Save ${savings.toFixed(2)}
+                Save {formatMoney(savings, currency)}
               </p>
             </div>
           )} */}

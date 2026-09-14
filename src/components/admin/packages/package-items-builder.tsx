@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Trash2, Package } from 'lucide-react';
 import type { MenuItem, PackageItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface PackageItemsBuilderProps {
   menuItems: MenuItem[];
@@ -28,6 +29,7 @@ export function PackageItemsBuilder({
   packageItems,
   onItemsChange,
 }: PackageItemsBuilderProps) {
+  const { format } = useCurrency();
   const [selectedMenuItemId, setSelectedMenuItemId] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
 
@@ -109,7 +111,7 @@ export function PackageItemsBuilder({
                       <div className="flex w-full items-center justify-between">
                         <span>{item.name}</span>
                         <span className="ml-2 text-sm text-gray-500">
-                          ${item.basePrice.toFixed(2)}
+                          {format(Number(item.basePrice))}
                         </span>
                       </div>
                     </SelectItem>
@@ -180,7 +182,7 @@ export function PackageItemsBuilder({
                         </p>
                         <div className="mt-1 flex items-center gap-2">
                           <Badge variant="secondary">
-                            ${menuItem.basePrice.toFixed(2)} each
+                            {format(Number(menuItem.basePrice))} each
                           </Badge>
                           <Badge variant="outline">
                             Total: $

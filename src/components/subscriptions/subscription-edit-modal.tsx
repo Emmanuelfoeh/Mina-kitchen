@@ -22,6 +22,7 @@ import { useUserStore } from '@/stores/user-store';
 import { X, Calendar, Clock, MapPin, Save } from 'lucide-react';
 import type { Subscription } from '@/stores/subscription-store';
 import type { Address } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface SubscriptionEditModalProps {
   subscription: Subscription;
@@ -34,6 +35,7 @@ export function SubscriptionEditModal({
   isOpen,
   onClose,
 }: SubscriptionEditModalProps) {
+  const { format } = useCurrency();
   const { updateSubscription, updateDeliverySchedule, updateDeliveryAddress } =
     useSubscriptionStore();
   const { user } = useUserStore();
@@ -195,7 +197,7 @@ export function SubscriptionEditModal({
                 Package
               </span>
               <span className="font-bold text-orange-600">
-                ${subscription.price.toFixed(2)} per{' '}
+                {format(Number(subscription.price))} per{' '}
                 {subscription.packageType === 'daily'
                   ? 'day'
                   : subscription.packageType === 'weekly'

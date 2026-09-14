@@ -10,8 +10,10 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminDashboardStats } from '@/hooks/queries/use-admin-queries';
+import { useCurrency } from '@/hooks/use-currency';
 
 export function DashboardMetrics() {
+  const { format } = useCurrency();
   const { data, isLoading } = useAdminDashboardStats();
 
   if (isLoading) {
@@ -51,7 +53,7 @@ export function DashboardMetrics() {
   const metricItems = [
     {
       title: 'Total Revenue',
-      value: `$${metrics.totalRevenue.value.toLocaleString()}`,
+      value: format(metrics.totalRevenue.value, { trimZeroDecimals: true }),
       change: metrics.totalRevenue.change,
       icon: Wallet,
       color: 'bg-red-50 text-red-500',
@@ -65,7 +67,7 @@ export function DashboardMetrics() {
     },
     {
       title: 'Avg. Order Value',
-      value: `$${metrics.avgOrderValue.value.toFixed(2)}`,
+      value: format(metrics.avgOrderValue.value),
       change: metrics.avgOrderValue.change,
       icon: DollarSign,
       color: 'bg-red-50 text-red-500',

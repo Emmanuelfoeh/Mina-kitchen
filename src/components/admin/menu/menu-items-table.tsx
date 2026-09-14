@@ -31,6 +31,7 @@ import {
 import { useAdminMenuItems } from '@/hooks/queries/use-admin-queries';
 import { useUpdateMenuItemStatus, useDeleteMenuItem } from '@/hooks/mutations';
 import type { MenuItem } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface MenuItemsTableProps {
   searchTerm?: string;
@@ -57,6 +58,7 @@ export function MenuItemsTable({
   categoryFilter = 'all',
   statusFilter = 'all',
 }: Readonly<MenuItemsTableProps>) {
+  const { format } = useCurrency();
   const [currentPage, setCurrentPage] = useState(1);
 
   const { data, isLoading: loading } = useAdminMenuItems({
@@ -162,7 +164,7 @@ export function MenuItemsTable({
                     </TableCell>
                     <TableCell>
                       <span className="font-medium">
-                        ${item.basePrice.toFixed(2)}
+                        {format(Number(item.basePrice))}
                       </span>
                     </TableCell>
                     <TableCell>

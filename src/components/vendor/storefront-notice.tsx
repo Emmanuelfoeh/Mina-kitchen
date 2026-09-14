@@ -1,7 +1,5 @@
-'use client';
-
-import { useVendorContext } from '@/components/vendor/vendor-provider';
 import { vendorAccess } from '@/lib/vendor-access';
+import type { Vendor } from '@/types';
 
 /**
  * The one thing a diner needs to be told about a store's standing.
@@ -15,9 +13,16 @@ import { vendorAccess } from '@/lib/vendor-access';
  * restaurant's invoice bounced, and saying so on the vendor's own storefront
  * would be humiliating. What they need is not to be surprised if ordering
  * stops working this week.
+ *
+ * **This renders on the server, from the vendor the layout already resolved.**
+ * It used to read the vendor out of the client context, which is fed by
+ * `/api/vendor/current` — an endpoint that deliberately withholds `status`, so
+ * `vendorAccess()` was being handed a record with no status at all and the
+ * banner could never match. The fix is not to start publishing a restaurant's
+ * billing state to the public API; it is to decide here, where the full record
+ * already is, and send only the sentence.
  */
-export function StorefrontNotice() {
-  const { vendor } = useVendorContext();
+export function StorefrontNotice({ vendor }: { vendor: Vendor | null }) {
   if (!vendor) return null;
 
   const { banner } = vendorAccess(vendor);
@@ -26,7 +31,7 @@ export function StorefrontNotice() {
   return (
     <div
       role="status"
-      className="bg-amber-50 px-4 py-2 text-center text-sm text-amber-900"
+      className="bg-warning-subtle text-warning-fg px-4 py-2 text-center text-sm"
     >
       This store is finishing up some account admin. Ordering may pause shortly
       — if something does not work, please contact them directly.

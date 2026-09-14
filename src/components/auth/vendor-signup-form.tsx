@@ -14,6 +14,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { suggestSubdomain } from '@/lib/subdomain';
+import {
+  DEFAULT_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrency,
+} from '@/lib/money';
 
 /**
  * Vendor signup.
@@ -36,6 +41,7 @@ export function VendorSignupForm() {
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
   const [businessPhone, setBusinessPhone] = useState('');
+  const [currency, setCurrency] = useState<SupportedCurrency>(DEFAULT_CURRENCY);
   const [password, setPassword] = useState('');
   const [availability, setAvailability] = useState<Availability>({
     state: 'idle',
@@ -101,6 +107,7 @@ export function VendorSignupForm() {
           email,
           password,
           businessPhone,
+          currency,
         }),
       });
       const body = await response.json();
@@ -224,6 +231,32 @@ export function VendorSignupForm() {
                 </p>
               )}
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="currency">What you sell in</Label>
+            <select
+              id="currency"
+              className="border-input bg-background focus-visible:ring-brand-ring h-10 w-full rounded-md border px-3 text-sm focus-visible:ring-[3px] focus-visible:outline-none"
+              value={currency}
+              onChange={event =>
+                setCurrency(event.target.value as SupportedCurrency)
+              }
+            >
+              {Object.entries(SUPPORTED_CURRENCIES).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label} ({code})
+                </option>
+              ))}
+            </select>
+            <p className="text-muted-foreground text-xs">
+              Every price on your menu is in this currency. Changing it later
+              does not convert anything, so it is worth getting right now — ask
+              us if you need it changed.
+            </p>
+            {fieldErrors.currency && (
+              <p className="text-sm text-red-600">{fieldErrors.currency}</p>
+            )}
           </div>
 
           <div className="space-y-2">

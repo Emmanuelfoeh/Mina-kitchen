@@ -12,6 +12,7 @@ import { MapPin, Clock, CreditCard, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCreateOrder } from '@/hooks/mutations';
 import type { Address } from '@/types';
+import { useCurrency } from '@/hooks/use-currency';
 
 interface CheckoutData {
   deliveryType: 'delivery' | 'pickup';
@@ -31,6 +32,7 @@ export function OrderSummary({
   onBack,
   onSpecialInstructionsChange,
 }: Readonly<OrderSummaryProps>) {
+  const { format } = useCurrency();
   const { items, getSubtotal, getTax, getDeliveryFee, clearCart } =
     useCartStore();
   const { user } = useUserStore();
@@ -156,9 +158,11 @@ export function OrderSummary({
                 </div>
 
                 <div className="text-right">
-                  <p className="font-medium">${item.totalPrice.toFixed(2)}</p>
+                  <p className="font-medium">
+                    {format(Number(item.totalPrice))}
+                  </p>
                   <p className="text-sm text-gray-500">
-                    ${item.unitPrice.toFixed(2)} each
+                    {format(Number(item.unitPrice))} each
                   </p>
                 </div>
               </div>

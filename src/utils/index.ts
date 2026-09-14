@@ -9,12 +9,16 @@ import {
 /**
  * Format currency values
  */
-export const formatCurrency = (amount: number): string => {
-  return new Intl.NumberFormat('en-CA', {
-    style: 'currency',
-    currency: 'CAD',
-  }).format(amount);
-};
+/**
+ * Removed on purpose — see `src/lib/money.ts`.
+ *
+ * This was `new Intl.NumberFormat('en-CA', { currency: 'CAD' })`, the only
+ * money formatter in the app, called from thirteen files. On a platform that
+ * bills through Paystack it printed Canadian dollars on Nigerian and Ghanaian
+ * menus. Its replacement takes the currency from `Vendor.currency`:
+ * `formatMoney(amount, currency)` on the server, `useCurrency().format(amount)`
+ * in a client component.
+ */
 
 /**
  * Format date for display
