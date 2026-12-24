@@ -157,19 +157,6 @@ function LoginFormContent() {
           </div>
         </form>
       </Form>
-
-      {/* Demo credentials info */}
-      <div className="mt-8 rounded-lg bg-gray-50 p-4 text-center text-sm text-gray-600">
-        <p className="mb-2 font-medium">Demo Credentials:</p>
-        <div className="space-y-1">
-          <p>
-            <strong>Customer:</strong> customer@minakitchen.ca / customer123
-          </p>
-          <p>
-            <strong>Admin:</strong> admin@minakitchen.ca / admin123
-          </p>
-        </div>
-      </div>
     </div>
   );
 }

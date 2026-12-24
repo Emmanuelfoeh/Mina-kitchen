@@ -62,13 +62,6 @@ export default function AdminLoginPage() {
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>
-
-          <div className="mt-6 border-t pt-4 text-center text-sm text-gray-500">
-            <p className="font-medium">Demo Admin Credentials:</p>
-            <p className="mt-1 font-mono text-xs">
-              admin@minakitchen.ca / admin123
-            </p>
-          </div>
         </CardContent>
       </Card>
     </div>

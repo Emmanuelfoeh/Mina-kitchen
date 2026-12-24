@@ -2,6 +2,7 @@ import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { db } from '../src/lib/db';
 import type { CustomizationOption } from '@prisma/client';
+import { seedRefusal } from './seed-guard';
 
 // Helper function to get actual customization and option IDs
 async function getDefaultCustomizations(
@@ -37,6 +38,14 @@ async function getDefaultCustomizations(
 }
 
 async function main() {
+  const refusal = seedRefusal(process.env);
+  if (refusal) {
+    throw new Error(
+      `Refusing to seed: ${refusal}. The seed creates accounts with publicly ` +
+        'known passwords and is for local development only.'
+    );
+  }
+
   // Get or create the default vendor
   const defaultVendor = await db.vendor.upsert({
     where: { subdomain: 'default' },
