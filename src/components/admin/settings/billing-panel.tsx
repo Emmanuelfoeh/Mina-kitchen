@@ -102,6 +102,7 @@ export function BillingPanel() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     load();
   }, [load]);
 
@@ -120,7 +121,7 @@ export function BillingPanel() {
         return;
       }
       // Off to the provider. No card details ever touch this application.
-      window.location.href = body.data.url;
+      window.location.assign(body.data.url);
     } catch {
       toast.error('Could not start checkout');
     } finally {

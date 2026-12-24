@@ -120,6 +120,7 @@ export function CustomizationInterface({
   useEffect(() => {
     const errors = validateCustomizations();
     const previousErrorCount = validationErrors.length;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- updated together with the screen-reader announcement
     setValidationErrors(errors);
 
     // Announce validation errors to screen readers

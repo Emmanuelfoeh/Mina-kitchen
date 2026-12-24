@@ -14,8 +14,10 @@ dist/
 # Logs
 *.log
 
-# Coverage
+# Test output
 coverage/
+test-results/
+playwright-report/
 
 # Cache
 .cache/

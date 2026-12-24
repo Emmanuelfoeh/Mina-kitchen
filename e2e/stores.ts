@@ -1,0 +1,35 @@
+/**
+ * The two restaurants every browser test runs against, and where they live.
+ *
+ * Two, because on this platform the costly mistakes are the ones that show one
+ * restaurant's data on another's site, and a single store cannot reveal them.
+ *
+ * Browsers send any `*.localhost` name to this machine. The middle label is
+ * needed: `extractSubdomain` reads a two-part host as the default store.
+ */
+export const PORT = 3100;
+
+export function storeUrl(subdomain: 'default' | 'rival'): string {
+  return `http://${subdomain}.e2e.localhost:${PORT}`;
+}
+
+/** A dish both restaurants sell, under one slug, as different dishes. */
+export const SHARED_SLUG = 'smokey-jollof-rice';
+
+export const STORES = {
+  default: {
+    url: storeUrl('default'),
+    name: 'Test Kitchen',
+    description: 'Fire-wood smoked rice',
+    price: '18.00',
+  },
+  rival: {
+    url: storeUrl('rival'),
+    name: 'Rival Kitchen',
+    description: 'Party rice from the rival kitchen',
+    price: '4,500.00',
+  },
+} as const;
+
+/** Sold by the rival only. */
+export const RIVAL_ONLY_SLUG = 'rival-special';

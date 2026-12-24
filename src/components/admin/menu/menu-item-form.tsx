@@ -98,6 +98,7 @@ export function MenuItemForm({
     if (initialData?.tags) {
       try {
         const parsedTags = JSON.parse(initialData.tags);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- load the item being edited into the form
         setTags(parsedTags);
       } catch {
         setTags([]);

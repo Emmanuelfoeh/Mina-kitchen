@@ -165,6 +165,7 @@ export function UsersTable() {
   }, [currentPage, filterParams]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch when the page or filters change
     fetchUsers();
   }, [fetchUsers]);
 

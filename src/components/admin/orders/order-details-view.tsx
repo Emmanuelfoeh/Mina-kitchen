@@ -115,6 +115,7 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
   }, [orderId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch when the order changes
     fetchOrderDetails();
   }, [fetchOrderDetails]);
 

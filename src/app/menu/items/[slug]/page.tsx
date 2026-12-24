@@ -174,18 +174,9 @@ async function getRelatedItems(
   }
 }
 
-/**
- * No pages are prerendered at build time.
- *
- * Which item a slug refers to depends on the vendor, which is resolved from
- * the request host — unavailable during the build. Prerendering one page per
- * slug across all vendors would serve one store's dish on another's domain.
- * `dynamicParams` defaults to true, so each page renders on first request and
- * is then cached per host.
- */
-export async function generateStaticParams() {
-  return [];
-}
+// Do not add `generateStaticParams`, not even an empty one. It makes Next treat
+// this page as static, and it then answers 500 in production, because which dish
+// a slug means depends on the request's host. Development does not show this.
 
 // Generate metadata for SEO
 export async function generateMetadata({

@@ -222,6 +222,7 @@ export function PackageCustomizationInterface({
   // Update validation errors when customizations change
   useEffect(() => {
     const errors = validateCustomizations();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- revalidate when the selection changes
     setValidationErrors(errors);
     // validateCustomizations derives only from customizations and menuItems,
     // both already listed as dependencies.

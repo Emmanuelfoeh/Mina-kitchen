@@ -128,49 +128,64 @@ operates across every store on the platform.
 ## Continuous Integration
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
-type-check (app and tests), lint, the full test suite, and a production build.
+type-check (app and tests), lint, the full test suite, a production build, and
+browser tests against that build.
 
-### Required repository secrets
+CI needs no repository secrets. Each run starts its own empty Postgres
+container, applies every migration to it, and throws it away afterwards, so runs
+cannot affect each other and can never reach a hosted database.
 
-| Secret              | Purpose                                                                                                                                                                                                              |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TEST_DATABASE_URL` | Postgres connection string for the **hosted test database**. Its name must contain `test` — `src/test/db.ts` refuses to run otherwise, which is what stops CI ever pointing at production or a developer's database. |
-| `TEST_JWT_SECRET`   | Any value of 32+ characters. Auth fails closed without it.                                                                                                                                                           |
+The database name must contain `test`: route tests truncate every table, and
+`src/test/db.ts` refuses to run otherwise.
 
-Create the test database once, then apply migrations to it:
-
-```bash
-DATABASE_URL="<TEST_DATABASE_URL>" npx prisma migrate deploy
-```
-
-CI applies pending migrations itself on each run, so this is only needed to
-create the schema the first time.
-
-### Why the workflow is serialised
-
-Route tests truncate every table between tests. Two CI runs sharing one hosted
-database would wipe each other's fixtures mid-run, so the workflow declares a
-`concurrency` group — only one run touches the database at a time. Queued runs
-wait rather than cancel.
-
-If that queueing becomes a bottleneck, the alternatives are a Postgres service
-container per run, or a schema per worker.
+pnpm's version comes from `packageManager` in `package.json`. Change it there.
 
 ### Migrations in the release
 
 `package.json` defines two build scripts:
 
-- `build` — `prisma generate && next build`. Used locally and in CI; touches no
+- `build`: `prisma generate && next build`. Used locally and in CI; touches no
   database.
-- `vercel-build` — `prisma generate && prisma migrate deploy && next build`.
-  Vercel prefers this script when it exists, so deploys apply pending
-  migrations before the new build takes traffic.
+- `vercel-build`: the same, then `scripts/migrate-release.ts`. Vercel prefers
+  this script when it exists, so pending migrations are applied after the build
+  succeeds and before it takes traffic. A build that fails changes nothing.
 
-Previously nothing ran `prisma migrate deploy`, so schema changes reached
-production only if someone remembered to migrate by hand.
+What the migration step does depends on the environment:
 
-**Preview deployments run `vercel-build` too.** Give preview environments their
-own `DATABASE_URL`, or a preview deploy will migrate the production database.
+| Build                                      | Migrates                                                              |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| Production                                 | Its own `DATABASE_URL`. Fails if `PRODUCTION_DATABASE_HOST` disagrees |
+| Preview or staging, with its own database  | Its own `DATABASE_URL`                                                |
+| Preview or staging, on the production host | Nothing. The build fails                                              |
+| Preview, `PRODUCTION_DATABASE_HOST` unset  | Nothing. The build continues and says so in its log                   |
+
+The build log names the database host it is about to migrate, never the
+credentials.
+
+### One database per environment
+
+A preview that shares the production database reads and writes live orders, with
+or without migrations. Set this up once:
+
+1. In Neon, keep one database for production, and create separate branches or
+   projects for staging and for previews. They must have a different **host**; a
+   second database on the production host is treated as production. Neon's Vercel
+   integration can create a branch for each preview by itself.
+2. In Vercel, under Settings > Environment Variables, give `DATABASE_URL` a
+   different value for Production and for Preview.
+3. If `DATABASE_URL_UNPOOLED` is set, it must name the same database as
+   `DATABASE_URL` in that environment. The build fails when they differ.
+4. Set `PRODUCTION_DATABASE_HOST` in **every** environment to the host of the
+   production database, such as `ep-example.region.aws.neon.tech`. Only the host:
+   no user, password or database name.
+
+When production moves to a new database, change `DATABASE_URL`,
+`DATABASE_URL_UNPOOLED` and `PRODUCTION_DATABASE_HOST` together.
+
+### Before a production release that changes the schema
+
+Take a Neon snapshot or branch of production first. Rolling back a deployment in
+Vercel restores the code, not the database.
 
 ## Database Setup Options
 
@@ -222,7 +237,8 @@ git push origin main
 4. Configure the project:
    - **Framework Preset**: Next.js
    - **Root Directory**: `./` (if your Next.js app is in the root)
-   - **Build Command**: `pnpm run build` (or leave default)
+   - **Build Command**: leave default. Setting it to `pnpm run build` skips
+     migrations
    - **Output Directory**: `.next` (leave default)
    - **Install Command**: `pnpm install` (or leave default)
 
@@ -232,28 +248,11 @@ In your Vercel project settings:
 
 1. Go to "Settings" > "Environment Variables"
 2. Add all the required environment variables listed above
-3. Make sure to set them for "Production", "Preview", and "Development" environments
+3. Set them for "Production", "Preview", and "Development". `DATABASE_URL` and
+   `JWT_SECRET` must have a **different** value in Production; see
+   [One database per environment](#one-database-per-environment)
 
-### 4. Configure Build Settings
-
-The project includes a `vercel.json` configuration file that should handle most settings automatically. If you need to customize:
-
-```json
-{
-  "version": 2,
-  "framework": "nextjs",
-  "buildCommand": "pnpm run build",
-  "installCommand": "pnpm install",
-  "functions": {
-    "app/api/**/*.ts": {
-      "maxDuration": 30
-    }
-  },
-  "crons": []
-}
-```
-
-### 5. Deploy
+### 4. Deploy
 
 1. Click "Deploy" in Vercel
 2. Wait for the build to complete
@@ -261,50 +260,21 @@ The project includes a `vercel.json` configuration file that should handle most 
 
 ## Post-Deployment Setup
 
-### 1. Database Migration (Neon Database)
+### 1. Database Migration
 
-Since you're using Neon database, after successful deployment, you need to run database migrations on your Neon database:
+The build applies migrations, so there is normally nothing to do here. Check the
+end of the build log for `Migrating the production database` and the host.
 
-**Method 1: Using Local Environment (Recommended)**
+If the build fails with `P3005`, the database was created with `prisma db push`
+and has no migration history. For a database with nothing worth keeping, use a
+new, empty one. Otherwise it has to be
+[baselined](https://www.prisma.io/docs/orm/prisma-migrate/workflows/baselining)
+first; practise on a Neon branch.
 
-1. Ensure you have the Neon database URL from Vercel:
-
-   ```bash
-   # Your Neon DATABASE_URL should look like:
-   # postgresql://neondb_owner:password@host-pooler.region.aws.neon.tech/neondb?sslmode=require
-   ```
-
-2. Run migrations against your Neon database:
-
-   ```bash
-   DATABASE_URL="your-neon-database-url-from-vercel" npx prisma migrate deploy
-   ```
-
-3. Seed your database with initial data (optional):
-   ```bash
-   DATABASE_URL="your-neon-database-url-from-vercel" npx prisma db seed
-   ```
-
-**Method 2: Using Vercel CLI**
-
-1. Install Vercel CLI locally:
-
-   ```bash
-   npm i -g vercel
-   ```
-
-2. Link your project and pull environment variables:
-
-   ```bash
-   vercel link
-   vercel env pull .env.local
-   ```
-
-3. Run migrations:
-   ```bash
-   npx prisma migrate deploy
-   npx prisma db seed  # Optional: for sample data
-   ```
+Do not seed a hosted database. The seed creates accounts whose passwords are
+written in this repository, so it refuses any database that is not on your own
+machine. Create the first operator with `pnpm platform-admin:create`, and
+restaurants through `/signup`.
 
 ### 2. Verify Neon Database Setup
 
@@ -317,17 +287,8 @@ You can verify your database is properly set up by:
    ```
 3. **Testing API endpoints**: Visit your deployed app and test the menu/packages pages
 
-### 3. Sample Data Created
-
-The seed script creates:
-
-- **Admin user**: `admin@minakitchen.ca` (password: `admin123`)
-- **Customer user**: `customer@minakitchen.ca` (password: `customer123`)
-- **6 menu items** with customizations (Jollof Rice, Egusi Soup, etc.)
-- **5 meal packages** (Daily, Weekly, Monthly plans)
-- **Sample orders** for testing
-
-**Important**: Change the default passwords after deployment for security!
+**If this database was ever seeded**, change or delete the two seeded accounts,
+`admin@minakitchen.ca` and `customer@minakitchen.ca`. Their passwords are public.
 
 ### 3. Test Your Deployment
 

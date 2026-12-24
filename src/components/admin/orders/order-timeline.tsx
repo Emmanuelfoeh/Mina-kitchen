@@ -131,6 +131,7 @@ export function OrderTimeline({ orderId, currentStatus }: OrderTimelineProps) {
   }, [orderId, generateBasicTimeline]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch when the order changes
     fetchOrderTimeline();
   }, [fetchOrderTimeline]);
 

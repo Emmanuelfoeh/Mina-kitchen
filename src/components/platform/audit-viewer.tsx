@@ -47,6 +47,7 @@ export function AuditViewer() {
   }, [action, impersonatedOnly]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch when the filters change
     load();
   }, [load]);
 

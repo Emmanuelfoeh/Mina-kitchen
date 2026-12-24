@@ -49,6 +49,7 @@ export function EditCategoryModal({
   // Update form data when category changes
   useEffect(() => {
     if (category) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- load the chosen category into the form
       setFormData({
         name: category.name,
         description: category.description,

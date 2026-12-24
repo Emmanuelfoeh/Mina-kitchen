@@ -5,12 +5,12 @@ on:
   push:
     branches: [main]
 
-# Route tests truncate the database between tests, so two runs sharing the
-# hosted test database would wipe each other's fixtures mid-run. Serialise
-# them: only one CI run touches the database at a time.
+# Each run has its own database (the service container below), so runs no
+# longer have to queue. A new push replaces the run it makes out of date,
+# except on main, where every commit keeps its own result.
 concurrency:
-  group: ci-test-database
-  cancel-in-progress: false
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
@@ -18,13 +18,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: mina_kitchen_test
+          # Reachable only from inside this job, and discarded with it.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mina_kitchen_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
-      # Hosted test database. The tests refuse to run unless this names a test
-      # database (see assertTestDatabase in src/test/db.ts), which is the guard
-      # against ever pointing CI at production or a developer's database.
-      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+      # The tests refuse to run unless this names a test database (see
+      # assertTestDatabase in src/test/db.ts).
+      DATABASE_URL: postgresql://postgres@localhost:5432/mina_kitchen_test
       # Auth fails closed without this; any 32+ character value works for tests.
-      JWT_SECRET: ${{ secrets.TEST_JWT_SECRET }}
+      JWT_SECRET: ci-placeholder-not-used-outside-this-job
 
     steps:
       - uses: actions/checkout@v4
@@ -95,3 +110,60 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: mina_kitchen_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mina_kitchen_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/mina_kitchen_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Apply migrations to the test database
+        run: pnpm exec prisma migrate deploy
+
+      - name: Browser tests
+        # Builds the app and tests that build. Separate from the job above,
+        # which proves the build needs no database: production is migrated only
+        # after it has been built.
+        run: pnpm test:e2e
+
+      - name: Keep the evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: |
+            playwright-report/
+            test-results/

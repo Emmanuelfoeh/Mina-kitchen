@@ -44,10 +44,6 @@ export function MenuItemsGrid() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchMenuItems();
-  }, []);
-
   const fetchMenuItems = async () => {
     try {
       setLoading(true);
@@ -67,6 +63,11 @@ export function MenuItemsGrid() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
+    fetchMenuItems();
+  }, []);
 
   const handleDelete = async (itemId: string) => {
     if (confirm('Are you sure you want to delete this menu item?')) {

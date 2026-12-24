@@ -59,6 +59,7 @@ export function VendorSignupForm() {
 
   useEffect(() => {
     if (!effectiveSubdomain) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- tracks the debounced lookup below
       setAvailability({ state: 'idle' });
       return;
     }
