@@ -263,6 +263,12 @@ export interface SelectedCustomization {
   textValue?: string;
 }
 
+/** Where an order goes: its own copy, not the customer's saved address. */
+export type OrderAddress = Pick<
+  Address,
+  'street' | 'unit' | 'city' | 'province' | 'postalCode'
+>;
+
 export interface Order {
   id: string;
   orderNumber: string;
@@ -289,7 +295,7 @@ export interface Order {
   currency: string;
   status: OrderStatus;
   deliveryType: DeliveryType;
-  deliveryAddress: Address | null;
+  deliveryAddress: OrderAddress | null;
   scheduledFor: string | null;
   estimatedDelivery: string | null;
   paymentStatus: PaymentStatus;
@@ -302,6 +308,8 @@ export interface Order {
 export interface OrderItem {
   id: string;
   menuItemId: string;
+  /** Read it with `orderedDishName`. */
+  dishName: string | null;
   quantity: number;
   unitPrice: number;
   /** JSON text. Read it with `describeCustomizations`. */
@@ -344,6 +352,57 @@ export type OrderStatusChange = Pick<Order, 'id' | 'orderNumber' | 'status'>;
 export interface BulkOrderStatusChange {
   updated: number;
   skipped: Array<OrderStatusChange & { reason: string }>;
+}
+
+/** The cards above the restaurant's order list. */
+export interface OrderStats {
+  totalOrders: number;
+  pendingOrders: number;
+  outForDelivery: number;
+  todayOrders: number;
+  /** Placed today and already delivered. */
+  completedOrders: number;
+}
+
+/** The timeframes the dashboard's chart offers. */
+export type DashboardRange = 'week' | 'month' | 'year';
+
+export interface DashboardMetric {
+  value: number;
+  /**
+   * Percent, the last 30 days against the 30 before. Null when there is nothing
+   * to compare with.
+   */
+  change: number | null;
+}
+
+/** What the vendor's dashboard shows. */
+export interface DashboardStats {
+  metrics: {
+    totalRevenue: DashboardMetric;
+    totalOrders: DashboardMetric;
+    avgOrderValue: DashboardMetric;
+    pendingDeliveries: { value: number };
+  };
+  range: DashboardRange;
+  dailyRevenue: Array<{ date: string; revenue: number; orders: number }>;
+  popularDishes: Array<{
+    id: string;
+    name: string;
+    image: string;
+    orderCount: number;
+    revenue: number;
+  }>;
+  recentOrders: Array<
+    Pick<Order, 'id' | 'orderNumber' | 'status' | 'total' | 'currency'> & {
+      customer: { name: string };
+      items: Array<
+        Pick<OrderItem, 'id' | 'quantity' | 'dishName'> & {
+          menuItem: { name: string };
+        }
+      >;
+    }
+  >;
 }
 
 export interface OrderTimelineEvent {

@@ -69,7 +69,7 @@ export function PopularDishes() {
                   {item.name}
                 </h4>
                 <p className="text-xs font-medium text-gray-500">
-                  {format(Number(item.revenue))} revenue
+                  {format(item.revenue)} revenue
                 </p>
               </div>
 

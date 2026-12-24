@@ -20,7 +20,7 @@ import {
 import { useOrder } from '@/hooks/queries/use-order-queries';
 import { useCurrency } from '@/hooks/use-currency';
 import { useVendorContext } from '@/components/vendor/vendor-provider';
-import { describeCustomizations } from '@/lib/order-customizations';
+import { describeCustomizations, orderedDishName } from '@/lib/order-items';
 import { ORDER_STATUS_LABELS } from '@/lib/order-status';
 import type { OrderStatus } from '@/types';
 
@@ -260,7 +260,7 @@ export function OrderConfirmation() {
                       <div className="mb-1 flex items-center space-x-2">
                         <Badge variant="secondary">{item.quantity}x</Badge>
                         <span className="font-medium">
-                          {item.menuItem.name}
+                          {orderedDishName(item)}
                         </span>
                       </div>
 

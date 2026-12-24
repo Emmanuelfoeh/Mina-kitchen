@@ -9,6 +9,7 @@ import { Clock, MapPin, Package, ChevronRight, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useOrders } from '@/hooks/queries/use-order-queries';
 import { useCurrency } from '@/hooks/use-currency';
+import { orderedDishName } from '@/lib/order-items';
 import { ORDER_STATUS_LABELS } from '@/lib/order-status';
 
 export function OrderHistory() {
@@ -154,7 +155,7 @@ export function OrderHistory() {
                   {order.items.slice(0, 3).map(item => (
                     <div key={item.id} className="flex justify-between text-sm">
                       <span className="text-gray-600">
-                        {item.quantity}x {item.menuItem.name}
+                        {item.quantity}x {orderedDishName(item)}
                       </span>
                       <span className="font-medium">
                         {formatIn(Number(item.totalPrice), order.currency)}

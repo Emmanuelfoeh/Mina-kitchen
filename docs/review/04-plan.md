@@ -183,6 +183,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 #### T-12 Make orders a complete record
 
+**Status:** done on 2026-12-24. Adds the migration `20261224150000_order_snapshots`, tested on orders that existed before it. `src/app/api/orders/__tests__/order-record.test.ts` covers the check, and all of it fails on the old code. Two email faults are fixed too: the confirmation now lists the options and the delivery address, and "Ready" no longer tells a delivery customer to come and collect when the saved address is gone. Orders taken by the old version while this is being deployed get no address copy; running the last two statements of the migration again fills them in. Deleting a dish that has orders still fails (rest of ISS-35, after launch).
+
 - **Covers:** ISS-14, ISS-15, part of ISS-35
 - **Files:** `prisma/schema.prisma` and a migration, `src/app/api/orders/route.ts`, `src/components/admin/orders/order-details-view.tsx`, `prisma/seed.ts`
 - **Approach:** copy the delivery address and dish name onto the order, and fill in existing orders in the migration. Option names are already stored, so the screen only has to read them. (That part was done with T-09.) Show the copies in admin, order history and emails.
@@ -192,6 +194,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 - **Check:** place an order with options, then edit the address and rename the dish. The vendor still sees the original address, name and options.
 
 #### T-13 Fix the dashboard and order cards
+
+**Status:** done on 2026-12-24. `e2e/dashboard.spec.ts` covers the check, and fails on the old code. Once the page loaded it would have shown other wrong things, so these are fixed too: dish revenue was never sent, the percentages compared an all-time total with one month, the average counted unconfirmed orders, each customer had a random stock photo, and two buttons did nothing.
 
 - **Covers:** ISS-17
 - **Files:** `src/app/api/admin/dashboard/stats/route.ts`, `src/components/admin/orders/orders-stats.tsx`, the order statistics route

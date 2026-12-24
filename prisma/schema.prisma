@@ -422,8 +422,13 @@ model Order {
   // Relations
   customerId        String
   customer          User     @relation(fields: [customerId], references: [id])
+  /// The saved address the customer picked. They may edit or delete it later, so
+  /// nothing about where this order goes may be read through it.
   deliveryAddressId String?
-  deliveryAddress   Address? @relation(fields: [deliveryAddressId], references: [id])
+  savedAddress      Address? @relation(fields: [deliveryAddressId], references: [id])
+
+  /// Where this order goes: a copy, taken when it was placed.
+  deliveryAddress OrderAddress?
 
   items OrderItem[]
 
@@ -435,8 +440,28 @@ model Order {
   @@map("orders")
 }
 
+/// An order's own copy of its delivery address.
+///
+/// Orders used to point at the customer's address book, so editing an address
+/// moved orders already in the kitchen and deleting it left the driver with
+/// nothing.
+model OrderAddress {
+  orderId    String  @id
+  order      Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  street     String
+  unit       String?
+  city       String
+  province   String
+  postalCode String
+
+  @@map("order_addresses")
+}
+
 model OrderItem {
   id                  String  @id @default(cuid())
+  /// What the dish was called when it was ordered. Read it with
+  /// `orderedDishName`, so renaming a dish does not rewrite old receipts.
+  dishName            String?
   quantity            Int
   unitPrice           Decimal @db.Decimal(10, 2)
   totalPrice          Decimal @db.Decimal(10, 2)

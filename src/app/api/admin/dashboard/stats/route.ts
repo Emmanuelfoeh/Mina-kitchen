@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
 
+import { sendData } from '@/lib/api-response';
 import { withVendor } from '@/lib/request-context';
+import type { DashboardRange, DashboardStats } from '@/types';
 
 /** Orders that represent money actually taken. */
 const REVENUE_STATUSES = [
@@ -24,10 +26,13 @@ const RANGES = {
   year: { unit: 'month', days: 365 },
 } as const;
 
-type RangeKey = keyof typeof RANGES;
-
-function parseRange(value: string | null): RangeKey {
+function parseRange(value: string | null): DashboardRange {
   return value === 'month' || value === 'year' ? value : 'week';
+}
+
+/** Percent, to one decimal. Null when there is nothing to compare with. */
+function change(now: number, before: number): number | null {
+  return before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : null;
 }
 
 interface RevenueBucket {
@@ -40,117 +45,49 @@ export const GET = withVendor(
   { capability: 'orders:read' },
   async (request, { db, vendor }) => {
     try {
-      // Get current date for calculations
-      const now = new Date();
-      const startOfDay = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate()
-      );
-      const startOfWeek = new Date(startOfDay);
-      startOfWeek.setDate(startOfDay.getDate() - startOfDay.getDay());
+      const daysAgo = (days: number) =>
+        new Date(Date.now() - days * 86_400_000);
+      const lastMonth = { gte: daysAgo(30) };
+      const monthBefore = { gte: daysAgo(60), lt: daysAgo(30) };
 
-      // Calculate total revenue
-      const totalRevenue = await db.order.aggregate({
-        _sum: {
-          total: true,
-        },
-        where: {
-          status: {
-            in: [
-              'CONFIRMED',
-              'PREPARING',
-              'READY',
-              'OUT_FOR_DELIVERY',
-              'DELIVERED',
-            ],
+      const takings = async (createdAt?: Prisma.DateTimeFilter) => {
+        const { _sum, _count } = await db.order.aggregate({
+          where: { status: { in: [...REVENUE_STATUSES] }, createdAt },
+          _sum: { total: true },
+          _count: true,
+        });
+        const revenue = Number(_sum.total ?? 0);
+        return { revenue, average: _count > 0 ? revenue / _count : 0 };
+      };
+      const ordersPlaced = (createdAt?: Prisma.DateTimeFilter) =>
+        db.order.count({
+          where: { status: { not: 'CANCELLED' }, createdAt },
+        });
+
+      const [
+        taken,
+        takenLastMonth,
+        takenMonthBefore,
+        placed,
+        placedLastMonth,
+        placedMonthBefore,
+        pendingDeliveries,
+      ] = await Promise.all([
+        takings(),
+        takings(lastMonth),
+        takings(monthBefore),
+        ordersPlaced(),
+        ordersPlaced(lastMonth),
+        ordersPlaced(monthBefore),
+        db.order.count({
+          where: {
+            status: {
+              in: ['CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'],
+            },
+            deliveryType: 'DELIVERY',
           },
-        },
-      });
-
-      // Calculate previous month revenue for comparison
-      const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const endOfPreviousMonth = new Date(now.getFullYear(), now.getMonth(), 0);
-
-      const previousMonthRevenue = await db.order.aggregate({
-        _sum: {
-          total: true,
-        },
-        where: {
-          status: {
-            in: [
-              'CONFIRMED',
-              'PREPARING',
-              'READY',
-              'OUT_FOR_DELIVERY',
-              'DELIVERED',
-            ],
-          },
-          createdAt: {
-            gte: previousMonth,
-            lte: endOfPreviousMonth,
-          },
-        },
-      });
-
-      // Calculate total orders
-      const totalOrders = await db.order.count({
-        where: {
-          status: {
-            not: 'CANCELLED',
-          },
-        },
-      });
-
-      // Calculate previous month orders for comparison
-      const previousMonthOrders = await db.order.count({
-        where: {
-          status: {
-            not: 'CANCELLED',
-          },
-          createdAt: {
-            gte: previousMonth,
-            lte: endOfPreviousMonth,
-          },
-        },
-      });
-
-      // _sum.total is a Prisma Decimal | null — convert to number for arithmetic.
-      const totalRevenueNum = Number(totalRevenue._sum.total ?? 0);
-      const prevRevenueNum = Number(previousMonthRevenue._sum.total ?? 0);
-
-      // Calculate average order value
-      const avgOrderValue = totalOrders > 0 ? totalRevenueNum / totalOrders : 0;
-
-      // Calculate previous month average for comparison
-      const prevMonthAvg =
-        previousMonthOrders > 0 ? prevRevenueNum / previousMonthOrders : 0;
-
-      // Count pending deliveries
-      const pendingDeliveries = await db.order.count({
-        where: {
-          status: {
-            in: ['CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'],
-          },
-          deliveryType: 'DELIVERY',
-        },
-      });
-
-      // Calculate percentage changes
-      const revenueChange =
-        prevRevenueNum > 0
-          ? ((totalRevenueNum - prevRevenueNum) / prevRevenueNum) * 100
-          : 0;
-
-      const ordersChange =
-        previousMonthOrders > 0
-          ? ((totalOrders - previousMonthOrders) / previousMonthOrders) * 100
-          : 0;
-
-      const avgOrderChange =
-        prevMonthAvg > 0
-          ? ((avgOrderValue - prevMonthAvg) / prevMonthAvg) * 100
-          : 0;
+        }),
+      ]);
 
       // Revenue per calendar bucket, for the chart.
       //
@@ -186,111 +123,77 @@ export const GET = withVendor(
         orders: Number(row.orders) || 0,
       }));
 
-      // Get popular dishes (top 5 by order count)
-      const popularDishes = await db.orderItem.groupBy({
+      // The five dishes ordered most, with what they brought in. Only orders
+      // that count as revenue, or a dish could out-earn the restaurant.
+      const popular = await db.orderItem.groupBy({
         by: ['menuItemId'],
         where: {
           // OrderItem has no vendorId of its own, so the scoped client cannot
           // filter it — the scope has to be reached through the parent order.
           order: {
             vendorId: vendor.id,
+            status: { in: [...REVENUE_STATUSES] },
           },
         },
-        _count: {
-          menuItemId: true,
-        },
-        _sum: {
-          quantity: true,
-        },
-        orderBy: {
-          _count: {
-            menuItemId: 'desc',
-          },
-        },
+        _count: { menuItemId: true },
+        _sum: { totalPrice: true },
+        orderBy: { _count: { menuItemId: 'desc' } },
         take: 5,
       });
-
-      // Get menu item details for popular dishes
-      const menuItemIds = popularDishes.map(
-        (dish: { menuItemId: string }) => dish.menuItemId
-      );
-      const menuItems = await db.menuItem.findMany({
-        where: {
-          id: {
-            in: menuItemIds,
-          },
-        },
-        include: {
-          category: true,
-        },
+      const dishes = await db.menuItem.findMany({
+        where: { id: { in: popular.map(dish => dish.menuItemId) } },
+        select: { id: true, name: true, image: true },
       });
 
-      // Combine popular dishes with menu item details
-      const popularDishesWithDetails = popularDishes.map(
-        (dish: {
-          menuItemId: string;
-          _count: { menuItemId: number };
-          _sum: { quantity: number | null };
-        }) => {
-          const menuItem = menuItems.find(
-            (item: { id: string }) => item.id === dish.menuItemId
-          );
-          return {
-            ...menuItem,
-            orderCount: dish._count.menuItemId,
-            totalQuantity: dish._sum.quantity || 0,
-          };
-        }
-      );
-
-      // Get recent orders (last 10)
       const recentOrders = await db.order.findMany({
-        where: {},
         take: 10,
-        orderBy: {
-          createdAt: 'desc',
-        },
-        include: {
-          customer: {
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          total: true,
+          currency: true,
+          customer: { select: { name: true } },
+          items: {
             select: {
               id: true,
-              name: true,
-              email: true,
-            },
-          },
-          items: {
-            include: {
-              menuItem: {
-                select: {
-                  name: true,
-                },
-              },
+              quantity: true,
+              dishName: true,
+              menuItem: { select: { name: true } },
             },
           },
         },
       });
 
-      return Response.json({
+      return sendData<DashboardStats>({
         metrics: {
           totalRevenue: {
-            value: totalRevenueNum,
-            change: Math.round(revenueChange * 100) / 100,
+            value: taken.revenue,
+            change: change(takenLastMonth.revenue, takenMonthBefore.revenue),
           },
           totalOrders: {
-            value: totalOrders,
-            change: Math.round(ordersChange * 100) / 100,
+            value: placed,
+            change: change(placedLastMonth, placedMonthBefore),
           },
           avgOrderValue: {
-            value: Math.round(avgOrderValue * 100) / 100,
-            change: Math.round(avgOrderChange * 100) / 100,
+            value: Math.round(taken.average * 100) / 100,
+            change: change(takenLastMonth.average, takenMonthBefore.average),
           },
-          pendingDeliveries: {
-            value: pendingDeliveries,
-          },
+          pendingDeliveries: { value: pendingDeliveries },
         },
         dailyRevenue,
         range,
-        popularDishes: popularDishesWithDetails,
+        popularDishes: popular.flatMap(({ menuItemId, _count, _sum }) => {
+          const dish = dishes.find(({ id }) => id === menuItemId);
+          return dish
+            ? {
+                ...dish,
+                orderCount: _count.menuItemId,
+                revenue: Number(_sum.totalPrice ?? 0),
+              }
+            : [];
+        }),
         recentOrders,
       });
     } catch (error) {

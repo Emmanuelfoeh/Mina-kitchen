@@ -1,4 +1,4 @@
-import { describeCustomizations } from '../order-customizations';
+import { describeCustomizations, orderedDishName } from '../order-items';
 
 describe('describeCustomizations', () => {
   it('names the question and every answer', () => {
@@ -30,4 +30,18 @@ describe('describeCustomizations', () => {
       expect(describeCustomizations(stored)).toEqual([]);
     }
   );
+});
+
+describe('orderedDishName', () => {
+  const menuItem = { name: 'Party Rice' };
+
+  it('is the name on the order, whatever the menu says now', () => {
+    expect(orderedDishName({ dishName: 'Jollof Rice', menuItem })).toBe(
+      'Jollof Rice'
+    );
+  });
+
+  it('falls back to the menu for a row written before names were kept', () => {
+    expect(orderedDishName({ dishName: null, menuItem })).toBe('Party Rice');
+  });
 });

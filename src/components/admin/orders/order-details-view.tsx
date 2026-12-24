@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useCurrency } from '@/hooks/use-currency';
-import { describeCustomizations } from '@/lib/order-customizations';
+import { describeCustomizations, orderedDishName } from '@/lib/order-items';
 import { useAdminOrder } from '@/hooks/queries/use-admin-queries';
 
 interface OrderDetailsViewProps {
@@ -183,7 +183,7 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
                 <div key={item.id} className="flex gap-4">
                   <Image
                     src={item.menuItem.image || '/placeholder-food.svg'}
-                    alt={item.menuItem.name}
+                    alt={orderedDishName(item)}
                     width={80}
                     height={80}
                     className="h-20 w-20 rounded-lg object-cover"
@@ -192,7 +192,7 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
                     <div className="flex items-start justify-between">
                       <div>
                         <h4 className="font-medium text-gray-900">
-                          {item.menuItem.name}
+                          {orderedDishName(item)}
                         </h4>
                         <p className="mb-2 text-sm text-gray-500">
                           {item.menuItem.category.name}

@@ -84,8 +84,9 @@ This list judges the code against your stated goal: an open platform where any r
 | ISS-50 | Low      | Hardcoded dollar signs remain                                           | CONFIRMED (code) |
 | ISS-51 | Low      | The seed script cannot be run twice                                     | CONFIRMED (run)  |
 | ISS-52 | Low      | An old database file and stale guides are in the repository             | CONFIRMED (code) |
+| ISS-56 | Low      | The order list is wider than a laptop screen                            | CONFIRMED (run)  |
 
-Totals: 10 Blocker, 17 High, 23 Medium, 5 Low. ISS-53 to ISS-55 were added during the final check, so their numbers are out of order.
+Totals: 10 Blocker, 17 High, 23 Medium, 6 Low. ISS-53 to ISS-55 were added during the final check and ISS-56 during T-13, so their numbers are out of order.
 
 ---
 
@@ -517,6 +518,13 @@ Totals: 10 Blocker, 17 High, 23 Medium, 5 Low. ISS-53 to ISS-55 were added durin
 - **Status:** CONFIRMED (code): `src/components/checkout/order-summary.tsx:294,343`, `src/components/admin/orders/order-details-view.tsx:283`, `src/lib/screen-reader.ts:109-123`.
 - **Impact:** a naira price is shown in dollars on the button that places the order.
 - **Fix:** use the shared currency formatter. Do it with ISS-04.
+
+### ISS-56 The order list is wider than a laptop screen
+
+- **Status:** CONFIRMED (run), found during T-13. At 1280 pixels wide the last column and the export button are cut off, and one status reads "OUT FOR_DELIVERY".
+- **Evidence:** `src/components/admin/orders/orders-table.tsx`.
+- **Impact:** the owner has to scroll sideways to reach the actions of an order.
+- **Fix:** let the table scroll inside its card, and use `ORDER_STATUS_LABELS`.
 
 ### ISS-51 The seed script cannot be run twice
 

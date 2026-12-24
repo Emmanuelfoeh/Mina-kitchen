@@ -359,6 +359,7 @@ State and server-cache are split:
 - **Zustand** stores in `src/stores/` hold UI/client state: `cart-store.ts` (persisted, with server sync), `user-store.ts`, `admin-store.ts`, `subscription-store.ts`.
 - **Name the contents, not the envelope**: `apiGet<Order>`, never `apiGet<APIResponse<Order>>`. The client already returns `response.data`, and a second `.data` told customers that saved orders had failed. Routes answer with `sendData<Order>(order)` from `src/lib/api-response.ts`, which checks the record against the same type the hook reads.
 - **Enums come from Prisma** (`OrderStatus`, `DeliveryType`), uppercase. `OrderItem.customizations` is JSON text: read it with `describeCustomizations()`.
+- **An order is a record, not a set of links.** `Order.deliveryAddress` is the order's own copy (`OrderAddress`); `savedAddress` is the address-book entry, which the customer may edit or delete, so never show it. Dish names come from `orderedDishName(item)` in `src/lib/order-items.ts`, never `item.menuItem.name`.
 - **A checkout sends one `checkoutKey` with every attempt**, unique per customer, so a retry returns the first order (`alreadyPlaced`) instead of making another.
 - **A guest cart is merged once, at sign-in.** `cart-storage-guest` in localStorage is the signal: `loadServerCart()` takes it, sends it and leaves no copy. On every other load the server's cart is used as it is.
 - The cart is the trickiest piece: `cart-store` persists to localStorage and syncs to the server for authenticated users (`use-cart-sync.ts`, `/api/cart`).

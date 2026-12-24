@@ -297,6 +297,19 @@ async function placeOrderFor(
       status: 'PENDING' as const,
       deliveryType: validatedData.deliveryType,
       deliveryAddressId: validatedData.deliveryAddressId || null,
+      // A copy, like the currency above: the customer may edit or delete the
+      // saved address while this order is on its way.
+      ...(deliveryAddress && {
+        deliveryAddress: {
+          create: {
+            street: deliveryAddress.street,
+            unit: deliveryAddress.unit,
+            city: deliveryAddress.city,
+            province: deliveryAddress.province,
+            postalCode: deliveryAddress.postalCode,
+          },
+        },
+      }),
       scheduledFor,
       estimatedDelivery: scheduledFor
         ? new Date(scheduledFor.getTime() + 45 * 60000)
@@ -308,6 +321,7 @@ async function placeOrderFor(
       specialInstructions: validatedData.specialInstructions,
       items: {
         create: lines.map((line, index) => ({
+          dishName: line.name,
           quantity: line.quantity,
           unitPrice: fromCents(line.unitPriceCents),
           totalPrice: fromCents(line.totalPriceCents),

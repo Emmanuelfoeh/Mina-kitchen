@@ -1,7 +1,13 @@
 import { db } from '@/lib/db';
 import { disconnect, resetDatabase, seedFixtures } from '@/test/db';
 
-import { RIVAL_ONLY_SLUG, SEEDED_ORDER, SHARED_SLUG, STORES } from './stores';
+import {
+  ORDERED,
+  RIVAL_ONLY_SLUG,
+  SEEDED_ORDER,
+  SHARED_SLUG,
+  STORES,
+} from './stores';
 
 /**
  * The Jest fixtures, plus a menu for the second restaurant and an order for the
@@ -11,14 +17,25 @@ import { RIVAL_ONLY_SLUG, SEEDED_ORDER, SHARED_SLUG, STORES } from './stores';
  */
 export default async function globalSetup(): Promise<void> {
   await resetDatabase();
-  const { vendor, customer, plantain, otherVendor } = await seedFixtures();
+  const { vendor, customer, plantain, otherVendor, address } =
+    await seedFixtures();
 
+  // Placed before the dish was renamed and the saved address was edited.
   await db.order.create({
     data: {
       orderNumber: SEEDED_ORDER,
       vendorId: vendor.id,
       customerId: customer.id,
-      deliveryType: 'PICKUP',
+      deliveryType: 'DELIVERY',
+      deliveryAddressId: address.id,
+      deliveryAddress: {
+        create: {
+          street: ORDERED.street,
+          city: 'Toronto',
+          province: 'ON',
+          postalCode: 'M5V3A8',
+        },
+      },
       subtotal: 6.5,
       tax: 0,
       deliveryFee: 0,
@@ -26,6 +43,7 @@ export default async function globalSetup(): Promise<void> {
       items: {
         create: {
           menuItemId: plantain.id,
+          dishName: ORDERED.dish,
           quantity: 1,
           unitPrice: 6.5,
           totalPrice: 6.5,
@@ -65,6 +83,55 @@ export default async function globalSetup(): Promise<void> {
       categoryId: category.id,
     })),
   });
+
+  // An owner and three orders that no test changes, for counting.
+  const { passwordHash } = await db.user.findUniqueOrThrow({
+    where: { id: customer.id },
+  });
+  const rivalUser = (email: string, role: 'VENDOR_OWNER' | 'CUSTOMER') =>
+    db.user.create({
+      data: {
+        email,
+        name: email,
+        role,
+        passwordHash,
+        vendorId: otherVendor.id,
+        emailVerifiedAt: new Date(),
+      },
+    });
+  await rivalUser('owner@rival.example.com', 'VENDOR_OWNER');
+  const diner = await rivalUser('diner@rival.example.com', 'CUSTOMER');
+  const special = await db.menuItem.findFirstOrThrow({
+    where: { vendorId: otherVendor.id, slug: RIVAL_ONLY_SLUG },
+  });
+  for (const [index, status] of (
+    ['PENDING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const
+  ).entries()) {
+    await db.order.create({
+      data: {
+        orderNumber: `RIVAL-${index + 1}`,
+        vendorId: otherVendor.id,
+        customerId: diner.id,
+        status,
+        currency: 'NGN',
+        deliveryType: 'DELIVERY',
+        subtotal: 6000,
+        tax: 0,
+        deliveryFee: 0,
+        total: 6000,
+        items: {
+          create: {
+            menuItemId: special.id,
+            dishName: special.name,
+            quantity: 1,
+            unitPrice: 6000,
+            totalPrice: 6000,
+            customizations: '[]',
+          },
+        },
+      },
+    });
+  }
 
   await disconnect();
 }

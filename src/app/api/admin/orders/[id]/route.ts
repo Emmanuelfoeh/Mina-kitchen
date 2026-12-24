@@ -214,7 +214,7 @@ export const PATCH = withVendor(
             customerName: updatedOrder.customer.name,
             status: updatedOrder.status,
             estimatedDelivery: updatedOrder.estimatedDelivery || undefined,
-            deliveryAddress: updatedOrder.deliveryAddress || undefined,
+            deliveryType: updatedOrder.deliveryType,
           });
         } catch (notificationError) {
           console.error(

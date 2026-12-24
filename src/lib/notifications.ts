@@ -1,4 +1,8 @@
+import type { DeliveryType } from '@prisma/client';
+
 import { db } from '@/lib/db';
+import { describeCustomizations, orderedDishName } from '@/lib/order-items';
+import type { OrderAddress } from '@/types';
 import { Resend } from 'resend';
 import { logger } from '@/lib/logger';
 
@@ -15,7 +19,7 @@ export interface NotificationData {
   customerName: string;
   status: string;
   estimatedDelivery?: Date;
-  deliveryAddress?: Record<string, unknown>;
+  deliveryType: DeliveryType;
 }
 
 /** Minimal shape of an order needed to render confirmation email content. */
@@ -26,7 +30,13 @@ interface ConfirmationEmailOrder {
   total: { toFixed: (digits: number) => string };
   scheduledFor?: Date | string | null;
   customer: { name: string };
-  items: Array<{ quantity: number; menuItem: { name: string } }>;
+  deliveryAddress: OrderAddress | null;
+  items: Array<{
+    quantity: number;
+    dishName: string | null;
+    customizations: string;
+    menuItem: { name: string };
+  }>;
 }
 
 /** Escape a value before it is interpolated into an HTML email body. */
@@ -326,9 +336,10 @@ export class NotificationService {
         subject: `Order Ready - ${data.orderNumber}`,
         title: 'Your Order is Ready! ✅',
         message: 'Your delicious African cuisine is ready and waiting for you!',
-        nextStep: data.deliveryAddress
-          ? 'Our delivery driver will be with you shortly.'
-          : 'You can now come pick up your order.',
+        nextStep:
+          data.deliveryType === 'DELIVERY'
+            ? 'Our delivery driver will be with you shortly.'
+            : 'You can now come pick up your order.',
       },
       OUT_FOR_DELIVERY: {
         subject: `Order Out for Delivery - ${data.orderNumber}`,
@@ -512,8 +523,24 @@ export class NotificationService {
     order: ConfirmationEmailOrder
   ) {
     const itemsList = order.items
-      .map(item => `${item.quantity}x ${item.menuItem.name}`)
+      .map(item => {
+        const choices = describeCustomizations(item.customizations).join('; ');
+        const dish = `${item.quantity}x ${orderedDishName(item)}`;
+        return choices ? `${dish} (${choices})` : dish;
+      })
       .join(', ');
+    const address = order.deliveryAddress;
+    const deliverTo = address
+      ? [
+          address.street,
+          address.unit && `Unit ${address.unit}`,
+          address.city,
+          address.province,
+          address.postalCode,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : '';
 
     const html = `
       <!DOCTYPE html>
@@ -548,6 +575,7 @@ export class NotificationService {
                 <p><strong>Order Number:</strong> ${escapeHtml(order.orderNumber)}</p>
                 <p><strong>Items:</strong> ${escapeHtml(itemsList)}</p>
                 <p><strong>Order Type:</strong> ${order.deliveryType}</p>
+                ${deliverTo ? `<p><strong>Deliver to:</strong> ${escapeHtml(deliverTo)}</p>` : ''}
                 ${order.scheduledFor ? `<p><strong>Scheduled For:</strong> ${new Date(order.scheduledFor).toLocaleString()}</p>` : ''}
                 <p class="total"><strong>Total: $${order.total.toFixed(2)}</strong></p>
               </div>
@@ -557,7 +585,7 @@ export class NotificationService {
                 <li>We'll confirm your order within 10 minutes</li>
                 <li>Our chefs will start preparing your food</li>
                 <li>You'll receive updates via email as your order progresses</li>
-                ${order.deliveryType === 'DELIVERY' ? "<li>We'll deliver to your specified address</li>" : "<li>We'll notify you when it's ready for pickup</li>"}
+                ${order.deliveryType === 'DELIVERY' ? "<li>We'll deliver to the address above</li>" : "<li>We'll notify you when it's ready for pickup</li>"}
               </ul>
               
               <p>Thank you for choosing Mina’s Kitchen for your authentic African cuisine experience!</p>
@@ -575,7 +603,7 @@ export class NotificationService {
     return {
       subject: `Order Confirmation - ${order.orderNumber}`,
       html,
-      text: `Order Confirmation - ${order.orderNumber}\n\nHello ${order.customer.name}!\n\nWe've received your order: ${itemsList}\n\nOrder Number: ${order.orderNumber}\nTotal: $${order.total.toFixed(2)}\n\nThank you for choosing Mina’s Kitchen!`,
+      text: `Order Confirmation - ${order.orderNumber}\n\nHello ${order.customer.name}!\n\nWe've received your order: ${itemsList}\n\nOrder Number: ${order.orderNumber}${deliverTo ? `\nDeliver to: ${deliverTo}` : ''}\nTotal: $${order.total.toFixed(2)}\n\nThank you for choosing Mina’s Kitchen!`,
     };
   }
 }

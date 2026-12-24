@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { SEEDED_ORDER, SHARED_SLUG, STORES } from './stores';
+import { ORDERED, SEEDED_ORDER, SHARED_SLUG, STORES } from './stores';
 
 const { url } = STORES.default;
 
@@ -94,7 +94,10 @@ test('a guest signs in, orders a delivery and sees it confirmed', async ({
     .getByText(`Order ${orderNumber}`)
     .locator('xpath=../../..');
   await expect(order).toBeVisible();
-  await expect(page.getByText('Delivery', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Delivery', { exact: true }).first()
+  ).toBeVisible();
+  await expect(page.getByText('Pickup', { exact: true })).toHaveCount(0);
 });
 
 test('a retry after a lost answer does not order twice', async ({ page }) => {
@@ -165,6 +168,9 @@ test('the restaurant moves an order and sees that it worked', async ({
     .getByRole('button', { name: `Actions for ${SEEDED_ORDER}` })
     .click();
   await page.getByRole('menuitem', { name: 'View Details' }).click();
+  // The order's own copies, not today's menu and address book.
+  await expect(page.getByText(ORDERED.dish)).toBeVisible();
+  await expect(page.getByText(ORDERED.street)).toBeVisible();
   await page.getByRole('button', { name: 'Update Status' }).click();
 
   const dialog = page.getByRole('dialog');

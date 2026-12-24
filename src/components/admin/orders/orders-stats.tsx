@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  ShoppingBag,
-  Clock,
-  CheckCircle,
-  Truck,
-  TrendingUp,
-  TrendingDown,
-} from 'lucide-react';
+import { ShoppingBag, Clock, CheckCircle, Truck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useAdminOrderStats } from '@/hooks/queries/use-admin-queries';
@@ -45,43 +38,33 @@ export function OrdersStats() {
   const statCards = [
     {
       title: 'Total Orders',
-      value: (stats?.total ?? 0).toLocaleString(),
+      value: stats.totalOrders,
       icon: ShoppingBag,
-      description: `${stats?.todayOrders ?? 0} orders today`,
-      trend: (stats?.todayOrders ?? 0) > 0 ? 'up' : 'neutral',
+      description: `${stats.todayOrders} placed today`,
       color: 'text-blue-600',
       bgColor: 'bg-blue-50',
     },
     {
       title: 'Pending Orders',
-      value: (stats?.pending ?? 0).toLocaleString(),
+      value: stats.pendingOrders,
       icon: Clock,
       description: 'Awaiting confirmation',
-      trend: 'neutral',
       color: 'text-yellow-600',
       bgColor: 'bg-yellow-50',
     },
     {
       title: 'Out for Delivery',
-      value: (stats?.outForDelivery ?? 0).toLocaleString(),
+      value: stats.outForDelivery,
       icon: Truck,
       description: 'Currently delivering',
-      trend: 'neutral',
       color: 'text-orange-600',
       bgColor: 'bg-orange-50',
     },
     {
       title: 'Completed Today',
-      value: (stats?.delivered ?? 0).toLocaleString(),
+      value: stats.completedOrders,
       icon: CheckCircle,
-      description: `${(((stats?.delivered ?? 0) / Math.max(stats?.total ?? 1, 1)) * 100).toFixed(1)}% completion rate`,
-      trend:
-        ((stats?.delivered ?? 0) / Math.max(stats?.total ?? 1, 1)) * 100 > 80
-          ? 'up'
-          : ((stats?.delivered ?? 0) / Math.max(stats?.total ?? 1, 1)) * 100 >
-              60
-            ? 'neutral'
-            : 'down',
+      description: `of ${stats.todayOrders} placed today`,
       color: 'text-green-600',
       bgColor: 'bg-green-50',
     },
@@ -91,12 +74,6 @@ export function OrdersStats() {
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
       {statCards.map((stat, index) => {
         const Icon = stat.icon;
-        const TrendIcon =
-          stat.trend === 'up'
-            ? TrendingUp
-            : stat.trend === 'down'
-              ? TrendingDown
-              : null;
 
         return (
           <Card key={index}>
@@ -110,19 +87,9 @@ export function OrdersStats() {
             </CardHeader>
             <CardContent>
               <div className="mb-1 text-2xl font-bold text-gray-900">
-                {stat.value}
+                {stat.value.toLocaleString()}
               </div>
-              <div className="flex items-center gap-1 text-xs text-gray-500">
-                {TrendIcon && (
-                  <TrendIcon
-                    className={cn(
-                      'h-3 w-3',
-                      stat.trend === 'up' ? 'text-green-500' : 'text-red-500'
-                    )}
-                  />
-                )}
-                <span>{stat.description}</span>
-              </div>
+              <p className="text-xs text-gray-500">{stat.description}</p>
             </CardContent>
           </Card>
         );

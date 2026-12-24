@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from 'react';
 
-import {
-  useAdminDashboardStats,
-  type DashboardRange,
-} from '@/hooks/queries/use-admin-queries';
+import { useAdminDashboardStats } from '@/hooks/queries/use-admin-queries';
 import { cn } from '@/lib/utils';
+import type { DashboardRange } from '@/types';
 
 /**
  * Revenue over time.

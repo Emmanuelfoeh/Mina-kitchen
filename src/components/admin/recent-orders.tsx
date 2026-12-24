@@ -1,10 +1,12 @@
 'use client';
 
-import Image from 'next/image';
-import { MoreVertical, ChevronDown, Filter } from 'lucide-react';
+import Link from 'next/link';
+
+import { vendorInitials } from '@/components/admin/admin-identity';
 import { cn } from '@/lib/utils';
 import { useAdminDashboardStats } from '@/hooks/queries/use-admin-queries';
-import type { OrderItem } from '@/types';
+import { orderedDishName } from '@/lib/order-items';
+import { ORDER_STATUS_LABELS } from '@/lib/order-status';
 import { useCurrency } from '@/hooks/use-currency';
 
 const statusColors: Record<string, string> = {
@@ -22,21 +24,8 @@ export function RecentOrders() {
   const { data, isLoading: loading } = useAdminDashboardStats();
   const orders = data?.recentOrders || [];
 
-  const formatOrderItems = (items: OrderItem[]) => {
-    return items
-      .map(item => `${item.quantity}x ${item.menuItem?.name || 'Item'}`)
-      .join(', ');
-  };
-
-  const getCustomerImage = (email: string) => {
-    // Generate a consistent avatar based on email
-    const hash = email.split('').reduce((a, b) => {
-      a = (a << 5) - a + (b.codePointAt(0) || 0);
-      return a & a;
-    }, 0);
-    const imageId = Math.abs(hash) % 1000;
-    return `https://images.unsplash.com/photo-${1500000000000 + imageId}?ixlib=rb-4.0.3&auto=format&fit=crop&w=100&q=80`;
-  };
+  const formatOrderItems = (items: (typeof orders)[number]['items']) =>
+    items.map(item => `${item.quantity}x ${orderedDishName(item)}`).join(', ');
 
   if (loading) {
     return (
@@ -68,11 +57,12 @@ export function RecentOrders() {
     <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-gray-100 p-6">
         <h3 className="text-lg font-bold text-gray-900">Recent Orders</h3>
-        <button className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50">
-          <Filter className="h-3.5 w-3.5" />
-          All Status
-          <ChevronDown className="h-3.5 w-3.5" />
-        </button>
+        <Link
+          href="/admin/orders"
+          className="text-primary text-sm font-semibold hover:underline"
+        >
+          View all
+        </Link>
       </div>
 
       <div className="overflow-x-auto">
@@ -99,19 +89,14 @@ export function RecentOrders() {
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <Image
-                        src={
-                          order.customer?.email
-                            ? getCustomerImage(order.customer.email)
-                            : '/placeholder-avatar.png'
-                        }
-                        alt={order.customer?.name || 'Customer'}
-                        width={32}
-                        height={32}
-                        className="h-8 w-8 rounded-full object-cover"
-                      />
+                      <span
+                        aria-hidden="true"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-600"
+                      >
+                        {vendorInitials(order.customer.name)}
+                      </span>
                       <span className="text-sm font-medium text-gray-700">
-                        {order.customer?.name || 'Guest'}
+                        {order.customer.name}
                       </span>
                     </div>
                   </td>
@@ -119,7 +104,7 @@ export function RecentOrders() {
                     {formatOrderItems(order.items)}
                   </td>
                   <td className="px-6 py-4 text-sm font-bold text-gray-900">
-                    {formatIn(Number(order.total), order.currency)}
+                    {formatIn(order.total, order.currency)}
                   </td>
                   <td className="px-6 py-4">
                     <span
@@ -129,13 +114,17 @@ export function RecentOrders() {
                           'bg-gray-100 text-gray-700'
                       )}
                     >
-                      {order.status.replace('_', ' ')}
+                      {ORDER_STATUS_LABELS[order.status]}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <button className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600">
-                      <MoreVertical className="h-4 w-4" />
-                    </button>
+                    <Link
+                      href={`/admin/orders/${order.id}`}
+                      aria-label={`View order ${order.orderNumber}`}
+                      className="text-primary text-sm font-semibold hover:underline"
+                    >
+                      View
+                    </Link>
                   </td>
                 </tr>
               ))

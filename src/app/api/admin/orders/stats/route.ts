@@ -1,5 +1,8 @@
-import { withVendor } from '@/lib/request-context';
 import { NextResponse } from 'next/server';
+
+import { sendData } from '@/lib/api-response';
+import { withVendor } from '@/lib/request-context';
+import type { OrderStats } from '@/types';
 
 export const GET = withVendor(
   { capability: 'orders:read' },
@@ -7,71 +10,33 @@ export const GET = withVendor(
     try {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(today.getDate() + 1);
+      const placedToday = { createdAt: { gte: today } };
 
-      // Get order counts by status
       const [
         totalOrders,
         pendingOrders,
-        completedOrders,
         outForDelivery,
         todayOrders,
-        todayRevenue,
+        completedOrders,
       ] = await Promise.all([
-        db.order.count({ where: {} }),
+        db.order.count(),
         db.order.count({ where: { status: 'PENDING' } }),
-        db.order.count({
-          where: {
-            status: 'DELIVERED',
-            createdAt: { gte: today, lt: tomorrow },
-          },
-        }),
         db.order.count({ where: { status: 'OUT_FOR_DELIVERY' } }),
-        db.order.count({
-          where: { createdAt: { gte: today, lt: tomorrow } },
-        }),
-        db.order.aggregate({
-          where: {
-            createdAt: { gte: today, lt: tomorrow },
-            status: { not: 'CANCELLED' },
-          },
-          _sum: { total: true },
-        }),
+        db.order.count({ where: placedToday }),
+        db.order.count({ where: { ...placedToday, status: 'DELIVERED' } }),
       ]);
 
-      // Calculate completion rate
-      const totalTodayOrders = todayOrders || 1; // Avoid division by zero
-      const completionRate = (completedOrders / totalTodayOrders) * 100;
-
-      // Calculate average order value
-      const avgOrderResult = await db.order.aggregate({
-        where: { status: { not: 'CANCELLED' } },
-        _avg: { total: true },
-      });
-
-      const stats = {
+      return sendData<OrderStats>({
         totalOrders,
         pendingOrders,
-        completedOrders,
         outForDelivery,
         todayOrders,
-        todayRevenue: todayRevenue._sum.total || 0,
-        avgOrderValue: avgOrderResult._avg.total || 0,
-        completionRate: Math.round(completionRate * 10) / 10, // Round to 1 decimal
-      };
-
-      return NextResponse.json({
-        success: true,
-        data: stats,
+        completedOrders,
       });
     } catch (error) {
       console.error('Order stats fetch error:', error);
       return NextResponse.json(
-        {
-          success: false,
-          error: 'Failed to fetch order statistics',
-        },
+        { success: false, error: 'Failed to fetch order statistics' },
         { status: 500 }
       );
     }

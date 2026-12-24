@@ -74,7 +74,9 @@ export function DashboardMetrics() {
     },
     {
       title: 'Pending Delivery',
-      value: `${metrics.pendingDeliveries.value} Orders`,
+      value: `${metrics.pendingDeliveries.value} ${
+        metrics.pendingDeliveries.value === 1 ? 'order' : 'orders'
+      }`,
       change: metrics.pendingDeliveries.value,
       icon: Truck,
       color: 'bg-orange-50 text-orange-500',
@@ -86,7 +88,7 @@ export function DashboardMetrics() {
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
       {metricItems.map((metric, index) => {
         const Icon = metric.icon;
-        const isPositive = metric.change >= 0;
+        const isPositive = (metric.change ?? 0) >= 0;
         const trendColor = metric.isAction
           ? 'bg-red-100 text-red-700'
           : isPositive
@@ -102,23 +104,30 @@ export function DashboardMetrics() {
               <div className={cn('rounded-xl p-3', metric.color)}>
                 <Icon className="h-6 w-6" />
               </div>
-              <div
-                className={cn(
-                  'flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold',
-                  trendColor
-                )}
-              >
-                {metric.isAction ? (
-                  <div className="h-2 w-2 rounded-full bg-red-500" />
-                ) : isPositive ? (
-                  <ArrowUpRight className="h-3 w-3" />
-                ) : (
-                  <ArrowDownRight className="h-3 w-3" />
-                )}
-                {metric.isAction
-                  ? metric.change
-                  : `${isPositive ? '+' : ''}${metric.change.toFixed(1)}%`}
-              </div>
+              {metric.change !== null && (
+                <div
+                  title={
+                    metric.isAction
+                      ? undefined
+                      : 'The last 30 days against the 30 before'
+                  }
+                  className={cn(
+                    'flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold',
+                    trendColor
+                  )}
+                >
+                  {metric.isAction ? (
+                    <div className="h-2 w-2 rounded-full bg-red-500" />
+                  ) : isPositive ? (
+                    <ArrowUpRight className="h-3 w-3" />
+                  ) : (
+                    <ArrowDownRight className="h-3 w-3" />
+                  )}
+                  {metric.isAction
+                    ? metric.change
+                    : `${isPositive ? '+' : ''}${metric.change.toFixed(1)}%`}
+                </div>
+              )}
             </div>
 
             <div>

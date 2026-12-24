@@ -121,7 +121,6 @@ export const PATCH = withVendor(
         where: { id: { in: orderIds } },
         include: {
           customer: { select: { name: true, email: true } },
-          deliveryAddress: true,
         },
       });
 
@@ -159,7 +158,7 @@ export const PATCH = withVendor(
                 customerName: order.customer.name,
                 status,
                 estimatedDelivery: order.estimatedDelivery || undefined,
-                deliveryAddress: order.deliveryAddress || undefined,
+                deliveryType: order.deliveryType,
               })
             )
           );

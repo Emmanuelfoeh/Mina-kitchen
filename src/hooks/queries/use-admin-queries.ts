@@ -3,14 +3,14 @@ import { apiGet } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import type {
   AdminOrder,
+  DashboardRange,
+  DashboardStats,
   MenuItem,
   Order,
+  OrderStats,
   OrderTimelineEvent,
   Package,
 } from '@/types';
-
-/** The timeframes the dashboard offers. */
-export type DashboardRange = 'week' | 'month' | 'year';
 
 /**
  * Admin Dashboard Stats Hook
@@ -23,28 +23,10 @@ export function useAdminDashboardStats(range: DashboardRange = 'week') {
   return useQuery({
     queryKey: queryKeys.admin.dashboard.stats(range),
     queryFn: async ({ signal }) => {
-      const data = await apiGet<{
-        metrics: {
-          totalRevenue: { value: number; change: number };
-          totalOrders: { value: number; change: number };
-          avgOrderValue: { value: number; change: number };
-          pendingDeliveries: { value: number };
-        };
-        recentOrders: Order[];
-        popularDishes: Array<{
-          id: string;
-          name: string;
-          image: string;
-          orderCount: number;
-          revenue: number;
-        }>;
-        dailyRevenue: Array<{
-          date: string;
-          revenue: number;
-          orders: number;
-        }>;
-      }>(`/api/admin/dashboard/stats?range=${range}`, { signal });
-      return data;
+      return apiGet<DashboardStats>(
+        `/api/admin/dashboard/stats?range=${range}`,
+        { signal }
+      );
     },
     staleTime: 2 * 60 * 1000, // 2 minutes - dashboard data should be relatively fresh
     refetchInterval: 60 * 1000, // Auto-refetch every minute when tab is active
@@ -113,19 +95,7 @@ export function useAdminOrderStats() {
   return useQuery({
     queryKey: queryKeys.admin.orders.stats(),
     queryFn: async ({ signal }) => {
-      const data = await apiGet<{
-        total: number;
-        pending: number;
-        confirmed: number;
-        preparing: number;
-        ready: number;
-        outForDelivery: number;
-        delivered: number;
-        cancelled: number;
-        todayOrders: number;
-        todayRevenue: number;
-      }>('/api/admin/orders/stats', { signal });
-      return data;
+      return apiGet<OrderStats>('/api/admin/orders/stats', { signal });
     },
     staleTime: 2 * 60 * 1000, // 2 minutes
     refetchInterval: 60 * 1000, // Auto-refetch every minute

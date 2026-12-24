@@ -17,7 +17,10 @@ import {
 } from '@/test/db';
 import { makeRequest, signTestToken, readJson } from '@/test/request';
 
+import type { DashboardStats, OrderStats } from '@/types';
+
 import { GET as stats } from '@/app/api/admin/dashboard/stats/route';
+import { GET as orderStats } from '@/app/api/admin/orders/stats/route';
 
 /**
  * The dashboard's revenue series.
@@ -50,6 +53,7 @@ async function placeOrder(opts: {
   total: number;
   createdAt: Date;
   status?: 'DELIVERED' | 'PENDING' | 'CANCELLED';
+  dishId?: string;
 }) {
   sequence += 1;
 
@@ -65,6 +69,17 @@ async function placeOrder(opts: {
       createdAt: opts.createdAt,
       vendorId: opts.vendorId,
       customerId: opts.customerId,
+      ...(opts.dishId && {
+        items: {
+          create: {
+            menuItemId: opts.dishId,
+            quantity: 1,
+            unitPrice: opts.total,
+            totalPrice: opts.total,
+            customizations: '[]',
+          },
+        },
+      }),
     },
   });
 }
@@ -74,13 +89,12 @@ async function fetchStats(range?: string) {
     ? `/api/admin/dashboard/stats?range=${range}`
     : '/api/admin/dashboard/stats';
 
-  const { status, body } = await readJson<{
-    dailyRevenue: Array<{ date: string; revenue: number; orders: number }>;
-    range: string;
-  }>(await stats(makeRequest(url, { token }), undefined));
+  const { status, body } = await readJson<{ data: DashboardStats }>(
+    await stats(makeRequest(url, { token }), undefined)
+  );
 
   expect(status).toBe(200);
-  return body;
+  return body.data;
 }
 
 beforeAll(async () => {
@@ -253,5 +267,131 @@ describe('dashboard revenue series', () => {
   it('returns nothing at all when there is no revenue', async () => {
     const data = await fetchStats('week');
     expect(data.dailyRevenue).toEqual([]);
+  });
+});
+
+/** Place orders for the first restaurant, each worth its total. */
+async function placeOrders(
+  ...orders: Array<
+    Pick<Parameters<typeof placeOrder>[0], 'total' | 'status' | 'dishId'> & {
+      daysAgo: number;
+    }
+  >
+) {
+  for (const { daysAgo, ...order } of orders) {
+    await placeOrder({
+      ...order,
+      createdAt: new Date(Date.now() - daysAgo * DAY),
+      vendorId: fixtures.vendor.id,
+      customerId: fixtures.customer.id,
+    });
+  }
+}
+
+describe('dashboard cards', () => {
+  beforeEach(async () => {
+    await db.order.deleteMany({});
+  });
+
+  // The badge set the all-time total against one month, so it only ever rose.
+  it('compares the last 30 days with the 30 before', async () => {
+    await placeOrders(
+      { total: 1000, daysAgo: 200 },
+      { total: 100, daysAgo: 45 },
+      { total: 100, daysAgo: 40 },
+      { total: 150, daysAgo: 5 }
+    );
+
+    const { metrics } = await fetchStats();
+
+    expect(metrics.totalRevenue).toEqual({ value: 1350, change: -25 });
+    expect(metrics.totalOrders).toEqual({ value: 4, change: -50 });
+    expect(metrics.avgOrderValue).toEqual({ value: 337.5, change: 50 });
+  });
+
+  it('claims no change when there is nothing to compare with', async () => {
+    await placeOrders({ total: 20, daysAgo: 1 });
+
+    const { metrics } = await fetchStats();
+
+    expect(metrics.totalRevenue).toEqual({ value: 20, change: null });
+    expect(metrics.totalOrders.change).toBeNull();
+    expect(metrics.avgOrderValue.change).toBeNull();
+  });
+
+  // An unconfirmed order adds no revenue, so it cannot lower the average.
+  it('averages over the orders the revenue came from', async () => {
+    await placeOrders(
+      { total: 30, daysAgo: 1 },
+      { total: 50, daysAgo: 1, status: 'PENDING' }
+    );
+
+    const { metrics } = await fetchStats();
+
+    expect(metrics.totalOrders.value).toBe(2);
+    expect(metrics.avgOrderValue.value).toBe(30);
+  });
+
+  // The card read a revenue the server never sent.
+  it('says what each popular dish brought in', async () => {
+    const { jollof, plantain } = fixtures;
+    await placeOrders(
+      { total: 18, daysAgo: 1, dishId: jollof.id },
+      { total: 19.5, daysAgo: 2, dishId: jollof.id },
+      { total: 6.5, daysAgo: 1, dishId: plantain.id },
+      { total: 500, daysAgo: 1, dishId: plantain.id, status: 'CANCELLED' }
+    );
+
+    const { popularDishes } = await fetchStats();
+
+    expect(popularDishes).toEqual([
+      {
+        id: jollof.id,
+        name: 'Smokey Jollof Rice',
+        image: '/x.png',
+        orderCount: 2,
+        revenue: 37.5,
+      },
+      expect.objectContaining({ orderCount: 1, revenue: 6.5 }),
+    ]);
+  });
+});
+
+describe('order cards', () => {
+  it('counts this restaurant’s orders under the names the cards read', async () => {
+    await db.order.deleteMany({});
+    await placeOrders(
+      { total: 10, daysAgo: 3 },
+      { total: 10, daysAgo: 0, status: 'PENDING' },
+      { total: 10, daysAgo: 0 }
+    );
+    await placeOrder({
+      vendorId: fixtures.otherVendor.id,
+      customerId: fixtures.otherCustomer.id,
+      total: 10,
+      createdAt: new Date(),
+    });
+
+    const { status, body } = await readJson<{
+      success: boolean;
+      data: OrderStats;
+    }>(
+      await orderStats(
+        makeRequest('/api/admin/orders/stats', { token }),
+        undefined
+      )
+    );
+
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      success: true,
+      data: {
+        totalOrders: 3,
+        pendingOrders: 1,
+        outForDelivery: 0,
+        todayOrders: 2,
+        completedOrders: 1,
+      },
+    });
   });
 });

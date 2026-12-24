@@ -37,6 +37,18 @@ async function getDefaultCustomizations(
   return customizations;
 }
 
+/** One choice on an ordered dish, in the shape checkout stores. */
+function chose(customizationName: string, optionName: string): string {
+  return JSON.stringify([
+    {
+      customizationId: '',
+      customizationName,
+      optionIds: [],
+      optionNames: [optionName],
+    },
+  ]);
+}
+
 async function main() {
   const refusal = seedRefusal(process.env);
   if (refusal) {
@@ -689,6 +701,10 @@ async function main() {
     },
   });
 
+  // An order keeps its own copy of the address and the dish names.
+  const { street, unit, city, province, postalCode } = customerAddress;
+  const orderAddress = { street, unit, city, province, postalCode };
+
   // Create sample orders
   const order1 = await db.order.create({
     data: {
@@ -705,37 +721,35 @@ async function main() {
       paymentStatus: 'COMPLETED',
       specialInstructions: 'Please ring the doorbell twice',
       deliveryAddressId: customerAddress.id,
+      deliveryAddress: { create: orderAddress },
       scheduledFor: new Date(Date.now() + 2 * 60 * 60 * 1000), // 2 hours from now
       estimatedDelivery: new Date(Date.now() + 3 * 60 * 60 * 1000), // 3 hours from now
       items: {
         create: [
           {
             menuItemId: jollofRice.id,
+            dishName: jollofRice.name,
             quantity: 2,
             unitPrice: 15.0,
             totalPrice: 30.0,
-            customizations: JSON.stringify([
-              { name: 'Pepper Level', value: 'Medium', price: 0 },
-            ]),
+            customizations: chose('Pepper Level', 'Medium'),
             specialInstructions: 'Extra vegetables please',
           },
           {
             menuItemId: friedPlantain.id,
+            dishName: friedPlantain.name,
             quantity: 1,
             unitPrice: 8.0,
             totalPrice: 8.0,
-            customizations: JSON.stringify([
-              { name: 'Preparation Style', value: 'Regular Cut', price: 0 },
-            ]),
+            customizations: chose('Preparation Style', 'Regular Cut'),
           },
           {
             menuItemId: beefSuya.id,
+            dishName: beefSuya.name,
             quantity: 1,
             unitPrice: 12.0,
             totalPrice: 12.0,
-            customizations: JSON.stringify([
-              { name: 'Spice Level', value: 'Hot', price: 1.0 },
-            ]),
+            customizations: chose('Spice Level', 'Hot'),
           },
         ],
       },
@@ -760,21 +774,19 @@ async function main() {
         create: [
           {
             menuItemId: egusiSoup.id,
+            dishName: egusiSoup.name,
             quantity: 1,
             unitPrice: 18.0,
             totalPrice: 18.0,
-            customizations: JSON.stringify([
-              { name: 'Spice Level', value: 'Mild', price: 0 },
-            ]),
+            customizations: chose('Spice Level', 'Mild'),
           },
           {
             menuItemId: pepperSoup.id,
+            dishName: pepperSoup.name,
             quantity: 1,
             unitPrice: 16.0,
             totalPrice: 16.0,
-            customizations: JSON.stringify([
-              { name: 'Heat Level', value: 'Medium', price: 0 },
-            ]),
+            customizations: chose('Heat Level', 'Medium'),
           },
         ],
       },
@@ -795,35 +807,34 @@ async function main() {
       total: 50.05,
       paymentStatus: 'COMPLETED',
       deliveryAddressId: customerAddress.id,
-      scheduledFor: new Date(Date.now() + 1 * 60 * 60 * 1000), // 1 hour from now\n      estimatedDelivery: new Date(Date.now() + 2 * 60 * 60 * 1000), // 2 hours from now
+      deliveryAddress: { create: orderAddress },
+      scheduledFor: new Date(Date.now() + 1 * 60 * 60 * 1000), // 1 hour from now
+      estimatedDelivery: new Date(Date.now() + 2 * 60 * 60 * 1000), // 2 hours from now
       items: {
         create: [
           {
             menuItemId: jollofRice.id,
+            dishName: jollofRice.name,
             quantity: 1,
             unitPrice: 15.0,
             totalPrice: 15.0,
-            customizations: JSON.stringify([
-              { name: 'Pepper Level', value: 'Hot', price: 1.0 },
-            ]),
+            customizations: chose('Pepper Level', 'Hot'),
           },
           {
             menuItemId: egusiSoup.id,
+            dishName: egusiSoup.name,
             quantity: 1,
             unitPrice: 18.0,
             totalPrice: 18.0,
-            customizations: JSON.stringify([
-              { name: 'Spice Level', value: 'Medium', price: 0 },
-            ]),
+            customizations: chose('Spice Level', 'Medium'),
           },
           {
             menuItemId: beefSuya.id,
+            dishName: beefSuya.name,
             quantity: 1,
             unitPrice: 12.0,
             totalPrice: 12.0,
-            customizations: JSON.stringify([
-              { name: 'Spice Level', value: 'Medium', price: 0 },
-            ]),
+            customizations: chose('Spice Level', 'Medium'),
           },
         ],
       },

@@ -34,5 +34,8 @@ export const STORES = {
 /** An order waiting for Test Kitchen to confirm. */
 export const SEEDED_ORDER = 'E2E-0001';
 
+/** What that order said when it was placed. The menu and address book differ. */
+export const ORDERED = { dish: 'Plantain As Ordered', street: '7 Old Road' };
+
 /** Sold by the rival only. */
 export const RIVAL_ONLY_SLUG = 'rival-special';
