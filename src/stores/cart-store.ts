@@ -36,7 +36,7 @@ interface CartStore {
   setCurrentUserId: (userId: string | null) => void;
   validateCartItems: () => void;
   loadServerCart: () => Promise<void>;
-  syncLocalCartToServer: () => Promise<void>;
+  mergeGuestCart: (guestItems: CartItem[]) => Promise<void>;
   // Local-only methods (fallbacks)
   addItemLocally: (item: CartItem) => void;
   removeItemLocally: (itemId: string) => void;
@@ -46,6 +46,44 @@ interface CartStore {
     customizations: SelectedCustomization[]
   ) => void;
 }
+
+const CART_VERSION = 5;
+const GUEST_CART_KEY = 'cart-storage-guest';
+
+/**
+ * Take the cart someone filled before signing in, leaving no copy behind.
+ *
+ * The guest copy is what tells a sign-in from an ordinary page load. The two
+ * used to look alike, so every page load added the saved cart to the server's
+ * and doubled it. Removing the copy before it is sent is what makes the merge
+ * happen once, even when several callers ask at the same moment.
+ */
+function takeGuestCart(): CartItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(GUEST_CART_KEY) ?? 'null');
+    localStorage.removeItem(GUEST_CART_KEY);
+    return saved?.version === CART_VERSION && Array.isArray(saved.state?.items)
+      ? saved.state.items
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function putBackGuestCart(items: CartItem[]) {
+  try {
+    localStorage.setItem(
+      GUEST_CART_KEY,
+      JSON.stringify({ state: { items }, version: CART_VERSION })
+    );
+  } catch (error) {
+    console.error('Failed to keep the guest cart:', error);
+  }
+}
+
+/** The merge in progress, so nothing shows the server's cart from before it. */
+let merging: Promise<void> | null = null;
 
 export const useCartStore = create<CartStore>()(
   subscribeWithSelector(
@@ -410,6 +448,16 @@ export const useCartStore = create<CartStore>()(
         },
 
         loadServerCart: async () => {
+          const guestItems = takeGuestCart();
+          if (guestItems.length > 0) {
+            merging = get()
+              .mergeGuestCart(guestItems)
+              .finally(() => {
+                merging = null;
+              });
+          }
+          if (merging) return merging;
+
           try {
             const response = await fetch('/api/cart');
             const result = await response.json();
@@ -432,35 +480,33 @@ export const useCartStore = create<CartStore>()(
           }
         },
 
-        syncLocalCartToServer: async () => {
-          const state = get();
-
-          if (!state.isAuthenticated || state.items.length === 0) {
-            return;
-          }
+        mergeGuestCart: async (guestItems: CartItem[]) => {
+          set({ isSyncing: true, syncError: null });
+          let isRefused = false;
 
           try {
-            set({ isSyncing: true, syncError: null });
-
             const response = await fetch('/api/cart/sync', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ items: state.items }),
+              body: JSON.stringify({ items: guestItems }),
             });
-
+            // Refused for what it contains, so sending it again cannot help and
+            // would keep the customer from the cart they do have.
+            isRefused = response.status === 400;
             const result = await response.json();
 
-            if (result.success) {
-              set({
-                items: result.data.items,
-                lastSyncTimestamp: Date.now(),
-                syncError: null,
-              });
-            } else {
+            if (!result.success) {
               throw new Error(result.error || 'Failed to sync cart');
             }
+            set({
+              items: result.data.items,
+              lastSyncTimestamp: Date.now(),
+              syncError: null,
+            });
           } catch (error) {
-            console.error('Failed to sync local cart to server:', error);
+            console.error('Failed to merge the guest cart:', error);
+            // Kept for the next sync, which is at most half a minute away.
+            if (!isRefused) putBackGuestCart(guestItems);
             set({
               syncError: error instanceof Error ? error.message : 'Sync failed',
             });
@@ -475,11 +521,9 @@ export const useCartStore = create<CartStore>()(
 
           set({ isAuthenticated: authenticated });
 
-          // If user just logged in and has local cart items, sync them
-          if (authenticated && !wasAuthenticated && get().items.length > 0) {
-            get().syncLocalCartToServer();
-          } else if (authenticated && !wasAuthenticated) {
-            // Load server cart if user logged in
+          if (authenticated && !wasAuthenticated) {
+            // The server's cart is the cart. A guest cart, if one is waiting,
+            // is merged into it first.
             get().loadServerCart();
           } else if (!authenticated && wasAuthenticated) {
             // User logged out - clear the cart to prevent data leakage
@@ -569,17 +613,12 @@ export const useCartStore = create<CartStore>()(
           lastSyncTimestamp: state.lastSyncTimestamp,
           // Don't persist isOpen state - should always start closed
         }),
-        version: 4,
+        version: CART_VERSION,
         // Handle migration from previous versions
         migrate: (persistedState: unknown, version: number) => {
-          if (
-            version === 0 ||
-            version === 1 ||
-            version === 2 ||
-            version === 3
-          ) {
-            // Migration from version 0, 1, 2, or 3 to 4
-            // Clear cart items to remove any data without customization names
+          if (version < CART_VERSION) {
+            // Before 4, customizations were saved without their names. Before 5,
+            // the guest copy outlived the sign-in and would be merged again.
             return {
               items: [],
               lastSyncTimestamp: Date.now(),

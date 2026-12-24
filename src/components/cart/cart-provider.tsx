@@ -96,9 +96,6 @@ export function useCartSafe() {
   const setCurrentUserId = useCartStore(state => state.setCurrentUserId);
   const validateCartItems = useCartStore(state => state.validateCartItems);
   const loadServerCart = useCartStore(state => state.loadServerCart);
-  const syncLocalCartToServer = useCartStore(
-    state => state.syncLocalCartToServer
-  );
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional mount-only hydration flag to return SSR-safe defaults before client hydration
@@ -137,7 +134,6 @@ export function useCartSafe() {
       setCurrentUserId: () => {},
       validateCartItems: () => {},
       loadServerCart: async () => {},
-      syncLocalCartToServer: async () => {},
     };
   }
 
@@ -171,6 +167,5 @@ export function useCartSafe() {
     setCurrentUserId,
     validateCartItems,
     loadServerCart,
-    syncLocalCartToServer,
   };
 }
