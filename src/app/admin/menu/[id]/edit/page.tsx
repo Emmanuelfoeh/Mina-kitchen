@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MenuItemForm } from '@/components/admin/menu/menu-item-form';
-import { db } from '@/lib/db';
+import { adminPage } from '@/lib/admin-page';
 import Link from 'next/link';
 
 interface EditMenuItemPageProps {
@@ -16,9 +16,10 @@ export default async function EditMenuItemPage({
   params,
 }: EditMenuItemPageProps) {
   const { id } = await params;
+  const { db } = await adminPage('menu:write');
 
-  // Fetch the menu item from database
-  const rawMenuItem = await db.menuItem.findUnique({
+  // Bound to this restaurant: another one's dish is simply not there.
+  const rawMenuItem = await db.menuItem.findFirst({
     where: { id },
     include: {
       category: true,
@@ -39,17 +40,11 @@ export default async function EditMenuItemPage({
   const menuItem = {
     ...rawMenuItem,
     basePrice: Number(rawMenuItem.basePrice),
-    tags: rawMenuItem.tags ? JSON.parse(rawMenuItem.tags) : [],
     allergens: rawMenuItem.allergens || [],
     preparationTime: rawMenuItem.preparationTime || undefined,
     chefNotes: rawMenuItem.chefNotes || undefined,
     seoTitle: rawMenuItem.seoTitle || undefined,
     seoDescription: rawMenuItem.seoDescription || undefined,
-    status: rawMenuItem.status as
-      | 'ACTIVE'
-      | 'INACTIVE'
-      | 'SOLD_OUT'
-      | 'LOW_STOCK',
     customizations: rawMenuItem.customizations.map(customization => ({
       ...customization,
       type: customization.type.toLowerCase() as 'radio' | 'checkbox' | 'text',

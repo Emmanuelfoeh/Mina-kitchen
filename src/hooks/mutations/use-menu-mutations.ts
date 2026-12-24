@@ -1,7 +1,10 @@
+import type { ItemStatus } from '@prisma/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiPost, apiPatch, apiDelete } from '@/lib/api-client';
+import { MENU_STATUS_LABELS } from '@/lib/menu-status';
 import { queryKeys } from '@/lib/query-keys';
+import type { MenuItemStatusChange } from '@/types';
 
 export interface MenuItemData {
   id?: string;
@@ -9,7 +12,7 @@ export interface MenuItemData {
   description: string;
   basePrice: number;
   categoryId: string;
-  status?: 'active' | 'inactive' | 'sold_out' | 'low_stock';
+  status?: ItemStatus;
   image?: string;
   tags?: string[];
   customizations?: Array<{
@@ -92,75 +95,34 @@ export function useUpdateMenuItem() {
 }
 
 /**
- * Mutation hook for updating menu item status
- * Uses optimistic update for instant feedback
+ * Mutation hook for changing whether a dish can be ordered.
  */
 export function useUpdateMenuItemStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      itemId,
-      status,
-    }: {
-      itemId: string;
-      status: MenuItemData['status'];
-    }) => {
-      return apiPatch<MenuItemData>(`/api/admin/menu/items/${itemId}`, {
+    mutationFn: ({ itemId, status }: { itemId: string; status: ItemStatus }) =>
+      apiPatch<MenuItemStatusChange>(`/api/admin/menu/items/${itemId}`, {
         status,
-      });
-    },
-    onMutate: async ({ itemId, status }) => {
-      // Cancel outgoing refetches
-      await queryClient.cancelQueries({ queryKey: queryKeys.admin.menu.all() });
-
-      // Snapshot previous value
-      const previousData = queryClient.getQueryData(queryKeys.admin.menu.all());
-
-      // Optimistically update
-      queryClient.setQueryData<{ items: MenuItemData[] }>(
-        queryKeys.admin.menu.all(),
-        old => {
-          if (!old?.items) return old;
-
-          return {
-            ...old,
-            items: old.items.map((item: MenuItemData) =>
-              item.id === itemId ? { ...item, status } : item
-            ),
-          };
-        }
-      );
-
-      return { previousData };
-    },
-    onSuccess: (item, { itemId }) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.menu.all });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.menu.item(itemId),
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.menu.stats() });
-
+      }),
+    onSuccess: ({ name, status }) => {
       toast.success('Status updated', {
-        description: `Menu item is now ${item.status}`,
+        description: `${name} is now ${MENU_STATUS_LABELS[status].toLowerCase()}.`,
       });
     },
-    onError: (error: Error, variables, context) => {
-      // Rollback on error
-      if (context?.previousData) {
-        queryClient.setQueryData(
-          queryKeys.admin.menu.all(),
-          context.previousData
-        );
-      }
-
+    onError: (error: Error) => {
       toast.error('Failed to update status', {
         description: error.message || 'Please try again.',
       });
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.menu.all() });
-    },
+    // Awaited, so the row shows the new status until the list has caught up.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.menu.all }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.admin.menu.all(),
+        }),
+      ]),
   });
 }
 

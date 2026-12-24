@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { forVendor } from '@/lib/db-scoped';
+import { orderableDishes } from '@/lib/menu-status';
 import { getCurrentVendor, getCurrentVendorId } from '@/lib/vendor-context';
 import { BreadcrumbGenerator } from '@/lib/navigation';
 import {
@@ -65,11 +66,6 @@ async function getMenuItemBySlug(slug: string): Promise<MenuItem | null> {
       image: menuItem.image || '/placeholder-food.svg',
       images: menuItem.image ? [menuItem.image] : ['/placeholder-food.svg'],
       tags: menuItem.tags ? JSON.parse(menuItem.tags) : [],
-      status: menuItem.status.toLowerCase() as
-        | 'active'
-        | 'inactive'
-        | 'sold_out'
-        | 'low_stock',
       slug: menuItem.slug,
       customizations: menuItem.customizations.map(customization => ({
         ...customization,
@@ -101,7 +97,7 @@ async function getRelatedItems(
         AND: [
           { categoryId: categoryId },
           { id: { not: currentItemId } },
-          { status: 'ACTIVE' },
+          orderableDishes(),
         ],
       },
       include: {
@@ -125,7 +121,7 @@ async function getRelatedItems(
           AND: [
             { categoryId: { not: categoryId } },
             { id: { not: currentItemId } },
-            { status: 'ACTIVE' },
+            orderableDishes(),
           ],
         },
         include: {
@@ -153,11 +149,6 @@ async function getRelatedItems(
       image: item.image || '/placeholder-food.svg',
       images: item.image ? [item.image] : ['/placeholder-food.svg'],
       tags: item.tags ? JSON.parse(item.tags) : [],
-      status: item.status.toLowerCase() as
-        | 'active'
-        | 'inactive'
-        | 'sold_out'
-        | 'low_stock',
       slug: item.slug,
       customizations: item.customizations.map(customization => ({
         ...customization,

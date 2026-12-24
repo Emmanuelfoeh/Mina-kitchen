@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { isOrderable } from '@/lib/menu-status';
 import {
   TAX_RATE,
   DELIVERY_FEE_CENTS,
@@ -159,7 +160,7 @@ export async function priceOrderLines({
       );
     }
 
-    if (menuItem.status !== 'ACTIVE') {
+    if (!isOrderable(menuItem.status)) {
       throw new PricingError(
         'INACTIVE_ITEM',
         `${menuItem.name} is not currently available`

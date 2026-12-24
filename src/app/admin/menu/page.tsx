@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { IfCan } from '@/components/admin/if-can';
 import { MenuItemsTable } from '@/components/admin/menu/menu-items-table';
 import { MenuStats } from '@/components/admin/menu/menu-stats';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -58,20 +59,22 @@ export default function MenuManagementPage() {
             Manage your menu items, categories, and pricing
           </p>
         </div>
-        <div className="flex gap-3">
-          <Link href="/admin/menu/categories">
-            <Button variant="outline" className="gap-2 bg-white">
-              <Filter className="h-4 w-4" />
-              Categories
-            </Button>
-          </Link>
-          <Link href="/admin/menu/new">
-            <Button className="gap-2 bg-[#f97316] text-white hover:bg-[#ea580c]">
-              <Plus className="h-4 w-4" />
-              Add Item
-            </Button>
-          </Link>
-        </div>
+        <IfCan capability="menu:write">
+          <div className="flex gap-3">
+            <Link href="/admin/menu/categories">
+              <Button variant="outline" className="gap-2 bg-white">
+                <Filter className="h-4 w-4" />
+                Categories
+              </Button>
+            </Link>
+            <Link href="/admin/menu/new">
+              <Button className="gap-2 bg-[#f97316] text-white hover:bg-[#ea580c]">
+                <Plus className="h-4 w-4" />
+                Add Item
+              </Button>
+            </Link>
+          </div>
+        </IfCan>
       </div>
 
       {/* Menu Statistics */}

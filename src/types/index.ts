@@ -1,6 +1,7 @@
 import type {
   BillingCycle,
   DeliveryType,
+  ItemStatus,
   OrderStatus,
   PaymentStatus,
   UserRole,
@@ -179,7 +180,7 @@ export interface MenuItem {
   chefNotes?: string; // Chef's recommendations
   preparationTime?: number; // Estimated prep time in minutes
   allergens?: string[]; // Allergen information
-  status: 'active' | 'inactive' | 'sold_out' | 'low_stock';
+  status: ItemStatus;
   customizations: Customization[];
   tags: string[];
   relatedItemIds?: string[]; // Related product IDs
@@ -187,6 +188,9 @@ export interface MenuItem {
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** What changing a dish's availability answers. */
+export type MenuItemStatusChange = Pick<MenuItem, 'id' | 'name' | 'status'>;
 
 export interface MenuCategory {
   id: string;

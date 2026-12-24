@@ -1,7 +1,10 @@
+import type { UserRole } from '@prisma/client';
+
 import { db } from '@/lib/db';
 import { disconnect, resetDatabase, seedFixtures } from '@/test/db';
 
 import {
+  DAILY,
   ORDERED,
   RIVAL_ONLY_SLUG,
   SEEDED_ORDER,
@@ -60,6 +63,10 @@ export default async function globalSetup(): Promise<void> {
   const category = await db.menuCategory.create({
     data: { name: 'Mains', description: 'Mains', vendorId: otherVendor.id },
   });
+  // Nothing in it, for the category filter.
+  await db.menuCategory.create({
+    data: { name: 'Drinks', description: 'Drinks', vendorId: otherVendor.id },
+  });
   await db.menuItem.createMany({
     data: [
       {
@@ -74,10 +81,17 @@ export default async function globalSetup(): Promise<void> {
         description: 'Not sold anywhere else',
         basePrice: 6000,
       },
+      {
+        name: DAILY.name,
+        slug: DAILY.slug,
+        description: 'Until it runs out',
+        basePrice: 3000,
+        tags: JSON.stringify([DAILY.tag]),
+      },
     ].map(dish => ({
+      tags: '[]',
       ...dish,
       image: '/x.png',
-      tags: '[]',
       status: 'ACTIVE' as const,
       vendorId: otherVendor.id,
       categoryId: category.id,
@@ -88,7 +102,7 @@ export default async function globalSetup(): Promise<void> {
   const { passwordHash } = await db.user.findUniqueOrThrow({
     where: { id: customer.id },
   });
-  const rivalUser = (email: string, role: 'VENDOR_OWNER' | 'CUSTOMER') =>
+  const rivalUser = (email: string, role: UserRole) =>
     db.user.create({
       data: {
         email,
@@ -100,6 +114,7 @@ export default async function globalSetup(): Promise<void> {
       },
     });
   await rivalUser('owner@rival.example.com', 'VENDOR_OWNER');
+  await rivalUser('staff@rival.example.com', 'VENDOR_STAFF');
   const diner = await rivalUser('diner@rival.example.com', 'CUSTOMER');
   const special = await db.menuItem.findFirstOrThrow({
     where: { vendorId: otherVendor.id, slug: RIVAL_ONLY_SLUG },

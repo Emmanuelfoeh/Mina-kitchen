@@ -28,6 +28,7 @@ import { PackagePageSkeleton } from '@/components/ui/detail-page-skeleton';
 import { PackageAnalyticsWrapper } from '@/components/analytics/package-analytics-wrapper';
 import type { Package, MenuItem } from '@/types';
 import { forVendor } from '@/lib/db-scoped';
+import { orderableDishes } from '@/lib/menu-status';
 import { getCurrentVendorId } from '@/lib/vendor-context';
 import { logger } from '@/lib/logger';
 
@@ -90,7 +91,7 @@ async function getAllMenuItems(): Promise<MenuItem[]> {
     const db = forVendor(vendorId);
 
     const items = await db.menuItem.findMany({
-      where: { status: 'ACTIVE' },
+      where: orderableDishes(),
       include: { category: true },
       orderBy: { name: 'asc' },
     });
@@ -101,7 +102,6 @@ async function getAllMenuItems(): Promise<MenuItem[]> {
       image: item.image || '/placeholder-food.svg',
       images: item.image ? [item.image] : ['/placeholder-food.svg'],
       tags: item.tags ? JSON.parse(item.tags) : [],
-      status: item.status.toLowerCase(),
       customizations: [],
     })) as unknown as MenuItem[];
   } catch (error) {

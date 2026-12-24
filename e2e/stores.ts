@@ -37,5 +37,12 @@ export const SEEDED_ORDER = 'E2E-0001';
 /** What that order said when it was placed. The menu and address book differ. */
 export const ORDERED = { dish: 'Plantain As Ordered', street: '7 Old Road' };
 
+/** The rival's dish that `menu.spec.ts` takes off sale. Its tag must survive. */
+export const DAILY = {
+  name: 'Stew Of The Day',
+  slug: 'stew-of-the-day',
+  tag: 'smoky',
+};
+
 /** Sold by the rival only. */
 export const RIVAL_ONLY_SLUG = 'rival-special';

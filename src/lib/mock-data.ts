@@ -36,7 +36,7 @@ export const mockMenuItems: MenuItem[] = [
     category: mainDishes,
     image: '/placeholder-food.svg',
     slug: 'smokey-jollof-rice',
-    status: 'active',
+    status: 'ACTIVE',
     customizations: [
       {
         id: 'cust_protein',
@@ -67,7 +67,7 @@ export const mockMenuItems: MenuItem[] = [
     category: soups,
     image: '/placeholder-food.svg',
     slug: 'egusi-soup-yam',
-    status: 'active',
+    status: 'ACTIVE',
     customizations: [],
     tags: ['traditional'],
     vendorId: VENDOR_ID,
@@ -82,7 +82,7 @@ export const mockMenuItems: MenuItem[] = [
     category: mainDishes,
     image: '/placeholder-food.svg',
     slug: 'beef-suya-platter',
-    status: 'active',
+    status: 'ACTIVE',
     customizations: [],
     tags: ['grilled', 'spicy'],
     vendorId: VENDOR_ID,

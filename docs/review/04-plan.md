@@ -207,6 +207,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 #### T-14 Make dish availability work
 
+**Status:** done on 2026-12-24. `e2e/menu.spec.ts` covers the check, and fails on the old code. `src/lib/menu-status.ts` now decides what can be ordered. Faults the review had missed, fixed here: both admin dish pages opened any restaurant's dish by its id, and did not check which restaurant the visitor belongs to; saving a dish erased its tags; "low stock" took a dish off sale; the category filter did nothing; the "Sold out" badge was unreadable; wide tables stretched the admin past the screen (ISS-56). Staff no longer see the add, edit and delete controls, which the server refuses them.
+
 - **Covers:** ISS-53
 - **Files:** `src/components/admin/menu/menu-items-table.tsx`, `src/hooks/mutations/use-menu-mutations.ts`, `src/types/index.ts`
 - **Approach:** use the database's status values. Add a "sold out" switch to the list that sends only the status, so staff can use it.

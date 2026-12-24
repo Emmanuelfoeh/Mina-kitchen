@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Plus, Flame, Leaf } from 'lucide-react';
 
 import { useRouter } from 'next/navigation';
 import { generateSlug } from '@/lib/utils';
+import { isOrderable } from '@/lib/menu-status';
 import type { MenuItem, Package } from '@/types';
 import { useCurrency } from '@/hooks/use-currency';
 
@@ -80,11 +81,11 @@ export function RelatedItems({
 
   const getStatusBadge = (item: MenuItem) => {
     switch (item.status) {
-      case 'sold_out':
+      case 'SOLD_OUT':
         return (
           <Badge className="border-0 bg-red-100 text-red-700">Sold Out</Badge>
         );
-      case 'low_stock':
+      case 'LOW_STOCK':
         return (
           <Badge className="border-0 bg-orange-100 text-orange-700">
             Limited
@@ -117,8 +118,7 @@ export function RelatedItems({
     return null;
   };
 
-  const isAvailable = (item: MenuItem) =>
-    item.status === 'active' || item.status === 'low_stock';
+  const isAvailable = (item: MenuItem) => isOrderable(item.status);
 
   // Don't render if no items
   if (!items || items.length === 0) {

@@ -31,27 +31,17 @@ import {
 import { useAdminMenuItems } from '@/hooks/queries/use-admin-queries';
 import { useUpdateMenuItemStatus, useDeleteMenuItem } from '@/hooks/mutations';
 import type { MenuItem } from '@/types';
+import { useCapabilities } from '@/hooks/use-capabilities';
 import { useCurrency } from '@/hooks/use-currency';
+
+import { MenuStatusPill } from './menu-status-pill';
+import { SoldOutSwitch } from './sold-out-switch';
 
 interface MenuItemsTableProps {
   searchTerm?: string;
   categoryFilter?: string;
   statusFilter?: string;
 }
-
-const statusColors = {
-  active: 'bg-green-100 text-green-800 border-green-200',
-  inactive: 'bg-gray-100 text-gray-800 border-gray-200',
-  sold_out: 'bg-red-100 text-red-800 border-red-200',
-  low_stock: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-};
-
-const statusLabels = {
-  active: 'Active',
-  inactive: 'Inactive',
-  sold_out: 'Sold Out',
-  low_stock: 'Low Stock',
-};
 
 export function MenuItemsTable({
   searchTerm = '',
@@ -69,6 +59,7 @@ export function MenuItemsTable({
     status: statusFilter === 'all' ? undefined : statusFilter,
   });
 
+  const canEdit = useCapabilities().can('menu:write');
   const updateStatusMutation = useUpdateMenuItemStatus();
   const deleteMutation = useDeleteMenuItem();
 
@@ -124,12 +115,12 @@ export function MenuItemsTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-16">Image</TableHead>
+              <TableHead className="hidden w-16 md:table-cell">Image</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Price</TableHead>
+              <TableHead className="hidden md:table-cell">Category</TableHead>
+              <TableHead className="hidden md:table-cell">Price</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Tags</TableHead>
+              <TableHead className="hidden md:table-cell">Tags</TableHead>
               <TableHead className="w-16">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -141,7 +132,7 @@ export function MenuItemsTable({
                   : parseTags(item.tags);
                 return (
                   <TableRow key={item.id}>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <div className="relative h-12 w-12 overflow-hidden rounded-lg">
                         <Image
                           src={item.image}
@@ -154,28 +145,32 @@ export function MenuItemsTable({
                     <TableCell>
                       <div>
                         <div className="font-medium">{item.name}</div>
-                        <div className="max-w-xs truncate text-sm text-gray-500">
+                        <div className="text-sm text-gray-500 md:hidden">
+                          {format(Number(item.basePrice))}
+                        </div>
+                        <div className="hidden max-w-xs truncate text-sm text-gray-500 md:block">
                           {item.description}
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <Badge variant="outline">{item.category.name}</Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <span className="font-medium">
                         {format(Number(item.basePrice))}
                       </span>
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        className={statusColors[item.status]}
-                        variant="outline"
-                      >
-                        {statusLabels[item.status]}
-                      </Badge>
+                      <div className="flex flex-col items-start gap-1 md:flex-row md:items-center md:gap-4">
+                        <MenuStatusPill status={item.status} />
+                        {/* An inactive dish is off the menu altogether. */}
+                        {item.status !== 'INACTIVE' && (
+                          <SoldOutSwitch item={item} />
+                        )}
+                      </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <div className="flex max-w-32 flex-wrap gap-1">
                         {tags.slice(0, 2).map(tag => (
                           <Badge
@@ -196,7 +191,11 @@ export function MenuItemsTable({
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
+                          <Button
+                            variant="ghost"
+                            className="h-8 w-8 p-0"
+                            aria-label={`Actions for ${item.name}`}
+                          >
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -207,34 +206,39 @@ export function MenuItemsTable({
                               View Details
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link href={`/admin/menu/${item.id}/edit`}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit
-                            </Link>
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem asChild>
+                              <Link href={`/admin/menu/${item.id}/edit`}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
 
-                          <DropdownMenuSeparator />
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={() =>
                               handleStatusChange(
                                 item.id,
-                                item.status === 'active' ? 'inactive' : 'active'
+                                item.status === 'INACTIVE'
+                                  ? 'ACTIVE'
+                                  : 'INACTIVE'
                               )
                             }
                           >
-                            {item.status === 'active'
-                              ? 'Deactivate'
-                              : 'Activate'}
+                            {item.status === 'INACTIVE'
+                              ? 'Activate'
+                              : 'Deactivate'}
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handleDelete(item.id)}
-                            className="text-red-600"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem
+                              onClick={() => handleDelete(item.id)}
+                              className="text-red-600"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Delete
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

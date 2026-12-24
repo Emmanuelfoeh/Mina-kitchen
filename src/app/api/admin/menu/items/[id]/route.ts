@@ -1,4 +1,6 @@
+import { sendData } from '@/lib/api-response';
 import { withVendor } from '@/lib/request-context';
+import type { MenuItemStatusChange } from '@/types';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -256,11 +258,10 @@ export const PATCH = withVendor<{ params: Promise<{ id: string }> }>(
         }
       );
 
-      return NextResponse.json({
-        success: true,
-        data: updatedItem,
-        message: 'Menu item updated successfully',
-      });
+      return sendData<MenuItemStatusChange>(
+        updatedItem,
+        'Menu item updated successfully'
+      );
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(

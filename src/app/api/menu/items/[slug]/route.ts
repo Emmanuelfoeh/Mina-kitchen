@@ -60,7 +60,6 @@ export const GET = withVendor({}, async (request: NextRequest, { db }) => {
       image: menuItem.image || '/placeholder-food.svg',
       images: menuItem.image ? [menuItem.image] : ['/placeholder-food.svg'],
       tags: menuItem.tags ? JSON.parse(menuItem.tags) : [],
-      status: menuItem.status.toLowerCase(),
       slug: menuItem.slug,
       customizations: menuItem.customizations.map(customization => ({
         ...customization,

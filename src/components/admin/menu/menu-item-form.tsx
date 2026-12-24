@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import type { ItemStatus } from '@prisma/client';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,7 +50,8 @@ interface MenuItemData {
   description: string;
   basePrice: number;
   image: string;
-  status: 'ACTIVE' | 'INACTIVE' | 'SOLD_OUT' | 'LOW_STOCK';
+  status: ItemStatus;
+  /** JSON text, as stored. */
   tags: string;
   category: {
     id: string;
@@ -269,9 +271,9 @@ export function MenuItemForm({
                   <Label htmlFor="status">Status</Label>
                   <Select
                     value={formData.status}
-                    onValueChange={(
-                      value: 'ACTIVE' | 'INACTIVE' | 'SOLD_OUT' | 'LOW_STOCK'
-                    ) => setFormData({ ...formData, status: value })}
+                    onValueChange={(value: ItemStatus) =>
+                      setFormData({ ...formData, status: value })
+                    }
                   >
                     <SelectTrigger>
                       <SelectValue />

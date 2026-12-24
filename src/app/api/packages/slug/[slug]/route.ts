@@ -87,7 +87,6 @@ export const GET = withVendor<{ params: Promise<{ slug: string }> }>(
             ...item.menuItem,
             basePrice: item.menuItem.basePrice,
             tags: item.menuItem.tags ? JSON.parse(item.menuItem.tags) : [],
-            status: item.menuItem.status.toLowerCase(),
             slug: item.menuItem.slug,
             customizations: item.menuItem.customizations.map(customization => ({
               ...customization,

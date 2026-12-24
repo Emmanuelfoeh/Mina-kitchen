@@ -13,7 +13,9 @@ export default function AdminLayout({
       <ImpersonationBanner />
       <div className="flex flex-1">
         <AdminSidebar className="hidden md:flex" />
-        <div className="flex flex-1 flex-col md:ml-64">
+        {/* `min-w-0` lets a wide table scroll inside its card. Without it the
+            table stretches the page and its last column leaves the screen. */}
+        <div className="flex min-w-0 flex-1 flex-col md:ml-64">
           <AdminHeader />
           {/* The bottom padding clears the mobile bar, which is fixed. Without
               it the last row of every list sits underneath the navigation. */}

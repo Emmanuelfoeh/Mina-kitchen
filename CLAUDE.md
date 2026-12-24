@@ -161,7 +161,9 @@ export const GET = withVendor(
 - Dynamic routes pass the params type: `withVendor<{ params: Promise<{ id: string }> }>({ capability: 'menu:write' }, async (request, { db }, { params }) => …)`.
 - The context also carries `vendor`, `user`, `actor` (ready for `recordAudit`), `can(capability)` and `capabilities`. Declaring a `capability`, a `role`, or `auth: 'required'` narrows `user` to non-null.
 
-In a Server Component, call `forVendor(vendorId)` directly after `getCurrentVendorId()`.
+In a public Server Component, call `forVendor(vendorId)` directly after `getCurrentVendorId()`.
+
+**A page under `/admin` that reads data uses `adminPage(capability)`** (`src/lib/admin-page.ts`), which is `withVendor` for pages. Middleware only checks that the visitor has _some_ restaurant's admin role, not this one's. `isolation.test.ts` fails if such a page imports the database itself.
 
 **Do not write `where: { vendorId }` by hand on a scoped client** — the extension adds it, and naming a _different_ vendor throws `VendorScopeError` rather than being silently overridden. Two things it deliberately does not scope, both documented in `db-scoped.ts`: nested relation filters (reach the scope through the parent, e.g. `where: { order: { vendorId: vendor.id } }` on `OrderItem`) and raw SQL. It also cannot scope a table with no `vendorId` (`Address`, `CartItem`, `OrderItem`, `PackageItem`, customizations): reach those through a parent that has one, and check any id a request names, as `src/lib/package-dishes.ts` does. Creates still pass `vendorId: vendor.id` explicitly because Prisma's generated input types require it; the extension verifies it matches.
 
@@ -358,7 +360,7 @@ State and server-cache are split:
 - **TanStack Query** is the source of truth for server data. Hooks live in `src/hooks/queries/` (reads) and `src/hooks/mutations/` (writes); query key factories in `src/lib/query-keys.ts`; client config in `src/lib/query-client.ts` and `src/components/providers/query-provider.tsx`.
 - **Zustand** stores in `src/stores/` hold UI/client state: `cart-store.ts` (persisted, with server sync), `user-store.ts`, `admin-store.ts`, `subscription-store.ts`.
 - **Name the contents, not the envelope**: `apiGet<Order>`, never `apiGet<APIResponse<Order>>`. The client already returns `response.data`, and a second `.data` told customers that saved orders had failed. Routes answer with `sendData<Order>(order)` from `src/lib/api-response.ts`, which checks the record against the same type the hook reads.
-- **Enums come from Prisma** (`OrderStatus`, `DeliveryType`), uppercase. `OrderItem.customizations` is JSON text: read it with `describeCustomizations()`.
+- **Enums come from Prisma** (`OrderStatus`, `DeliveryType`, `ItemStatus`), uppercase, in the API and the browser alike. Whether a dish can be ordered is `isOrderable()` / `orderableDishes()` in `src/lib/menu-status.ts`; do not compare statuses yourself. `OrderItem.customizations` is JSON text: read it with `describeCustomizations()`.
 - **An order is a record, not a set of links.** `Order.deliveryAddress` is the order's own copy (`OrderAddress`); `savedAddress` is the address-book entry, which the customer may edit or delete, so never show it. Dish names come from `orderedDishName(item)` in `src/lib/order-items.ts`, never `item.menuItem.name`.
 - **A checkout sends one `checkoutKey` with every attempt**, unique per customer, so a retry returns the first order (`alreadyPlaced`) instead of making another.
 - **A guest cart is merged once, at sign-in.** `cart-storage-guest` in localStorage is the signal: `loadServerCart()` takes it, sends it and leaves no copy. On every other load the server's cart is used as it is.

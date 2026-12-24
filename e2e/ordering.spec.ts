@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { signIn } from './sign-in';
 import { ORDERED, SEEDED_ORDER, SHARED_SLUG, STORES } from './stores';
 
 const { url } = STORES.default;
@@ -23,14 +24,6 @@ const cartButton = (page: Page, items: number) =>
   page.getByRole('button', {
     name: new RegExp(`^shopping cart with ${items} item`, 'i'),
   });
-
-async function signIn(page: Page, email: string, redirect: string) {
-  await page.goto(`${url}/auth/login?redirect=${redirect}`);
-  await page.getByLabel('Email Address').fill(email);
-  await page.getByLabel('Password').fill('TestPass123');
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  await page.waitForURL(`${url}${redirect}`);
-}
 
 async function next(page: Page) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -60,7 +53,7 @@ test('a guest signs in, orders a delivery and sees it confirmed', async ({
   page,
 }) => {
   await addJollof(page);
-  await signIn(page, 'customer@example.com', '/checkout');
+  await signIn(page, url, 'customer@example.com', '/checkout');
   await expect(cartButton(page, 1)).toBeVisible();
 
   await fillCheckout(page, 'delivery');
@@ -101,7 +94,7 @@ test('a guest signs in, orders a delivery and sees it confirmed', async ({
 });
 
 test('a retry after a lost answer does not order twice', async ({ page }) => {
-  await signIn(page, 'other@example.com', '/menu');
+  await signIn(page, url, 'other@example.com', '/menu');
   await addJollof(page);
   await page.goto(`${url}/checkout`);
   await fillCheckout(page, 'pickup');
@@ -132,7 +125,7 @@ test('a retry after a lost answer does not order twice', async ({ page }) => {
 test('a signed-in cart stays the same when the page reloads', async ({
   page,
 }) => {
-  await signIn(page, 'staff@example.com', '/menu');
+  await signIn(page, url, 'staff@example.com', '/menu');
   await addJollof(page);
 
   for (let load = 0; load < 5; load++) {
@@ -155,7 +148,7 @@ test('a signed-in cart stays the same when the page reloads', async ({
 test('the restaurant moves an order and sees that it worked', async ({
   page,
 }) => {
-  await signIn(page, 'admin@example.com', '/admin/orders');
+  await signIn(page, url, 'admin@example.com', '/admin/orders');
 
   await page
     .getByRole('button', { name: `Actions for ${SEEDED_ORDER}` })

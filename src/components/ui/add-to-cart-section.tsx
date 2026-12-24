@@ -14,6 +14,7 @@ import {
 } from '@/lib/screen-reader';
 import { useCartTracking } from '@/hooks/use-analytics';
 import { useCurrency } from '@/hooks/use-currency';
+import { isOrderable } from '@/lib/menu-status';
 import type {
   MenuItem,
   Package,
@@ -187,7 +188,7 @@ export function AddToCartSection({
   const isItemAvailable = () => {
     if ('basePrice' in item) {
       // MenuItem
-      return item.status === 'active' || item.status === 'low_stock';
+      return isOrderable(item.status);
     } else {
       // Package
       return item.isActive;
@@ -197,7 +198,7 @@ export function AddToCartSection({
   const getButtonText = () => {
     if (isAddingToCart) return 'Adding...';
     if (!isItemAvailable()) {
-      if ('basePrice' in item && item.status === 'sold_out') {
+      if ('basePrice' in item && item.status === 'SOLD_OUT') {
         return 'Sold Out';
       }
       return 'Currently Unavailable';
@@ -355,12 +356,12 @@ export function AddToCartSection({
             className="text-sm"
             role="status"
             aria-label={`Item status: ${
-              'basePrice' in item && item.status === 'sold_out'
+              'basePrice' in item && item.status === 'SOLD_OUT'
                 ? 'Sold out'
                 : 'Currently unavailable'
             }`}
           >
-            {'basePrice' in item && item.status === 'sold_out'
+            {'basePrice' in item && item.status === 'SOLD_OUT'
               ? 'Sold Out'
               : 'Currently Unavailable'}
           </Badge>

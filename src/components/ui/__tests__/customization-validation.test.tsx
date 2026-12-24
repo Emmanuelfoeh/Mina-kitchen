@@ -37,7 +37,7 @@ const mockMenuItem: MenuItem = {
     isActive: true,
   },
   image: '/test-image.jpg',
-  status: 'active',
+  status: 'ACTIVE',
   customizations: [
     {
       id: 'required-radio',

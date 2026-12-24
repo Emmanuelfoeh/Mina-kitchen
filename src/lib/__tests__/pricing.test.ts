@@ -217,10 +217,13 @@ describe('priceOrderLines — rejects what the menu does not allow', () => {
     await expectReject({ customizations: REQUIRED }, 'UNKNOWN_ITEM');
   });
 
-  it('rejects an inactive item', async () => {
-    findMany.mockResolvedValue([jollof({ status: 'INACTIVE' })]);
-    await expectReject({ customizations: REQUIRED }, 'INACTIVE_ITEM');
-  });
+  it.each(['INACTIVE', 'SOLD_OUT'])(
+    'rejects a dish that is %s',
+    async status => {
+      findMany.mockResolvedValue([jollof({ status })]);
+      await expectReject({ customizations: REQUIRED }, 'INACTIVE_ITEM');
+    }
+  );
 
   it('rejects an option belonging to a different menu item', async () => {
     // opt_large is real, but it belongs to the plantain — the exact hole the

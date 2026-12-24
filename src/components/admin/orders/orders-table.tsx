@@ -288,7 +288,7 @@ export function OrdersTable() {
       {toolbar}
 
       {orders.length === 0 && (
-        <div className="text-muted-foreground rounded-lg border border-dashed px-6 py-14 text-center text-sm">
+        <div className="text-muted-foreground rounded-lg border border-dashed px-4 py-14 text-center text-sm">
           {debouncedSearch || status !== 'all'
             ? 'No orders match these filters.'
             : 'No orders yet.'}
@@ -334,7 +334,7 @@ export function OrdersTable() {
         <table className="w-full text-left">
           <thead className="bg-gray-50 text-xs font-semibold tracking-wider text-gray-500 uppercase">
             <tr>
-              <th className="px-6 py-4">
+              <th className="px-4 py-4">
                 <Checkbox
                   checked={
                     selectedOrders.length === orders.length && orders.length > 0
@@ -344,14 +344,14 @@ export function OrdersTable() {
                   }
                 />
               </th>
-              <th className="px-6 py-4">Order</th>
-              <th className="px-6 py-4">Customer</th>
-              {/* <th className="px-6 py-4">Items</th> */}
-              <th className="px-6 py-4">Total</th>
-              <th className="px-6 py-4">Status</th>
-              <th className="px-6 py-4">Type</th>
-              <th className="px-6 py-4">Date</th>
-              <th className="px-6 py-4 text-right">Actions</th>
+              <th className="px-4 py-4">Order</th>
+              <th className="px-4 py-4">Customer</th>
+              {/* <th className="px-4 py-4">Items</th> */}
+              <th className="px-4 py-4">Total</th>
+              <th className="px-4 py-4">Status</th>
+              <th className="px-4 py-4">Type</th>
+              <th className="px-4 py-4">Date</th>
+              <th className="px-4 py-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -363,7 +363,7 @@ export function OrdersTable() {
                     key={order.id}
                     className="transition-colors hover:bg-gray-50/50"
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4">
                       <Checkbox
                         checked={selectedOrders.includes(order.id)}
                         onCheckedChange={checked =>
@@ -373,7 +373,7 @@ export function OrdersTable() {
                         }
                       />
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4">
                       <div className="font-bold text-gray-900">
                         {order.orderNumber}
                       </div>
@@ -383,7 +383,7 @@ export function OrdersTable() {
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4">
                       <div className="text-sm font-medium text-gray-700">
                         {order.customer?.name || 'Guest'}
                       </div>
@@ -391,13 +391,13 @@ export function OrdersTable() {
                         {order.customer?.email || order.customerId}
                       </div>
                     </td>
-                    {/* <td className="max-w-[200px] truncate px-6 py-4 text-sm text-gray-600">
+                    {/* <td className="max-w-[200px] truncate px-4 py-4 text-sm text-gray-600">
                       {formatOrderItems(order.items)}
                     </td> */}
-                    <td className="px-6 py-4 text-sm font-bold text-gray-900">
+                    <td className="px-4 py-4 text-sm font-bold text-gray-900">
                       {formatIn(Number(order.total), order.currency)}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4">
                       <Badge
                         variant="outline"
                         className={cn(
@@ -407,18 +407,18 @@ export function OrdersTable() {
                         )}
                       >
                         <StatusIcon className="h-3 w-3" />
-                        {order.status.replace('_', ' ')}
+                        {order.status.replaceAll('_', ' ')}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-600">
+                    <td className="px-4 py-4 text-sm text-gray-600">
                       <Badge variant="secondary" className="text-xs">
                         {order.deliveryType}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-600">
+                    <td className="px-4 py-4 text-sm text-gray-600">
                       {formatDate(order.createdAt)}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-4 py-4 text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -500,7 +500,7 @@ export function OrdersTable() {
               })
             ) : (
               <tr>
-                <td colSpan={9} className="px-6 py-8 text-center text-gray-500">
+                <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
                   No orders found
                 </td>
               </tr>

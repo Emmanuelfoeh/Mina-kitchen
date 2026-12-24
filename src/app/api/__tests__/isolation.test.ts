@@ -720,6 +720,20 @@ describe('lists and downloads', () => {
   });
 });
 
+// Two dish pages did, so an owner could open any restaurant's dish by its id.
+it('no page under /admin reads the database unscoped', () => {
+  const root = join(process.cwd(), 'src/app/admin');
+  const pages = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
+    file => file.endsWith('.tsx')
+  );
+  expect(pages.length).toBeGreaterThan(10);
+  expect(
+    pages.filter(file =>
+      /from '@\/lib\/db(-scoped)?'/.test(readFileSync(join(root, file), 'utf8'))
+    )
+  ).toEqual([]);
+});
+
 it('a sign-in from one restaurant is refused at another’s address', async () => {
   for (const route of ['admin/orders', 'admin/users', 'admin/packages']) {
     const { status } = await call(route, 'GET', {

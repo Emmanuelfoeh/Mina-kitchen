@@ -6,9 +6,10 @@ import { Badge } from '@/components/ui/badge';
 import { DeleteMenuItemButton } from '@/components/admin/menu/delete-menu-item-button';
 import Link from 'next/link';
 import Image from 'next/image';
-import { db } from '@/lib/db';
+import { IfCan } from '@/components/admin/if-can';
+import { MenuStatusPill } from '@/components/admin/menu/menu-status-pill';
+import { adminPage } from '@/lib/admin-page';
 import { formatMoney } from '@/lib/money';
-import { getCurrentVendor } from '@/lib/vendor-context';
 
 interface ViewMenuItemPageProps {
   params: Promise<{
@@ -16,28 +17,14 @@ interface ViewMenuItemPageProps {
   }>;
 }
 
-const statusColors = {
-  ACTIVE: 'bg-green-100 text-green-800 border-green-200',
-  INACTIVE: 'bg-gray-100 text-gray-800 border-gray-200',
-  SOLD_OUT: 'bg-red-100 text-red-800 border-red-200',
-  LOW_STOCK: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-};
-
-const statusLabels = {
-  ACTIVE: 'Active',
-  INACTIVE: 'Inactive',
-  SOLD_OUT: 'Sold Out',
-  LOW_STOCK: 'Low Stock',
-};
-
 export default async function ViewMenuItemPage({
   params,
 }: ViewMenuItemPageProps) {
-  const vendor = await getCurrentVendor('admin');
+  const { vendor, db } = await adminPage('menu:read');
   const { id } = await params;
 
-  // Fetch the menu item from database
-  const rawMenuItem = await db.menuItem.findUnique({
+  // Bound to this restaurant: another one's dish is simply not there.
+  const rawMenuItem = await db.menuItem.findFirst({
     where: { id },
     include: {
       category: true,
@@ -58,11 +45,6 @@ export default async function ViewMenuItemPage({
   const menuItem = {
     ...rawMenuItem,
     basePrice: Number(rawMenuItem.basePrice),
-    status: rawMenuItem.status as
-      | 'ACTIVE'
-      | 'INACTIVE'
-      | 'SOLD_OUT'
-      | 'LOW_STOCK',
     customizations: rawMenuItem.customizations.map(customization => ({
       ...customization,
       options: customization.options.map(option => ({
@@ -93,15 +75,20 @@ export default async function ViewMenuItemPage({
             <p className="text-gray-500">Menu Item Details</p>
           </div>
         </div>
-        <div className="flex gap-3">
-          <Link href={`/admin/menu/${menuItem.id}/edit`}>
-            <Button className="gap-2 bg-[#f97316] hover:bg-[#ea580c]">
-              <Edit className="h-4 w-4" />
-              Edit Item
-            </Button>
-          </Link>
-          <DeleteMenuItemButton itemId={menuItem.id} itemName={menuItem.name} />
-        </div>
+        <IfCan capability="menu:write">
+          <div className="flex gap-3">
+            <Link href={`/admin/menu/${menuItem.id}/edit`}>
+              <Button className="gap-2 bg-[#f97316] hover:bg-[#ea580c]">
+                <Edit className="h-4 w-4" />
+                Edit Item
+              </Button>
+            </Link>
+            <DeleteMenuItemButton
+              itemId={menuItem.id}
+              itemName={menuItem.name}
+            />
+          </div>
+        </IfCan>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -143,12 +130,7 @@ export default async function ViewMenuItemPage({
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-500">Status</p>
-                  <Badge
-                    className={statusColors[menuItem.status]}
-                    variant="outline"
-                  >
-                    {statusLabels[menuItem.status]}
-                  </Badge>
+                  <MenuStatusPill status={menuItem.status} />
                 </div>
               </div>
 

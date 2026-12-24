@@ -105,7 +105,7 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
                 statusColors[order.status] || 'bg-gray-100 text-gray-700'
               )}
             >
-              {order.status.replace('_', ' ')}
+              {order.status.replaceAll('_', ' ')}
             </Badge>
           </div>
         </CardHeader>

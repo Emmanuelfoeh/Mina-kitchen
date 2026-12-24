@@ -521,10 +521,10 @@ Totals: 10 Blocker, 17 High, 23 Medium, 6 Low. ISS-53 to ISS-55 were added durin
 
 ### ISS-56 The order list is wider than a laptop screen
 
-- **Status:** CONFIRMED (run), found during T-13. At 1280 pixels wide the last column and the export button are cut off, and one status reads "OUT FOR_DELIVERY".
+- **Status:** fixed in T-14. It was CONFIRMED (run), found during T-13. At 1280 pixels wide the last column and the export button are cut off, and one status reads "OUT FOR_DELIVERY".
 - **Evidence:** `src/components/admin/orders/orders-table.tsx`.
 - **Impact:** the owner has to scroll sideways to reach the actions of an order.
-- **Fix:** let the table scroll inside its card, and use `ORDER_STATUS_LABELS`.
+- **Fix:** let the table scroll inside its card, and write the status out in full.
 
 ### ISS-51 The seed script cannot be run twice
 

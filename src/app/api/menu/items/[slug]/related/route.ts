@@ -1,4 +1,5 @@
 import { withVendor } from '@/lib/request-context';
+import { orderableDishes } from '@/lib/menu-status';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const GET = withVendor({}, async (request: NextRequest, { db }) => {
@@ -41,7 +42,7 @@ export const GET = withVendor({}, async (request: NextRequest, { db }) => {
         AND: [
           { categoryId: currentItem.categoryId },
           { id: { not: currentItem.id } },
-          { status: 'ACTIVE' },
+          orderableDishes(),
         ],
       },
       include: {
@@ -65,7 +66,7 @@ export const GET = withVendor({}, async (request: NextRequest, { db }) => {
           AND: [
             { categoryId: { not: currentItem.categoryId } },
             { id: { not: currentItem.id } },
-            { status: 'ACTIVE' },
+            orderableDishes(),
           ],
         },
         include: {
@@ -92,7 +93,6 @@ export const GET = withVendor({}, async (request: NextRequest, { db }) => {
       image: item.image || '/placeholder-food.svg',
       images: item.image ? [item.image] : ['/placeholder-food.svg'],
       tags: item.tags ? JSON.parse(item.tags) : [],
-      status: item.status.toLowerCase(),
       slug: item.slug,
       customizations: item.customizations.map(customization => ({
         ...customization,

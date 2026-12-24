@@ -1,3 +1,4 @@
+import { isOrderable } from '@/lib/menu-status';
 import type { MenuItem, Package } from '@/types';
 
 /**
@@ -14,9 +15,7 @@ export function getRelatedMenuItems(
 ): MenuItem[] {
   // Filter out the current item and inactive items
   const availableItems = allItems.filter(
-    item =>
-      item.id !== currentItem.id &&
-      (item.status === 'active' || item.status === 'low_stock')
+    item => item.id !== currentItem.id && isOrderable(item.status)
   );
 
   // If the item has explicit related item IDs, use those first
@@ -182,9 +181,7 @@ export function getRelatedItemsForPackage(
     item => item.menuItemId
   );
   const availableItems = allItems.filter(
-    item =>
-      !packageItemIds.includes(item.id) &&
-      (item.status === 'active' || item.status === 'low_stock')
+    item => !packageItemIds.includes(item.id) && isOrderable(item.status)
   );
 
   // Get categories of items in the package
@@ -401,9 +398,7 @@ export function getComplementaryItems(
   maxItems: number = 4
 ): MenuItem[] {
   const availableItems = allItems.filter(
-    item =>
-      item.id !== currentItem.id &&
-      (item.status === 'active' || item.status === 'low_stock')
+    item => item.id !== currentItem.id && isOrderable(item.status)
   );
 
   // Define complementary relationships
@@ -499,9 +494,7 @@ export function getPopularItems(
   maxItems: number = 6
 ): MenuItem[] {
   const availableItems = allItems.filter(
-    item =>
-      !excludeIds.includes(item.id) &&
-      (item.status === 'active' || item.status === 'low_stock')
+    item => !excludeIds.includes(item.id) && isOrderable(item.status)
   );
 
   // Score items based on popularity indicators

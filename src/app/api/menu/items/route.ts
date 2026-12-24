@@ -1,4 +1,5 @@
 import { withVendor } from '@/lib/request-context';
+import { orderableDishes } from '@/lib/menu-status';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 
@@ -8,12 +9,10 @@ export const GET = withVendor({}, async (request: NextRequest, { db }) => {
     const category = searchParams.get('category');
     const search = searchParams.get('search');
 
-    // This is the public storefront: it only ever serves ACTIVE items. Status
+    // This is the public storefront: it only ever serves what can be ordered. Status
     // filtering is an admin concern and lives on /api/admin/menu/items — taking
     // it from the query string here let anyone read deactivated items.
-    const where: Prisma.MenuItemWhereInput = {
-      status: 'ACTIVE',
-    };
+    const where: Prisma.MenuItemWhereInput = orderableDishes();
 
     // Filter by category if specified
     if (category && category !== 'all') {
@@ -63,7 +62,6 @@ export const GET = withVendor({}, async (request: NextRequest, { db }) => {
       image: item.image || '/placeholder-food.svg',
       images: item.image ? [item.image] : ['/placeholder-food.svg'],
       tags: item.tags ? JSON.parse(item.tags) : [],
-      status: item.status.toLowerCase(),
       slug: item.slug,
       customizations: item.customizations.map(customization => ({
         ...customization,

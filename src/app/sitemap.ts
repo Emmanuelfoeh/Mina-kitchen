@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { forVendor } from '@/lib/db-scoped';
+import { orderableDishes } from '@/lib/menu-status';
 import { getRequestBaseUrl } from '@/lib/vendor-metadata';
 import { getCurrentVendorId } from '@/lib/vendor-context';
 
@@ -54,7 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // accepting connections.
     const [menuItems, packages] = await Promise.all([
       db.menuItem.findMany({
-        where: { status: 'ACTIVE' },
+        where: orderableDishes(),
         select: { slug: true, updatedAt: true },
       }),
       db.package.findMany({

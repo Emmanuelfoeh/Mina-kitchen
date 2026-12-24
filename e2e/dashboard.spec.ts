@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { signIn } from './sign-in';
 import { STORES } from './stores';
 
 const { url } = STORES.rival;
@@ -7,11 +8,7 @@ const { url } = STORES.rival;
 // The first screen an owner sees was an error, and the cards on the next one
 // all said zero. Rival Kitchen has three orders that no other test touches.
 test('an owner sees their own numbers', async ({ page }) => {
-  await page.goto(`${url}/auth/login?redirect=/admin`);
-  await page.getByLabel('Email Address').fill('owner@rival.example.com');
-  await page.getByLabel('Password').fill('TestPass123');
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  await page.waitForURL(`${url}/admin`);
+  await signIn(page, url, 'owner@rival.example.com', '/admin');
 
   const card = (title: string) =>
     page.getByText(title, { exact: true }).locator('xpath=../..');

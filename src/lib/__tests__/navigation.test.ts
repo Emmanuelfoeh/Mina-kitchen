@@ -21,7 +21,7 @@ const mockMenuItem: MenuItem = {
     isActive: true,
   },
   tags: ['spicy', 'rice'],
-  status: 'active',
+  status: 'ACTIVE',
   customizations: [],
   nutritionalInfo: {
     calories: 450,

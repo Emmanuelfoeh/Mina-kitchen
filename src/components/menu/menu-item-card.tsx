@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Flame, Leaf } from 'lucide-react';
 
+import { isOrderable } from '@/lib/menu-status';
 import type { MenuItem } from '@/types';
 import { useCurrency } from '@/hooks/use-currency';
 
@@ -22,11 +23,11 @@ export function MenuItemCard({
   const { format } = useCurrency();
   const getStatusBadge = () => {
     switch (menuItem.status) {
-      case 'sold_out':
+      case 'SOLD_OUT':
         return (
           <Badge className="border-0 bg-red-100 text-red-700">Sold Out</Badge>
         );
-      case 'low_stock':
+      case 'LOW_STOCK':
         return (
           <Badge className="border-0 bg-orange-100 text-orange-700">
             Limited
@@ -64,8 +65,7 @@ export function MenuItemCard({
     return null;
   };
 
-  const isAvailable =
-    menuItem.status === 'active' || menuItem.status === 'low_stock';
+  const isAvailable = isOrderable(menuItem.status);
 
   return (
     <Card className="group flex flex-col overflow-hidden rounded-xl border border-transparent bg-white transition-all duration-300 hover:border-[#f2330d]/20 hover:shadow-lg">

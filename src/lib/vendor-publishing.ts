@@ -1,6 +1,7 @@
 import { AuditAction, recordAudit, type AuditActor } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
+import { orderableDishes } from '@/lib/menu-status';
 
 /**
  * When a storefront becomes publicly reachable.
@@ -43,7 +44,7 @@ export async function publishIfReady(
   if (vendor.status === 'CANCELLED') return false;
 
   const sellable = await db.menuItem.count({
-    where: { vendorId, status: 'ACTIVE' },
+    where: { vendorId, ...orderableDishes() },
   });
   if (sellable === 0) return false;
 
@@ -84,7 +85,7 @@ export async function onboardingProgress(vendorId: string): Promise<{
       where: { id: vendorId },
       select: { status: true, publishedAt: true },
     }),
-    db.menuItem.count({ where: { vendorId, status: 'ACTIVE' } }),
+    db.menuItem.count({ where: { vendorId, ...orderableDishes() } }),
   ]);
 
   return {
