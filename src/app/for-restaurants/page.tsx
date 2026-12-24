@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { Check } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { isLaunched } from '@/lib/launch';
 import { PLANS } from '@/lib/plans';
 
 export const metadata: Metadata = {
   title: 'Run your restaurant online',
   description:
-    'Take orders from your own storefront, on your own domain. Menu, orders, staff and customers in one place. Free to start.',
+    'Take orders from your own storefront, at your own web address. Menu, orders, staff and customers in one place. Free to start.',
 };
 
 /**
@@ -23,10 +24,14 @@ export const metadata: Metadata = {
  * page sells is the shape of the offer; checkout quotes the real figure.
  */
 
-const STEPS = [
+const steps = () => [
   {
     title: 'Claim your address',
-    body: 'Pick a name and you get a storefront at yourstore.minakitchen.ca straight away. Bring your own domain whenever you are ready.',
+    body: `Pick a name and you get a storefront at yourstore.minakitchen.ca straight away.${
+      isLaunched('customDomains')
+        ? ' Bring your own domain whenever you are ready.'
+        : ''
+    }`,
   },
   {
     title: 'Add your menu',
@@ -38,13 +43,17 @@ const STEPS = [
   },
 ];
 
-const INCLUDED = [
+const included = () => [
   'Your own branded storefront',
   'A live order queue for the kitchen',
-  'Menu, packages and availability',
+  isLaunched('packages')
+    ? 'Menu, packages and availability'
+    : 'Menu and availability',
   'Staff accounts with their own sign-in',
   'Your customers and their order history',
-  'Your own domain, once you have one',
+  ...(isLaunched('customDomains')
+    ? ['Your own domain, once you have one']
+    : []),
 ];
 
 export default function ForRestaurantsPage() {
@@ -58,7 +67,7 @@ export default function ForRestaurantsPage() {
           Your kitchen, your storefront, your customers.
         </h1>
         <p className="text-muted-foreground mt-4 max-w-2xl text-lg">
-          Take orders online under your own name and your own domain — not a
+          Take orders online under your own name, at your own address — not a
           listing on somebody else&apos;s marketplace. No commission on what you
           sell.
         </p>
@@ -94,7 +103,7 @@ export default function ForRestaurantsPage() {
             Live in an afternoon
           </h2>
           <ol className="mt-8 grid gap-8 md:grid-cols-3">
-            {STEPS.map((step, index) => (
+            {steps().map((step, index) => (
               <li key={step.title}>
                 <span className="bg-foreground text-background flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold">
                   {index + 1}
@@ -114,7 +123,7 @@ export default function ForRestaurantsPage() {
           <div>
             <h2 className="text-foreground text-2xl font-bold">What you get</h2>
             <ul className="mt-6 space-y-3">
-              {INCLUDED.map(item => (
+              {included().map(item => (
                 <li key={item} className="flex items-start gap-3">
                   <Check
                     className="text-success mt-0.5 size-5 flex-none"

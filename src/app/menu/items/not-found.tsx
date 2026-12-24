@@ -6,9 +6,12 @@ import { Search, ArrowLeft, Utensils } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { useLaunched } from '@/components/providers/launch-provider';
+import { cn } from '@/lib/utils';
 
 export default function MenuItemNotFound() {
   const router = useRouter();
+  const packages = useLaunched('packages');
 
   const breadcrumbItems = [
     { label: 'Home', href: '/' },
@@ -42,7 +45,7 @@ export default function MenuItemNotFound() {
           </div>
 
           {/* Action Cards */}
-          <div className="mb-8 grid gap-6 sm:grid-cols-2">
+          <div className={cn('mb-8 grid gap-6', packages && 'sm:grid-cols-2')}>
             <Card>
               <CardContent className="p-6">
                 <h3 className="mb-3 text-lg font-semibold text-gray-900">
@@ -61,22 +64,25 @@ export default function MenuItemNotFound() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardContent className="p-6">
-                <h3 className="mb-3 text-lg font-semibold text-gray-900">
-                  Try Our Packages
-                </h3>
-                <p className="mb-4 text-gray-600">
-                  Explore our curated meal packages for great value and variety.
-                </p>
-                <Button asChild variant="outline" className="w-full">
-                  <Link href="/packages" className="flex items-center gap-2">
-                    <Utensils className="h-4 w-4" />
-                    View Packages
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+            {packages && (
+              <Card>
+                <CardContent className="p-6">
+                  <h3 className="mb-3 text-lg font-semibold text-gray-900">
+                    Try Our Packages
+                  </h3>
+                  <p className="mb-4 text-gray-600">
+                    Explore our curated meal packages for great value and
+                    variety.
+                  </p>
+                  <Button asChild variant="outline" className="w-full">
+                    <Link href="/packages" className="flex items-center gap-2">
+                      <Utensils className="h-4 w-4" />
+                      View Packages
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           {/* Popular Categories */}

@@ -18,6 +18,7 @@ import {
 import { makeRequest, signTestToken, readJson } from '@/test/request';
 
 import { POST as createVendor } from '../vendors/route';
+import { PATCH as updateVendor } from '../vendors/[id]/route';
 
 jest.setTimeout(30_000);
 
@@ -25,6 +26,7 @@ let f: Fixtures;
 let superToken: string;
 
 beforeEach(async () => {
+  delete process.env.ENABLE_CUSTOM_DOMAINS;
   await resetDatabase();
   f = await seedFixtures();
 
@@ -145,11 +147,32 @@ describe('custom domain validation', () => {
     expect((await create({ ...valid, customDomain })).status).toBe(400);
   });
 
+  const domain = { customDomain: 'shop.example.com' };
+
   it('accepts a real hostname', async () => {
-    const { status } = await create({
-      ...valid,
-      customDomain: 'shop.example.com',
-    });
-    expect(status).toBe(200);
+    process.env.ENABLE_CUSTOM_DOMAINS = 'true';
+    expect((await create({ ...valid, ...domain })).status).toBe(200);
+  });
+
+  it('is refused while custom domains are switched off', async () => {
+    expect((await create({ ...valid, ...domain })).status).toBe(400);
+
+    const patch = async (body: unknown) =>
+      (
+        await updateVendor(
+          makeRequest('/api/admin/vendors/x', {
+            method: 'PATCH',
+            body,
+            token: superToken,
+          }),
+          { params: Promise.resolve({ id: f.vendor.id }) }
+        )
+      ).status;
+
+    expect(await patch(domain)).toBe(400);
+
+    // The console sends the whole form back, including a domain already set.
+    await db.vendor.update({ where: { id: f.vendor.id }, data: domain });
+    expect(await patch({ ...domain, name: 'New name' })).toBe(200);
   });
 });

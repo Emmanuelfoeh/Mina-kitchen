@@ -307,6 +307,26 @@ Provider-agnostic by construction. `src/lib/billing/provider.ts` is the seam; `p
 
 See `DEPLOYMENT.md` for the webhook URL, plan codes and the required cron.
 
+### Parts that are switched off
+
+Packages, subscriptions and custom domains are built but not ready to offer.
+`src/lib/launch.ts` holds one switch for each (`ENABLE_PACKAGES`,
+`ENABLE_SUBSCRIPTIONS`, `ENABLE_CUSTOM_DOMAINS`), off unless exactly `true`.
+Off means it does not exist:
+
+- **APIs** answer 404 in `middleware.ts`, from the table in `launch.ts`.
+- **Pages** answer 404 from a `layout.tsx` that exports `launchLayout(feature)`.
+- **Links and wording** go through `isLaunched()` on the server and
+  `useLaunched()` in the browser. Admin destinations use `launch` in
+  `admin-nav.ts`.
+
+`launch.test.ts` finds these pages and APIs on disk, so a new one fails until it
+is covered. `e2e/launch.spec.ts` looks for leftover links, and runs the same
+build a second time with everything switched on. A handler called directly in a
+Jest test skips middleware, so it answers as if switched on.
+
+This is one switch for the whole platform. What a plan includes is `plans.ts`.
+
 ### Vendor self-service
 
 - **`/admin/settings`** + `GET|PATCH /api/admin/vendor` — a vendor edits its own branding, business details and opening hours, without a platform admin. The schema is an **allowlist**: `subdomain`, `customDomain`, `plan`, `status`, `billingCycle` and `trialEndsAt` are not in it, because a vendor that could set its own status could un-suspend itself. The `settings` JSON blob is merged, never replaced — it also holds plan limits and feature flags this endpoint knows nothing about.

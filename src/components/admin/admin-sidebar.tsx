@@ -5,9 +5,9 @@ import { usePathname } from 'next/navigation';
 import { ExternalLink, LogOut } from 'lucide-react';
 
 import { AdminIdentity } from '@/components/admin/admin-identity';
-import { adminNavItems, isAdminNavActive } from '@/components/admin/admin-nav';
+import { isAdminNavActive } from '@/components/admin/admin-nav';
+import { useAdminNav } from '@/hooks/use-admin-nav';
 import { useAdminSignOut } from '@/hooks/use-admin-sign-out';
-import { useCapabilities } from '@/hooks/use-capabilities';
 import { cn } from '@/lib/utils';
 
 /**
@@ -22,14 +22,8 @@ import { cn } from '@/lib/utils';
  */
 export function AdminSidebar({ className }: { className?: string }) {
   const pathname = usePathname();
-  const { can, isLoading } = useCapabilities();
+  const items = useAdminNav();
   const { signOut, isSigningOut } = useAdminSignOut();
-
-  // Rendered optimistically while the role is still loading: a sidebar that
-  // pops items in a moment after paint reads as broken.
-  const items = isLoading
-    ? adminNavItems
-    : adminNavItems.filter(item => can(item.capability));
 
   return (
     <div

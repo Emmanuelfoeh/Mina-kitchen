@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { useLaunched } from '@/components/providers/launch-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CountedResource, PlanLimits } from '@/lib/plans';
 
@@ -67,6 +68,7 @@ const BAR_TONE: Record<Tone, string> = {
 export function PlanUsage() {
   const [data, setData] = useState<Usage | null>(null);
   const [denied, setDenied] = useState(false);
+  const packages = useLaunched('packages');
 
   useEffect(() => {
     let cancelled = false;
@@ -103,7 +105,10 @@ export function PlanUsage() {
   if (denied) return null;
   if (!data) return <Skeleton className="h-64 w-full" />;
 
-  const anyExhausted = data.exhausted.length > 0;
+  const shown = ORDER.filter(resource => resource !== 'packages' || packages);
+  const anyExhausted = shown.some(resource =>
+    data.exhausted.includes(resource)
+  );
 
   return (
     <Card>
@@ -117,7 +122,7 @@ export function PlanUsage() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {ORDER.map(resource => {
+        {shown.map(resource => {
           const used = data.usage[resource] ?? 0;
           const limit = data.limits[resource];
           const tone = toneFor(used, limit);

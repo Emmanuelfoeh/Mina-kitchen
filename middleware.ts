@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify, type JWTPayload } from 'jose';
 
+import { isUnlaunchedApi } from '@/lib/launch';
 import { isVendorAdminRole } from '@/lib/permissions';
 import {
   isMarketingHost,
@@ -37,6 +38,12 @@ async function verifyToken(token: string): Promise<JWTPayload | null> {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hostname = request.headers.get('host') || '';
+
+  // An API that is switched off does not exist, whoever asks. Its pages answer
+  // for themselves, in `launchLayout`, so they keep the site around them.
+  if (isUnlaunchedApi(pathname)) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
 
   // Skip middleware for static files, health checks, and Next.js internals
   if (

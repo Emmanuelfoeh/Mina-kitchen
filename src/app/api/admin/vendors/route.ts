@@ -3,6 +3,7 @@ import { VendorPlan, VendorStatus, type Prisma } from '@prisma/client';
 import { requirePlatformAdmin } from '@/lib/auth';
 import { AuditAction, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
+import { isLaunched } from '@/lib/launch';
 import { subdomainSchema } from '@/lib/subdomain';
 import { z } from 'zod';
 import {
@@ -141,6 +142,13 @@ export const POST = requirePlatformAdmin(
 
       // Check custom domain if provided
       if (validatedData.customDomain) {
+        if (!isLaunched('customDomains')) {
+          return NextResponse.json(
+            { error: 'Custom domains are not available yet' },
+            { status: 400 }
+          );
+        }
+
         const existingDomain = await db.vendor.findUnique({
           where: { customDomain: validatedData.customDomain },
         });

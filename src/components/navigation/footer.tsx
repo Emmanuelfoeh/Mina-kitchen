@@ -3,11 +3,13 @@
 import Link from 'next/link';
 import { MapPin, Phone, Mail } from 'lucide-react';
 import { VendorLogo } from '@/components/vendor/vendor-logo';
+import { useLaunched } from '@/components/providers/launch-provider';
 import { useVendorContext } from '@/components/vendor/vendor-provider';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
   const { branding, isPlatformStore } = useVendorContext();
+  const packages = useLaunched('packages');
 
   return (
     <footer className="border-t border-[#f4e9e7] bg-[#fcf9f8] pt-12 pb-8">
@@ -66,14 +68,16 @@ export function Footer() {
                   Menu
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/packages"
-                  className="transition-colors hover:text-[#f2330d]"
-                >
-                  Packages
-                </Link>
-              </li>
+              {packages && (
+                <li>
+                  <Link
+                    href="/packages"
+                    className="transition-colors hover:text-[#f2330d]"
+                  >
+                    Packages
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link
                   href="/about"

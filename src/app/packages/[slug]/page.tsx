@@ -1,8 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import Image from 'next/image';
-import { Suspense } from 'react';
-import { generateSlug } from '@/lib/utils';
+import { cache, Suspense } from 'react';
 import { BreadcrumbGenerator } from '@/lib/navigation';
 import { formatMoney } from '@/lib/money';
 import { getCurrentVendor } from '@/lib/vendor-context';
@@ -29,53 +28,26 @@ import { PackageAnalyticsWrapper } from '@/components/analytics/package-analytic
 import type { Package, MenuItem } from '@/types';
 import { forVendor } from '@/lib/db-scoped';
 import { orderableDishes } from '@/lib/menu-status';
+import { findPackageBySlug, listPackages } from '@/lib/package-view';
 import { getCurrentVendorId } from '@/lib/vendor-context';
+import { getRequestBaseUrl } from '@/lib/vendor-metadata';
 import { logger } from '@/lib/logger';
 
 interface PackagePageProps {
-  params: {
+  params: Promise<{
     slug: string;
-  };
+  }>;
 }
 
-// Fetch package data from API
-async function getPackageBySlug(slug: string): Promise<Package | null> {
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/packages/slug/${slug}`,
-      { cache: 'no-store' }
-    );
+/** This restaurant's package. Read once for both the metadata and the page. */
+const getPackageBySlug = cache(async (slug: string) => {
+  const vendorId = await getCurrentVendorId();
+  return vendorId ? findPackageBySlug(forVendor(vendorId), slug) : null;
+});
 
-    if (!response.ok) {
-      return null;
-    }
-
-    const data = await response.json();
-    return data.success ? data.data : null;
-  } catch (error) {
-    console.error('Error fetching package:', error);
-    return null;
-  }
-}
-
-// Fetch all packages for static generation and related packages
 async function getAllPackages(): Promise<Package[]> {
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/packages`,
-      { cache: 'no-store' }
-    );
-
-    if (!response.ok) {
-      return [];
-    }
-
-    const data = await response.json();
-    return data.success ? data.data : [];
-  } catch (error) {
-    console.error('Error fetching packages:', error);
-    return [];
-  }
+  const vendorId = await getCurrentVendorId();
+  return vendorId ? listPackages(forVendor(vendorId)) : [];
 }
 
 // Fetch all menu items
@@ -110,17 +82,6 @@ async function getAllMenuItems(): Promise<MenuItem[]> {
   }
 }
 
-/**
- * Nothing is prerendered at build time.
- *
- * Which package a slug refers to depends on the vendor, resolved from the
- * request host — unavailable during the build. Prerendering one page per slug
- * across all vendors would serve one store's package on another's domain.
- */
-export async function generateStaticParams() {
-  return [];
-}
-
 // Generate metadata for SEO
 export async function generateMetadata({
   params,
@@ -142,7 +103,7 @@ export async function generateMetadata({
 
   const individualPrice = calculateIndividualPrice(pkg);
   const savings = individualPrice - pkg.price;
-  const canonicalUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'https://minakitchen.com'}/packages/${slug}`;
+  const canonicalUrl = `${await getRequestBaseUrl()}/packages/${slug}`;
 
   return {
     title: pkg.seoTitle || `${pkg.name} · ${storeName}`,

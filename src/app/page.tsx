@@ -5,6 +5,7 @@ import { ArrowRight, Check, Clock, MapPin, Phone } from 'lucide-react';
 import { PopularDishes } from '@/components/home/popular-dishes';
 import { Button } from '@/components/ui/button';
 import { forVendor } from '@/lib/db-scoped';
+import { isLaunched } from '@/lib/launch';
 import { hoursToday, parseOpeningHours } from '@/lib/opening-hours';
 import { safeJsonParse } from '@/lib/query-params';
 import { formatMoney } from '@/lib/money';
@@ -45,13 +46,14 @@ export default async function Home() {
   const settings = (vendor?.settings ?? {}) as VendorSettings;
 
   // The three cheapest active packages, actually belonging to this vendor.
-  const packages = vendor
-    ? await forVendor(vendor.id).package.findMany({
-        where: { isActive: true },
-        orderBy: { price: 'asc' },
-        take: 3,
-      })
-    : [];
+  const packages =
+    vendor && isLaunched('packages')
+      ? await forVendor(vendor.id).package.findMany({
+          where: { isActive: true },
+          orderBy: { price: 'asc' },
+          take: 3,
+        })
+      : [];
 
   const storeName = vendor?.name ?? 'Our kitchen';
   const headline = settings.headline?.trim() || `Fresh food from ${storeName}`;

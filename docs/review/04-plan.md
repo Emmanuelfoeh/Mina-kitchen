@@ -219,6 +219,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 #### T-15 Hide what is not ready
 
+**Status:** done on 2026-12-24. The switches are `ENABLE_PACKAGES`, `ENABLE_SUBSCRIPTIONS` and `ENABLE_CUSTOM_DOMAINS`, off unless set to `true` (`src/lib/launch.ts`). A browser test visits the platform's own page and 16 storefront and admin pages looking for a leftover link or mention. A second server runs the same build with everything on, and each restaurant's package page opens there with its own price. All five new browser tests fail on the old code. ISS-25, ISS-29, GAP-06 and GAP-15 are hidden, not fixed: read them before switching one on. The operator's own domain page has not been opened in a browser, because nobody can sign in there until T-17.
+
 - **Covers:** ISS-01 (package page), ISS-18, ISS-25, GAP-06. Also contains ISS-29 and GAP-15.
 - **Files:** navigation, home page, `src/app/packages/**`, `src/app/subscriptions/**`, `src/app/api/subscriptions/**`, the domain section and API in settings
 - **Approach:** put packages, subscriptions and custom domains behind switches that are off, in the pages **and** the API. Remove `generateStaticParams` from the package page and make it read the database directly now, so it is correct when you switch it on.

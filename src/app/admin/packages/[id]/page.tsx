@@ -1,15 +1,16 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { cookies } from 'next/headers';
 import { PackageForm } from '@/components/admin/packages/package-form';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { adminPage } from '@/lib/admin-page';
+import { toPackage } from '@/lib/package-view';
 
 interface EditPackagePageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export async function generateMetadata({
@@ -26,29 +27,17 @@ export async function generateMetadata({
 export default async function EditPackagePage({
   params,
 }: EditPackagePageProps) {
+  const { db } = await adminPage('packages:write');
   const { id } = await params;
 
-  // Get cookies for authentication
-  const cookieStore = await cookies();
-  const authToken = cookieStore.get('auth-token')?.value;
+  // Bound to this restaurant: another one's package is simply not there.
+  const row = await db.package.findFirst({
+    where: { id },
+    include: { includedItems: true },
+  });
+  if (!row) notFound();
 
-  // Fetch package data with authentication
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/admin/packages/${id}`,
-    {
-      cache: 'no-store',
-      headers: {
-        Cookie: `auth-token=${authToken}`,
-        'Content-Type': 'application/json',
-      },
-    }
-  );
-
-  if (!response.ok) {
-    notFound();
-  }
-
-  const { data: packageData } = await response.json();
+  const packageData = toPackage(row);
 
   return (
     <div className="space-y-6">

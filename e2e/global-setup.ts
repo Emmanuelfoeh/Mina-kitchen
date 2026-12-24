@@ -6,6 +6,7 @@ import { disconnect, resetDatabase, seedFixtures } from '@/test/db';
 import {
   DAILY,
   ORDERED,
+  PACKAGE,
   RIVAL_ONLY_SLUG,
   SEEDED_ORDER,
   SHARED_SLUG,
@@ -97,6 +98,35 @@ export default async function globalSetup(): Promise<void> {
       categoryId: category.id,
     })),
   });
+
+  // On sale in both, so that nothing is hidden only for want of data.
+  for (const [vendorId, menuItemId, price] of [
+    [vendor.id, plantain.id, 40],
+    [
+      otherVendor.id,
+      (
+        await db.menuItem.findFirstOrThrow({
+          where: { vendorId: otherVendor.id, slug: RIVAL_ONLY_SLUG },
+        })
+      ).id,
+      9000,
+    ],
+  ] as const) {
+    await db.package.create({
+      data: {
+        vendorId,
+        name: PACKAGE.name,
+        slug: PACKAGE.slug,
+        description: 'Enough for four',
+        type: 'WEEKLY',
+        price,
+        features: '[]',
+        includedItems: {
+          create: { menuItemId, quantity: 2, includedCustomizations: '[]' },
+        },
+      },
+    });
+  }
 
   // An owner and three orders that no test changes, for counting.
   const { passwordHash } = await db.user.findUniqueOrThrow({

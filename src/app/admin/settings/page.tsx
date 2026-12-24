@@ -5,6 +5,7 @@ import { BillingPanel } from '@/components/admin/settings/billing-panel';
 import { CustomDomain } from '@/components/admin/settings/custom-domain';
 import { PlanUsage } from '@/components/admin/settings/plan-usage';
 import { VendorSettingsForm } from '@/components/admin/settings/vendor-settings-form';
+import { isLaunched } from '@/lib/launch';
 
 export const metadata: Metadata = {
   title: 'Settings',
@@ -32,7 +33,7 @@ export default function SettingsPage() {
 
       <BillingPanel />
 
-      <CustomDomain />
+      {isLaunched('customDomains') && <CustomDomain />}
 
       <VendorSettingsForm />
     </div>

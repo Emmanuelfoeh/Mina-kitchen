@@ -1,7 +1,6 @@
 import { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { cookies } from 'next/headers';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,12 +16,13 @@ import {
 import Link from 'next/link';
 import type { Package } from '@/types';
 import { formatMoney } from '@/lib/money';
-import { getCurrentVendor } from '@/lib/vendor-context';
+import { adminPage } from '@/lib/admin-page';
+import { toPackage } from '@/lib/package-view';
 
 interface ViewPackagePageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export async function generateMetadata({
@@ -39,35 +39,17 @@ export async function generateMetadata({
 export default async function ViewPackagePage({
   params,
 }: ViewPackagePageProps) {
-  const vendor = await getCurrentVendor('admin');
+  const { vendor, db } = await adminPage('packages:read');
   const { id } = await params;
 
-  // Get cookies for authentication
-  const cookieStore = await cookies();
-  const authToken = cookieStore.get('auth-token')?.value;
+  // Bound to this restaurant: another one's package is simply not there.
+  const row = await db.package.findFirst({
+    where: { id },
+    include: { includedItems: true },
+  });
+  if (!row) notFound();
 
-  // Fetch package data with authentication
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/admin/packages/${id}`,
-    {
-      cache: 'no-store',
-      headers: {
-        Cookie: `auth-token=${authToken}`,
-        'Content-Type': 'application/json',
-      },
-    }
-  );
-
-  if (!response.ok) {
-    notFound();
-  }
-
-  const { data: packageData } = (await response.json()) as { data: Package };
-  // Timestamps aren't on the Package type; read them via a narrow local.
-  const pkgMeta = packageData as {
-    createdAt?: string | Date;
-    updatedAt?: string | Date;
-  };
+  const packageData = toPackage(row);
 
   const getTypeBadge = (type: Package['type']) => {
     const colors = {
@@ -273,7 +255,7 @@ export default async function ViewPackagePage({
               <div className="flex items-center justify-between">
                 <span className="text-gray-600">Price</span>
                 <span className="text-2xl font-bold text-green-600">
-                  {formatMoney(Number(packageData.price), vendor?.currency)}
+                  {formatMoney(packageData.price, vendor.currency)}
                 </span>
               </div>
               <Separator />
@@ -317,23 +299,23 @@ export default async function ViewPackagePage({
                   {packageData.id}
                 </p>
               </div>
-              {pkgMeta.createdAt && (
+              {packageData.createdAt && (
                 <div>
                   <label className="text-sm font-medium text-gray-700">
                     Created
                   </label>
                   <p className="mt-1 text-sm text-gray-900">
-                    {new Date(pkgMeta.createdAt).toLocaleDateString()}
+                    {new Date(packageData.createdAt).toLocaleDateString()}
                   </p>
                 </div>
               )}
-              {pkgMeta.updatedAt && (
+              {packageData.updatedAt && (
                 <div>
                   <label className="text-sm font-medium text-gray-700">
                     Last Updated
                   </label>
                   <p className="mt-1 text-sm text-gray-900">
-                    {new Date(pkgMeta.updatedAt).toLocaleDateString()}
+                    {new Date(packageData.updatedAt).toLocaleDateString()}
                   </p>
                 </div>
               )}

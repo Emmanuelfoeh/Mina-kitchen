@@ -9,8 +9,14 @@
  */
 export const PORT = 3100;
 
-export function storeUrl(subdomain: 'default' | 'rival'): string {
-  return `http://${subdomain}.e2e.localhost:${PORT}`;
+/** The same build, with everything in `src/lib/launch.ts` switched on. */
+export const LAUNCHED_PORT = 3101;
+
+export function storeUrl(
+  subdomain: 'default' | 'rival',
+  port: number = PORT
+): string {
+  return `http://${subdomain}.e2e.localhost:${port}`;
 }
 
 /** A dish both restaurants sell, under one slug, as different dishes. */
@@ -42,6 +48,13 @@ export const DAILY = {
   name: 'Stew Of The Day',
   slug: 'stew-of-the-day',
   tag: 'smoky',
+};
+
+/** A package both restaurants have, under one slug, at different prices. */
+export const PACKAGE = {
+  name: 'Family Box',
+  slug: 'family-box',
+  price: { default: '40.00', rival: '9,000.00' },
 };
 
 /** Sold by the rival only. */

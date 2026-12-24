@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { Home, Search, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useLaunched } from '@/components/providers/launch-provider';
 import { getSuggestedUrls } from '@/lib/redirects';
 import { useEffect, useState } from 'react';
 
 export default function NotFound() {
+  const packages = useLaunched('packages');
   const [suggestedUrls, setSuggestedUrls] = useState<
     Array<{ href: string; label: string }>
   >([]);
@@ -15,12 +17,14 @@ export default function NotFound() {
   useEffect(() => {
     // Get suggested URLs based on the current path
     const fetchSuggestions = async () => {
-      const urls = await getSuggestedUrls(window.location.pathname);
+      const urls = await getSuggestedUrls(window.location.pathname, {
+        packages,
+      });
       setSuggestedUrls(urls);
     };
 
     fetchSuggestions();
-  }, []);
+  }, [packages]);
 
   return (
     <div className="container mx-auto px-4 py-8">

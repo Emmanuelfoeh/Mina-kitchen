@@ -74,7 +74,9 @@ describe('Redirect utilities', () => {
 
   describe('getSuggestedUrls', () => {
     it('should always include main pages', async () => {
-      const suggestions = await getSuggestedUrls('/invalid-path');
+      const suggestions = await getSuggestedUrls('/invalid-path', {
+        packages: true,
+      });
 
       expect(suggestions).toEqual(
         expect.arrayContaining([
@@ -86,17 +88,36 @@ describe('Redirect utilities', () => {
     });
 
     it('should suggest menu items for menu-related paths', async () => {
-      const suggestions = await getSuggestedUrls('/menu/invalid-item');
+      const suggestions = await getSuggestedUrls('/menu/invalid-item', {
+        packages: true,
+      });
 
       expect(suggestions.length).toBeGreaterThan(3);
       expect(suggestions.some(s => s.href.includes('/menu/items/'))).toBe(true);
     });
 
     it('should suggest packages for package-related paths', async () => {
-      const suggestions = await getSuggestedUrls('/package/invalid-package');
+      const suggestions = await getSuggestedUrls('/package/invalid-package', {
+        packages: true,
+      });
 
       expect(suggestions.length).toBeGreaterThan(3);
       expect(suggestions.some(s => s.href.includes('/packages/'))).toBe(true);
+    });
+
+    it('should not mention packages while they are switched off', async () => {
+      const suggestions = await getSuggestedUrls('/packages/family-feast', {
+        packages: false,
+      });
+
+      expect(suggestions.map(s => s.href)).toEqual(['/', '/menu']);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("should ask the restaurant's own site, not one fixed address", async () => {
+      await getSuggestedUrls('/menu/invalid-item', { packages: false });
+
+      expect(fetch).toHaveBeenCalledWith('/api/menu/items');
     });
   });
 

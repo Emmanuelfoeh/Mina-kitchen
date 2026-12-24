@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { useLaunched } from '@/components/providers/launch-provider';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -74,6 +75,7 @@ export function VendorSettingsForm() {
   const [cuisineText, setCuisineText] = useState('');
   const [socialText, setSocialText] = useState('');
   const [saving, setSaving] = useState(false);
+  const customDomains = useLaunched('customDomains');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -445,7 +447,12 @@ export function VendorSettingsForm() {
         </CardHeader>
         <CardContent className="grid gap-4 text-sm sm:grid-cols-2">
           <ReadOnly label="Web address" value={`${profile.subdomain}`} />
-          <ReadOnly label="Custom domain" value={profile.customDomain ?? '—'} />
+          {customDomains && (
+            <ReadOnly
+              label="Custom domain"
+              value={profile.customDomain ?? '—'}
+            />
+          )}
           <ReadOnly label="Plan" value={profile.plan} />
           <ReadOnly label="Status" value={profile.status} />
         </CardContent>

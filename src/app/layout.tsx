@@ -28,6 +28,8 @@ import {
   publicBranding,
 } from '@/lib/vendor-context';
 import { brandStyle } from '@/lib/brand';
+import { launchState } from '@/lib/launch';
+import { LaunchProvider } from '@/components/providers/launch-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { VendorProvider } from '@/components/vendor/vendor-provider';
@@ -152,29 +154,31 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <SkipLink href="#main-content">Skip to main content</SkipLink>
-        <AccessibilityProvider>
-          <QueryProvider>
-            <VendorProvider initialVendor={publicBranding(brandVendor)}>
-              <ErrorBoundary>
-                <AnalyticsProvider>
-                  <AuthProvider>
-                    <NavigationTracker />
-                    <StorefrontNotice vendor={vendor} />
-                    {marketing ? <MarketingNav /> : <ConditionalNav />}
-                    <main id="main-content" tabIndex={-1}>
-                      {children}
-                    </main>
-                    {marketing ? <MarketingFooter /> : <ConditionalFooter />}
-                    <ConditionalCartSidebar marketing={marketing} />
-                    <Toaster position="top-right" />
-                    {/* <AnalyticsDebugPanel /> */}
-                    {/* <ContrastChecker /> */}
-                  </AuthProvider>
-                </AnalyticsProvider>
-              </ErrorBoundary>
-            </VendorProvider>
-          </QueryProvider>
-        </AccessibilityProvider>
+        <LaunchProvider value={launchState()}>
+          <AccessibilityProvider>
+            <QueryProvider>
+              <VendorProvider initialVendor={publicBranding(brandVendor)}>
+                <ErrorBoundary>
+                  <AnalyticsProvider>
+                    <AuthProvider>
+                      <NavigationTracker />
+                      <StorefrontNotice vendor={vendor} />
+                      {marketing ? <MarketingNav /> : <ConditionalNav />}
+                      <main id="main-content" tabIndex={-1}>
+                        {children}
+                      </main>
+                      {marketing ? <MarketingFooter /> : <ConditionalFooter />}
+                      <ConditionalCartSidebar marketing={marketing} />
+                      <Toaster position="top-right" />
+                      {/* <AnalyticsDebugPanel /> */}
+                      {/* <ContrastChecker /> */}
+                    </AuthProvider>
+                  </AnalyticsProvider>
+                </ErrorBoundary>
+              </VendorProvider>
+            </QueryProvider>
+          </AccessibilityProvider>
+        </LaunchProvider>
       </body>
     </html>
   );

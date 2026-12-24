@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { forVendor } from '@/lib/db-scoped';
+import { isLaunched } from '@/lib/launch';
 import { orderableDishes } from '@/lib/menu-status';
 import { getRequestBaseUrl } from '@/lib/vendor-metadata';
 import { getCurrentVendorId } from '@/lib/vendor-context';
@@ -23,12 +24,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily' as const,
       priority: 0.9,
     },
-    {
-      url: `${baseUrl}/packages`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    },
+    ...(isLaunched('packages')
+      ? [
+          {
+            url: `${baseUrl}/packages`,
+            lastModified: new Date(),
+            changeFrequency: 'weekly' as const,
+            priority: 0.8,
+          },
+        ]
+      : []),
     {
       url: `${baseUrl}/about`,
       lastModified: new Date(),
@@ -58,11 +63,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         where: orderableDishes(),
         select: { slug: true, updatedAt: true },
       }),
-      db.package.findMany({
-        // Package.slug is nullable; a null one would render as /packages/null.
-        where: { vendorId, isActive: true, slug: { not: null } },
-        select: { slug: true, updatedAt: true },
-      }),
+      isLaunched('packages')
+        ? db.package.findMany({
+            // Package.slug is nullable; a null one would render as
+            // /packages/null.
+            where: { isActive: true, slug: { not: null } },
+            select: { slug: true, updatedAt: true },
+          })
+        : [],
     ]);
 
     const menuItemPages: MetadataRoute.Sitemap = menuItems.map(item => ({

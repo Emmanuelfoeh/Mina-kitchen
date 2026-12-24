@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { usePathname, useRouter } from 'next/navigation';
 import { announceToScreenReader } from '@/lib/accessibility';
 import { VendorLogo } from '@/components/vendor/vendor-logo';
+import { useLaunched } from '@/components/providers/launch-provider';
 
 export function MainNav() {
   const { getTotalItems, toggleCart } = useCartSafe();
@@ -20,11 +21,13 @@ export function MainNav() {
   const router = useRouter();
   const totalItems = getTotalItems();
   const [, setIsMobileMenuOpen] = useState(false);
+  const packages = useLaunched('packages');
+  const subscriptions = useLaunched('subscriptions');
 
   const navLinks = [
     { href: '/', label: 'Home' },
     { href: '/menu', label: 'Menu' },
-    { href: '/packages', label: 'Packages' },
+    ...(packages ? [{ href: '/packages', label: 'Packages' }] : []),
     { href: '/about', label: 'About' },
     { href: '/contact', label: 'Contact' },
   ];
@@ -93,9 +96,11 @@ export function MainNav() {
                 </Button>
               )}
 
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/subscriptions">Subscriptions</Link>
-              </Button>
+              {subscriptions && (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/subscriptions">Subscriptions</Link>
+                </Button>
+              )}
 
               <Button variant="ghost" size="icon" asChild>
                 <Link href="/profile" aria-label="User profile">

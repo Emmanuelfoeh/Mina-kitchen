@@ -4,6 +4,7 @@ import { assertTransition, VendorTransitionError } from '@/lib/vendor-status';
 import { requirePlatformAdmin } from '@/lib/auth';
 import { AuditAction, changedFields, recordAudit } from '@/lib/audit';
 import { db } from '@/lib/db';
+import { isLaunched } from '@/lib/launch';
 import { z } from 'zod';
 import { safeJsonParse } from '@/lib/query-params';
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from '@/lib/money';
@@ -139,6 +140,13 @@ export const PATCH = requirePlatformAdmin(
         validatedData.customDomain &&
         validatedData.customDomain !== existingVendor.customDomain
       ) {
+        if (!isLaunched('customDomains')) {
+          return NextResponse.json(
+            { error: 'Custom domains are not available yet' },
+            { status: 400 }
+          );
+        }
+
         const existingDomain = await db.vendor.findUnique({
           where: { customDomain: validatedData.customDomain },
         });

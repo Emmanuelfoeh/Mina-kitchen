@@ -6,9 +6,9 @@ import { usePathname } from 'next/navigation';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ExternalLink, LogOut, MoreHorizontal, X } from 'lucide-react';
 
-import { adminNavItems, isAdminNavActive } from '@/components/admin/admin-nav';
+import { isAdminNavActive } from '@/components/admin/admin-nav';
+import { useAdminNav } from '@/hooks/use-admin-nav';
 import { useAdminSignOut } from '@/hooks/use-admin-sign-out';
-import { useCapabilities } from '@/hooks/use-capabilities';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,13 +27,9 @@ import { cn } from '@/lib/utils';
  */
 export function AdminMobileNav() {
   const pathname = usePathname();
-  const { can, isLoading } = useCapabilities();
+  const permitted = useAdminNav();
   const { signOut, isSigningOut } = useAdminSignOut();
   const [moreOpen, setMoreOpen] = useState(false);
-
-  const permitted = isLoading
-    ? adminNavItems
-    : adminNavItems.filter(item => can(item.capability));
 
   const primary = permitted.filter(item => item.primary).slice(0, 4);
   const overflow = permitted.filter(item => !primary.includes(item));

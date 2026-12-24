@@ -2,6 +2,8 @@ import Link from 'next/link';
 
 import type { Metadata } from 'next';
 
+import { isLaunched } from '@/lib/launch';
+
 export const metadata: Metadata = {
   title: { default: 'Platform', template: '%s · Platform' },
   // The operator console is not a public page.
@@ -31,9 +33,11 @@ export default function PlatformLayout({
             <Link href="/platform" className="hover:underline">
               Vendors
             </Link>
-            <Link href="/platform/domains" className="hover:underline">
-              Domains
-            </Link>
+            {isLaunched('customDomains') && (
+              <Link href="/platform/domains" className="hover:underline">
+                Domains
+              </Link>
+            )}
             <Link href="/platform/audit" className="hover:underline">
               Audit log
             </Link>

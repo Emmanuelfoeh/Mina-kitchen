@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useLaunched } from '@/components/providers/launch-provider';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Vendor, VendorPlan, VendorStatus } from '@/types';
@@ -74,6 +75,7 @@ export function VendorFormDialog({
   onSuccess,
 }: VendorFormDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const customDomains = useLaunched('customDomains');
   const isEdit = !!vendor;
 
   const form = useForm<VendorFormValues>({
@@ -195,22 +197,24 @@ export function VendorFormDialog({
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="customDomain"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Custom Domain (Optional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="www.jollofhub.com" {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      Optional custom domain for this vendor
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {customDomains && (
+                <FormField
+                  control={form.control}
+                  name="customDomain"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Custom Domain (Optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="www.jollofhub.com" {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        Optional custom domain for this vendor
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
             </div>
 
             {/* Contact Info */}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { useLaunched } from '@/components/providers/launch-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
@@ -99,6 +100,7 @@ function money(minorUnits: number, currency: string): string {
 
 export function PlatformMetrics() {
   const [data, setData] = useState<Metrics | null>(null);
+  const customDomains = useLaunched('customDomains');
 
   useEffect(() => {
     let cancelled = false;
@@ -121,8 +123,10 @@ export function PlatformMetrics() {
   if (!data) return <Skeleton className="h-56 w-full" />;
 
   const { attention, signups, vendors } = data;
-  const needsAttention =
-    attention.domainsAwaitingActivation + attention.vendorsInArrearsOrSuspended;
+  const domainsWaiting = customDomains
+    ? attention.domainsAwaitingActivation
+    : 0;
+  const needsAttention = domainsWaiting + attention.vendorsInArrearsOrSuspended;
 
   return (
     <section className="space-y-6">
@@ -131,14 +135,14 @@ export function PlatformMetrics() {
         // list rather than a report.
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
           <span className="font-semibold text-amber-900">Needs attention</span>
-          {attention.domainsAwaitingActivation > 0 && (
+          {domainsWaiting > 0 && (
             <Link
               href="/platform/domains"
               className="text-amber-900 underline underline-offset-2"
             >
-              {attention.domainsAwaitingActivation} domain
-              {attention.domainsAwaitingActivation === 1 ? '' : 's'} verified
-              and waiting to be switched on
+              {domainsWaiting} domain
+              {domainsWaiting === 1 ? '' : 's'} verified and waiting to be
+              switched on
             </Link>
           )}
           {attention.vendorsInArrearsOrSuspended > 0 && (

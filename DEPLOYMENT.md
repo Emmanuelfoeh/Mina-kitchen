@@ -488,6 +488,9 @@ Then sign in at `https://admin.yourplatform.com/platform/login`.
 
 ### Custom domains
 
+Switched off until `ENABLE_CUSTOM_DOMAINS=true` (see `src/lib/launch.ts`): the
+screens and API below answer 404 without it.
+
 A vendor claims a domain in their own settings, adds the TXT record shown, and
 clicks verify. It appears in `/platform/domains` as VERIFIED. **Activating it
 is what starts routing traffic**, and the server re-checks DNS at that moment

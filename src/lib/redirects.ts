@@ -141,26 +141,26 @@ export async function handleRedirect(pathname: string): Promise<void> {
 }
 
 /**
- * Get suggested URLs for 404 pages based on the requested path
+ * Get suggested URLs for 404 pages based on the requested path. Runs in the
+ * browser, so the paths it reads are the restaurant's own.
  */
 export async function getSuggestedUrls(
-  pathname: string
+  pathname: string,
+  { packages }: { packages: boolean }
 ): Promise<Array<{ label: string; href: string }>> {
   const suggestions: Array<{ label: string; href: string }> = [];
 
   // Always suggest main pages
   suggestions.push(
     { label: 'Home', href: '/' },
-    { label: 'Menu', href: '/menu' },
-    { label: 'Packages', href: '/packages' }
+    { label: 'Menu', href: '/menu' }
   );
+  if (packages) suggestions.push({ label: 'Packages', href: '/packages' });
 
   try {
     // If it looks like a menu item URL, suggest popular items
     if (pathname.includes('/menu') || pathname.includes('/item')) {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/menu/items`
-      );
+      const response = await fetch('/api/menu/items');
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.data) {
@@ -176,10 +176,11 @@ export async function getSuggestedUrls(
     }
 
     // If it looks like a package URL, suggest popular packages
-    if (pathname.includes('/package') || pathname.includes('/bundle')) {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/packages`
-      );
+    if (
+      packages &&
+      (pathname.includes('/package') || pathname.includes('/bundle'))
+    ) {
+      const response = await fetch('/api/packages');
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.data) {

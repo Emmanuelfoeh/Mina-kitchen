@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import type { LaunchFeature } from '@/lib/launch';
 import type { Capability } from '@/lib/permissions';
 
 /**
@@ -29,6 +30,8 @@ export interface AdminNavItem {
   href: string;
   icon: LucideIcon;
   capability: Capability;
+  /** Hidden until this is switched on for the platform. */
+  launch?: LaunchFeature;
   /**
    * Whether this belongs in the mobile bottom bar. Four plus "More" is the
    * limit before the targets drop under 44px on a small phone.
@@ -67,6 +70,7 @@ export const adminNavItems: AdminNavItem[] = [
     href: '/admin/packages',
     icon: Package,
     capability: 'packages:read',
+    launch: 'packages',
     primary: false,
   },
   {
