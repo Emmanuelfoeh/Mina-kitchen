@@ -51,7 +51,7 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 ### T-02 Remove the printed passwords and guard the seed
 
-**Status:** done on 2026-12-24, not yet committed. The seed also refuses any database that is not on this machine, because hosted databases are normally seeded from a laptop.
+**Status:** done on 2026-12-24. The seed also refuses any database that is not on this machine, because hosted databases are normally seeded from a laptop.
 
 - **Covers:** ISS-08
 - **Files:** `src/components/auth/login-form.tsx`, `src/app/admin/login/page.tsx`, `prisma/seed.ts`, `DEPLOYMENT.md`
@@ -63,7 +63,7 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 ### T-03 Make CI pass
 
-**Status:** done on 2026-12-24, not yet committed. Every CI step passes in a clean local copy with Node 22. The first run on GitHub is still to come.
+**Status:** done on 2026-12-24. Every CI step passes in a clean local copy with Node 22. The first run on GitHub is still to come.
 
 - **Covers:** ISS-24
 - **Files:** the 9 test files that fail, `package.json`, `.github/workflows/ci.yml`
@@ -75,7 +75,7 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 ### T-04 Separate environments, and migrate only on release
 
-**Status:** code done on 2026-12-24, not yet committed. Rehearsed on two throwaway databases: a preview build with an extra migration left production unchanged. The Neon and Vercel settings, and D4, are still yours to do; the steps are in `DEPLOYMENT.md` under "One database per environment".
+**Status:** code done on 2026-12-24. Rehearsed on two throwaway databases: a preview build with an extra migration left production unchanged. The Neon and Vercel settings, and D4, are still yours to do; the steps are in `DEPLOYMENT.md` under "One database per environment".
 
 - **Covers:** ISS-23, GAP-20
 - **Files:** `package.json` (`vercel-build`), a small release script, `DEPLOYMENT.md`. **You:** Neon and Vercel settings.
@@ -87,7 +87,7 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 ### T-05 Upgrade Next.js and sharp
 
-**Status:** done on 2026-12-24, not yet committed. Next.js 16.5.3, `sharp` 0.35.6 and `@sentry/nextjs` 10.78.2. The minimum of 16.4.5 below was too low: 16.5.2 fixes a middleware bypass. About 1,500 requests across the three sites were compared between the old and new builds. The add-to-cart path could not be tested, because dish pages already fail on both.
+**Status:** done on 2026-12-24. Next.js 16.5.3, `sharp` 0.35.6 and `@sentry/nextjs` 10.78.2. The minimum of 16.4.5 below was too low: 16.5.2 fixes a middleware bypass. About 1,500 requests across the three sites were compared between the old and new builds. The add-to-cart path could not be tested, because dish pages already fail on both.
 
 - **Covers:** ISS-07
 - **Files:** `package.json`, `pnpm-lock.yaml`, possibly `middleware.ts` and `next.config.ts`
@@ -115,7 +115,7 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 ### T-07 Browser tests, proven on the dish pages
 
-**Status:** done on 2026-12-24, not yet committed. Dish pages open on both test restaurants, and four browser tests cover them, including adding a dish to the cart from the menu. All four fail when `generateStaticParams` is put back. CI runs them in a new "Browser tests" job, which has not run on GitHub yet. Package pages still answer 500 until T-15, as planned.
+**Status:** done on 2026-12-24. Dish pages open on both test restaurants, and four browser tests cover them, including adding a dish to the cart from the menu. All four fail when `generateStaticParams` is put back. CI runs them in a new "Browser tests" job, which has not run on GitHub yet. Package pages still answer 500 until T-15, as planned.
 
 - **Covers:** ISS-01, GAP-21
 - **Files:** `src/app/menu/items/[slug]/page.tsx`, a new `e2e/` folder, `.github/workflows/ci.yml`
@@ -127,7 +127,7 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 ### T-08 Keep restaurants' data apart
 
-**Status:** done on 2026-12-24, not yet committed. `src/app/api/__tests__/isolation.test.ts` covers every id-based endpoint, and fails if a new one is not listed. On the old code it failed in four places: reading an order by its id and by its customer (ISS-11), and creating or editing a package with another restaurant's dish, which the review had missed. Both are fixed.
+**Status:** done on 2026-12-24. `src/app/api/__tests__/isolation.test.ts` covers every id-based endpoint, and fails if a new one is not listed. On the old code it failed in four places: reading an order by its id and by its customer (ISS-11), and creating or editing a package with another restaurant's dish, which the review had missed. Both are fixed.
 
 - **Covers:** ISS-11
 - **Files:** `src/app/api/orders/route.ts`, a new two-restaurant test
@@ -147,6 +147,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 #### T-09 Fix ordering, confirmation and the false failures
 
+**Status:** done on 2026-12-24. `e2e/ordering.spec.ts` covers the check, and fails on the old code. Asking the API client for the wrong shape no longer compiles. Three faults the review had missed are fixed too: an emptied cart sent the customer to the menu instead of the confirmation, the quick actions in the orders table sent a status the API refuses, and the order page always showed "Pending". The invented address, phone number and note are gone from the confirmation page only; the checkout steps still show them until ISS-04 is done.
+
 - **Covers:** ISS-02, ISS-16, ISS-54
 - **Files:** `src/hooks/mutations/use-order-mutations.ts`, `use-menu-mutations.ts`, `use-package-mutations.ts`, `src/hooks/queries/use-order-queries.ts`, `src/lib/api-client.ts`, `src/types/index.ts`, `src/components/checkout/order-confirmation.tsx`, `src/components/orders/order-history.tsx`
 - **Approach:** correct each read and its type. Define each response type once and use it in the route and the hook, so TypeScript catches the next one. Use the database's uppercase values for the delivery type.
@@ -157,6 +159,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 #### T-10 Make a repeated order request harmless
 
+**Status:** done on 2026-12-24. Adds the migration `20261224120000_order_checkout_key`. Five identical requests at once make one order. Placing an order now also respects read-only support sessions, which the review had missed.
+
 - **Covers:** ISS-02
 - **Files:** `prisma/schema.prisma` and a migration, `src/app/api/orders/route.ts`, `use-order-mutations.ts`
 - **Approach:** the browser sends a one-time key with each checkout. Store it with a unique index per customer, and return the first order when the key repeats.
@@ -166,6 +170,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 - **Check:** a test sends the same request twice and finds one order.
 
 #### T-11 Stop the cart from doubling
+
+**Status:** done on 2026-12-24. The guest copy in the browser is the signal, so no sign-in step has to announce itself, and it is removed before it is sent. If the server is down the copy is kept and tried again.
 
 - **Covers:** ISS-03
 - **Files:** `src/stores/cart-store.ts`, `src/stores/user-store.ts`, `src/components/cart/cart-provider.tsx`, `src/app/api/cart/sync/route.ts`
@@ -179,7 +185,7 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 - **Covers:** ISS-14, ISS-15, part of ISS-35
 - **Files:** `prisma/schema.prisma` and a migration, `src/app/api/orders/route.ts`, `src/components/admin/orders/order-details-view.tsx`, `prisma/seed.ts`
-- **Approach:** copy the delivery address and dish name onto the order, and fill in existing orders in the migration. Option names are already stored, so the screen only has to read them. Show the copies in admin, order history and emails.
+- **Approach:** copy the delivery address and dish name onto the order, and fill in existing orders in the migration. Option names are already stored, so the screen only has to read them. (That part was done with T-09.) Show the copies in admin, order history and emails.
 - **Depends on:** T-09
 - **Size:** M
 - **Risks:** older orders whose address was already deleted stay blank.

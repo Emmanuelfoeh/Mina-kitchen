@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   Edit,
   CheckCircle,
@@ -9,6 +8,7 @@ import {
   Package,
   Truck,
   XCircle,
+  type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,64 +30,41 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useUpdateOrderStatus } from '@/hooks/mutations';
+import { useAdminOrder } from '@/hooks/queries/use-admin-queries';
+import { ORDER_STATUS_LABELS } from '@/lib/order-status';
+import type { OrderStatus } from '@/types';
 
 interface OrderStatusUpdaterProps {
   orderId: string;
-  currentStatus: string;
 }
 
-const statusOptions = [
-  { value: 'PENDING', label: 'Pending', icon: Clock, color: 'text-yellow-600' },
-  {
-    value: 'CONFIRMED',
-    label: 'Confirmed',
-    icon: CheckCircle,
-    color: 'text-blue-600',
-  },
-  {
-    value: 'PREPARING',
-    label: 'Preparing',
-    icon: Package,
-    color: 'text-orange-600',
-  },
-  {
-    value: 'READY',
-    label: 'Ready',
-    icon: CheckCircle,
-    color: 'text-purple-600',
-  },
-  {
-    value: 'OUT_FOR_DELIVERY',
-    label: 'Out for Delivery',
-    icon: Truck,
-    color: 'text-indigo-600',
-  },
-  {
-    value: 'DELIVERED',
-    label: 'Delivered',
-    icon: CheckCircle,
-    color: 'text-green-600',
-  },
-  {
-    value: 'CANCELLED',
-    label: 'Cancelled',
-    icon: XCircle,
-    color: 'text-red-600',
-  },
+const statusOptions: Array<{
+  value: OrderStatus;
+  icon: LucideIcon;
+  color: string;
+}> = [
+  { value: 'PENDING', icon: Clock, color: 'text-yellow-600' },
+  { value: 'CONFIRMED', icon: CheckCircle, color: 'text-blue-600' },
+  { value: 'PREPARING', icon: Package, color: 'text-orange-600' },
+  { value: 'READY', icon: CheckCircle, color: 'text-purple-600' },
+  { value: 'OUT_FOR_DELIVERY', icon: Truck, color: 'text-indigo-600' },
+  { value: 'DELIVERED', icon: CheckCircle, color: 'text-green-600' },
+  { value: 'CANCELLED', icon: XCircle, color: 'text-red-600' },
 ];
 
-export function OrderStatusUpdater({
-  orderId,
-  currentStatus,
-}: OrderStatusUpdaterProps) {
+export function OrderStatusUpdater({ orderId }: OrderStatusUpdaterProps) {
+  const { data: order } = useAdminOrder(orderId);
+  const currentStatus = order?.status;
   const [isOpen, setIsOpen] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState(currentStatus);
+  // Null until the operator picks one, so the choice follows the order when
+  // someone else moves it.
+  const [picked, setPicked] = useState<OrderStatus | null>(null);
+  const selectedStatus = picked ?? currentStatus;
   const [notes, setNotes] = useState('');
-  const router = useRouter();
   const updateStatusMutation = useUpdateOrderStatus();
 
   function handleStatusUpdate() {
-    if (selectedStatus === currentStatus) {
+    if (!selectedStatus || selectedStatus === currentStatus) {
       setIsOpen(false);
       return;
     }
@@ -97,7 +74,7 @@ export function OrderStatusUpdater({
       {
         onSuccess: () => {
           setIsOpen(false);
-          router.refresh();
+          setPicked(null);
         },
       }
     );
@@ -111,7 +88,10 @@ export function OrderStatusUpdater({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-[#f97316] text-white hover:bg-[#ea580c]">
+        <Button
+          disabled={!order}
+          className="gap-2 bg-[#f97316] text-white hover:bg-[#ea580c]"
+        >
           <Edit className="h-4 w-4" />
           Update Status
         </Button>
@@ -135,7 +115,9 @@ export function OrderStatusUpdater({
               <CurrentIcon
                 className={`h-4 w-4 ${currentStatusOption?.color}`}
               />
-              <span className="font-medium">{currentStatusOption?.label}</span>
+              <span className="font-medium">
+                {currentStatus && ORDER_STATUS_LABELS[currentStatus]}
+              </span>
             </div>
           </div>
 
@@ -147,8 +129,11 @@ export function OrderStatusUpdater({
             >
               New Status
             </Label>
-            <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-              <SelectTrigger className="mt-1">
+            <Select
+              value={selectedStatus}
+              onValueChange={value => setPicked(value as OrderStatus)}
+            >
+              <SelectTrigger id="status" className="mt-1">
                 <SelectValue placeholder="Select new status" />
               </SelectTrigger>
               <SelectContent>
@@ -158,7 +143,7 @@ export function OrderStatusUpdater({
                     <SelectItem key={option.value} value={option.value}>
                       <div className="flex items-center gap-2">
                         <Icon className={`h-4 w-4 ${option.color}`} />
-                        <span>{option.label}</span>
+                        <span>{ORDER_STATUS_LABELS[option.value]}</span>
                       </div>
                     </SelectItem>
                   );

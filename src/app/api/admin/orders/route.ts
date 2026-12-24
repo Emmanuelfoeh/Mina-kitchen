@@ -5,15 +5,8 @@ import { z } from 'zod';
 import { NotificationService } from '@/lib/notifications';
 import { parsePagination, paginationMeta } from '@/lib/query-params';
 import { buildOrderSort, buildOrderWhere } from '@/lib/order-filters';
-
-type OrderStatus =
-  | 'PENDING'
-  | 'CONFIRMED'
-  | 'PREPARING'
-  | 'READY'
-  | 'OUT_FOR_DELIVERY'
-  | 'DELIVERED'
-  | 'CANCELLED';
+import { sendData } from '@/lib/api-response';
+import type { BulkOrderStatusChange, OrderStatus } from '@/types';
 
 export const GET = withVendor(
   { capability: 'orders:read' },
@@ -210,11 +203,9 @@ export const PATCH = withVendor(
         });
       }
 
-      return NextResponse.json({
-        success: true,
-        data: {
+      return sendData<BulkOrderStatusChange>(
+        {
           updated: updatedOrders.count,
-          updatedCount: updatedOrders.count,
           skipped: rejected.map(order => ({
             id: order.id,
             orderNumber: order.orderNumber,
@@ -222,11 +213,10 @@ export const PATCH = withVendor(
             reason: `Cannot move from ${order.status} to ${status}`,
           })),
         },
-        message:
-          rejected.length > 0
-            ? `Updated ${updatedOrders.count} orders; ${rejected.length} could not move to ${status}.`
-            : `Successfully updated ${updatedOrders.count} orders`,
-      });
+        rejected.length > 0
+          ? `Updated ${updatedOrders.count} orders; ${rejected.length} could not move to ${status}.`
+          : `Successfully updated ${updatedOrders.count} orders`
+      );
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(

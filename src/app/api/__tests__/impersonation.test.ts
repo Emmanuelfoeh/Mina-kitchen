@@ -36,6 +36,7 @@ import {
   DELETE as stopImpersonation,
 } from '@/app/api/platform/impersonate/route';
 import { GET as acceptHandoff } from '@/app/api/impersonate/accept/route';
+import { POST as placeOrder } from '@/app/api/orders/route';
 
 jest.setTimeout(30_000);
 
@@ -443,4 +444,26 @@ describe('carrying the session across hosts', () => {
     );
     expect(writer?.impersonation?.write).toBe(true);
   });
+});
+
+it('cannot place an order in a read-only session', async () => {
+  const body = {
+    items: [{ menuItemId: f.plantain.id, quantity: 1 }],
+    deliveryType: 'PICKUP',
+  };
+  const order = async (write: boolean) => {
+    const { token } = await start(write);
+    return placeOrder(
+      makeRequest('/api/orders', {
+        method: 'POST',
+        body,
+        headers: { cookie: `${IMPERSONATION_COOKIE}=${token}` },
+      }),
+      undefined
+    );
+  };
+
+  expect((await order(false)).status).toBe(403);
+  expect(await db.order.count()).toBe(0);
+  expect((await order(true)).status).toBe(200);
 });

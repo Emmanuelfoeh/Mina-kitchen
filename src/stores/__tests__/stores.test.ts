@@ -172,13 +172,13 @@ describe('Store Integration Tests', () => {
 
     it('should manage filters', () => {
       useAdminStore.getState().setFilters({
-        status: 'pending' as OrderStatus,
+        status: 'PENDING' as OrderStatus,
         searchQuery: 'test query',
       });
 
       const { filters } = useAdminStore.getState();
 
-      expect(filters.status).toBe('pending');
+      expect(filters.status).toBe('PENDING');
       expect(filters.searchQuery).toBe('test query');
     });
 

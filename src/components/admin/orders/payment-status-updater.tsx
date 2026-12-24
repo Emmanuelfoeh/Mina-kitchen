@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
+import { queryKeys } from '@/lib/query-keys';
 import {
   Select,
   SelectContent,
@@ -38,7 +39,7 @@ export function PaymentStatusUpdater({
   orderId,
   currentStatus,
 }: Readonly<PaymentStatusUpdaterProps>) {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState(currentStatus);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -62,7 +63,9 @@ export function PaymentStatusUpdater({
       toast.success('Payment status updated', {
         description: `Marked as ${label}.`,
       });
-      router.refresh();
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.orders.all(),
+      });
     } catch (error) {
       setSelected(currentStatus);
       toast.error('Payment status not updated', {

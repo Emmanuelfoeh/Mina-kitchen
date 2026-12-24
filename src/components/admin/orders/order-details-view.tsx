@@ -1,6 +1,5 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import {
   Phone,
@@ -20,59 +19,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useCurrency } from '@/hooks/use-currency';
+import { describeCustomizations } from '@/lib/order-customizations';
+import { useAdminOrder } from '@/hooks/queries/use-admin-queries';
 
 interface OrderDetailsViewProps {
   orderId: string;
-}
-
-interface OrderDetails {
-  id: string;
-  orderNumber: string;
-  currency?: string;
-  customer: {
-    id: string;
-    name: string;
-    email: string;
-    phone?: string;
-  };
-  items: Array<{
-    id: string;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-    customizations: string;
-    specialInstructions?: string;
-    menuItem: {
-      id: string;
-      name: string;
-      description: string;
-      image: string;
-      basePrice: number;
-      category: {
-        name: string;
-      };
-    };
-  }>;
-  subtotal: number;
-  tax: number;
-  deliveryFee: number;
-  tip: number;
-  total: number;
-  status: string;
-  deliveryType: string;
-  scheduledFor?: string;
-  estimatedDelivery?: string;
-  paymentStatus: string;
-  specialInstructions?: string;
-  deliveryAddress?: {
-    street: string;
-    unit?: string;
-    city: string;
-    province: string;
-    postalCode: string;
-  };
-  createdAt: string;
-  updatedAt: string;
 }
 
 const statusColors: Record<string, string> = {
@@ -87,37 +38,10 @@ const statusColors: Record<string, string> = {
 
 export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
   const { formatIn } = useCurrency();
-  const [order, setOrder] = useState<OrderDetails | null>(null);
+  const { data: order, isLoading, error } = useAdminOrder(orderId);
   // The order's own currency, not the store's current one: a receipt must not
   // be relabelled because the vendor switched afterwards.
   const money = (amount: number) => formatIn(amount, order?.currency);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchOrderDetails = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await fetch(`/api/admin/orders/${orderId}`);
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch order details');
-      }
-
-      const data = await response.json();
-      setOrder(data.data);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to load order details'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [orderId]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch when the order changes
-    fetchOrderDetails();
-  }, [fetchOrderDetails]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -130,17 +54,7 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
     });
   };
 
-  const parseCustomizations = (
-    customizationsString: string
-  ): Array<{ name: string; value: string; price?: number }> => {
-    try {
-      return JSON.parse(customizationsString || '[]');
-    } catch {
-      return [];
-    }
-  };
-
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="space-y-6">
         {Array.from({ length: 3 }).map((_, index) => (
@@ -161,10 +75,11 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
     );
   }
 
-  if (error || !order) {
+  // A failed background refresh keeps the order that is already on screen.
+  if (!order) {
     return (
       <div className="py-8 text-center">
-        <p className="text-red-600">{error || 'Order not found'}</p>
+        <p className="text-red-600">{error?.message || 'Order not found'}</p>
       </div>
     );
   }
@@ -260,7 +175,9 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
         <CardContent>
           <div className="space-y-6">
             {order.items.map(item => {
-              const customizations = parseCustomizations(item.customizations);
+              const customizations = describeCustomizations(
+                item.customizations
+              );
 
               return (
                 <div key={item.id} className="flex gap-4">
@@ -299,17 +216,13 @@ export function OrderDetailsView({ orderId }: OrderDetailsViewProps) {
                           Customizations:
                         </h5>
                         <ul className="space-y-1 text-xs text-gray-600">
-                          {customizations.map((custom, idx: number) => (
-                            <li key={idx} className="flex items-center gap-2">
+                          {customizations.map(choice => (
+                            <li
+                              key={choice}
+                              className="flex items-center gap-2"
+                            >
                               <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                              <span>
-                                {custom.name}: {custom.value}
-                                {custom.price && custom.price > 0 && (
-                                  <span className="ml-1 text-green-600">
-                                    (+{money(Number(custom.price))})
-                                  </span>
-                                )}
-                              </span>
+                              {choice}
                             </li>
                           ))}
                         </ul>

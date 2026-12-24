@@ -10,9 +10,6 @@ export {
   useMobileFeatures,
 } from './use-mobile-viewport';
 
-// Cart integration
-export { useIntegratedCart, useCartAuthSync } from './use-integrated-cart';
-
 // Error recovery hooks
 export {
   useQueryErrorReset,

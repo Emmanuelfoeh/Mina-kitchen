@@ -24,16 +24,6 @@ export {
 // Order queries
 export { useOrders, useOrder } from './use-order-queries';
 
-// Cart queries
-export {
-  useCart,
-  useInvalidateCart,
-  useRefetchCart,
-  useCartCache,
-  useUpdateCartCache,
-  useSyncCartWithQuery,
-} from './use-cart-queries';
-
 // Admin queries
 export {
   useAdminDashboardStats,

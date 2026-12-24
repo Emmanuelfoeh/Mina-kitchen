@@ -1,9 +1,16 @@
 import type {
   BillingCycle,
+  DeliveryType,
+  OrderStatus,
+  PaymentStatus,
   UserRole,
   VendorPlan,
   VendorStatus,
 } from '@prisma/client';
+
+// Prisma's own, not a hand-written copy: the copy said 'delivered' where the
+// database says 'DELIVERED', so TypeScript approved comparisons that never match.
+export type { DeliveryType, OrderStatus, PaymentStatus };
 
 // Core Data Models for Food Ordering Platform
 
@@ -148,7 +155,7 @@ export interface User {
 export interface Address {
   id: string;
   street: string;
-  unit?: string;
+  unit?: string | null;
   city: string;
   province: string;
   postalCode: string;
@@ -264,7 +271,7 @@ export interface Order {
     id: string;
     name: string;
     email: string;
-    phone?: string;
+    phone?: string | null;
   };
   items: OrderItem[];
   subtotal: number;
@@ -281,15 +288,15 @@ export interface Order {
    */
   currency: string;
   status: OrderStatus;
-  deliveryType: 'delivery' | 'pickup';
-  deliveryAddress?: Address;
-  scheduledFor?: Date;
-  estimatedDelivery?: Date;
+  deliveryType: DeliveryType;
+  deliveryAddress: Address | null;
+  scheduledFor: string | null;
+  estimatedDelivery: string | null;
   paymentStatus: PaymentStatus;
-  specialInstructions?: string;
+  specialInstructions: string | null;
   vendorId: string; // Multi-vendor support
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface OrderItem {
@@ -297,31 +304,55 @@ export interface OrderItem {
   menuItemId: string;
   quantity: number;
   unitPrice: number;
-  customizations: SelectedCustomization[];
-  specialInstructions?: string;
+  /** JSON text. Read it with `describeCustomizations`. */
+  customizations: string;
+  specialInstructions: string | null;
   totalPrice: number;
-  menuItem?: {
+  menuItem: {
     id: string;
     name: string;
-    image?: string;
+    image: string | null;
   };
 }
 
-export type OrderStatus =
-  | 'pending'
-  | 'confirmed'
-  | 'preparing'
-  | 'ready'
-  | 'out_for_delivery'
-  | 'delivered'
-  | 'cancelled';
+/** What placing an order answers. */
+export interface PlacedOrder extends Order {
+  /** True when this checkout had already gone through and nothing was added. */
+  alreadyPlaced: boolean;
+}
 
-export type PaymentStatus =
-  | 'pending'
-  | 'processing'
-  | 'completed'
-  | 'failed'
-  | 'refunded';
+/** One order as the restaurant's own order page shows it. */
+export interface AdminOrder extends Order {
+  customer: NonNullable<Order['customer']>;
+  items: Array<
+    OrderItem & {
+      menuItem: OrderItem['menuItem'] & { category: { name: string } };
+    }
+  >;
+}
+
+/** What `GET /api/orders?customerId=` answers. */
+export interface OrderPage {
+  orders: Order[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+}
+
+/** What changing one order's status answers. */
+export type OrderStatusChange = Pick<Order, 'id' | 'orderNumber' | 'status'>;
+
+/** What changing several answers. Orders that cannot make the move are left. */
+export interface BulkOrderStatusChange {
+  updated: number;
+  skipped: Array<OrderStatusChange & { reason: string }>;
+}
+
+export interface OrderTimelineEvent {
+  id: string;
+  status: OrderStatus;
+  timestamp: string;
+  description: string;
+  actor: string;
+}
 
 // API Response Types
 export interface APIResponse<T> {

@@ -3,13 +3,23 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiPost, apiPatch } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { APIResponse, SelectedCustomization } from '@/types';
+import { ORDER_STATUS_LABELS } from '@/lib/order-status';
+import type {
+  BulkOrderStatusChange,
+  Order,
+  OrderStatus,
+  OrderStatusChange,
+  PlacedOrder,
+  SelectedCustomization,
+} from '@/types';
 
 /**
  * Mirrors `createOrderSchema` in /api/orders. Prices, totals and the customer
  * are resolved server-side and must not be sent.
  */
 interface CreateOrderData {
+  /** The same for every attempt at one checkout. See `Order.checkoutKey`. */
+  checkoutKey: string;
   items: Array<{
     menuItemId: string;
     quantity: number;
@@ -22,14 +32,6 @@ interface CreateOrderData {
   specialInstructions?: string;
 }
 
-interface Order {
-  id: string;
-  orderNumber: string;
-  status: string;
-  total: number;
-  createdAt: string;
-}
-
 /**
  * Mutation hook for creating new orders
  * Automatically invalidates order queries on success
@@ -40,19 +42,25 @@ export function useCreateOrder() {
 
   return useMutation({
     mutationFn: async (data: CreateOrderData) => {
-      return apiPost<APIResponse<Order>>('/api/orders', data);
+      return apiPost<PlacedOrder>('/api/orders', data);
     },
-    onSuccess: response => {
-      // Invalidate orders list to refetch
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.list() });
+    onSuccess: order => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
 
-      // Show success toast
-      toast.success('Order placed successfully!', {
-        description: `Order #${response.data.orderNumber} has been created.`,
-      });
+      if (order.alreadyPlaced) {
+        // The customer may have changed something since, so point at what the
+        // restaurant actually has.
+        toast.info('This order had already gone through', {
+          description: `Check the details of ${order.orderNumber} below.`,
+        });
+      } else {
+        toast.success('Order placed successfully!', {
+          description: `Order ${order.orderNumber} has been sent to the restaurant.`,
+        });
+      }
 
       // Navigate to order confirmation
-      router.push(`/order-confirmation?orderId=${response.data.id}`);
+      router.push(`/order-confirmation?orderId=${order.id}`);
     },
     onError: (error: Error) => {
       toast.error('Failed to create order', {
@@ -75,9 +83,9 @@ export function useUpdateOrderStatus() {
       status,
     }: {
       orderId: string;
-      status: string;
+      status: OrderStatus;
     }) => {
-      return apiPatch<APIResponse<Order>>(`/api/admin/orders/${orderId}`, {
+      return apiPatch<OrderStatusChange>(`/api/admin/orders/${orderId}`, {
         status,
       });
     },
@@ -110,7 +118,7 @@ export function useUpdateOrderStatus() {
 
       return { previousOrders };
     },
-    onSuccess: (response, { orderId }) => {
+    onSuccess: (order, { orderId }) => {
       // Invalidate and refetch
       queryClient.invalidateQueries({
         queryKey: queryKeys.admin.orders.all(),
@@ -123,7 +131,7 @@ export function useUpdateOrderStatus() {
       });
 
       toast.success('Order status updated', {
-        description: `Order status changed to ${response.data.status}`,
+        description: `${order.orderNumber} is now ${ORDER_STATUS_LABELS[order.status].toLowerCase()}.`,
       });
     },
     onError: (error: Error, variables, context) => {
@@ -160,15 +168,15 @@ export function useBulkUpdateOrderStatus() {
       status,
     }: {
       orderIds: string[];
-      status: string;
+      status: OrderStatus;
     }) => {
-      return apiPatch<APIResponse<{ updated: number }>>('/api/admin/orders', {
+      return apiPatch<BulkOrderStatusChange>('/api/admin/orders', {
         orderIds,
         status,
         bulkAction: true,
       });
     },
-    onSuccess: (response, { status }) => {
+    onSuccess: ({ updated, skipped }, { status }) => {
       // Invalidate all order-related queries
       queryClient.invalidateQueries({
         queryKey: queryKeys.admin.orders.all(),
@@ -177,9 +185,20 @@ export function useBulkUpdateOrderStatus() {
         queryKey: queryKeys.admin.orders.stats(),
       });
 
-      toast.success('Orders updated', {
-        description: `${response.data.updated} orders updated to ${status}`,
-      });
+      const label = ORDER_STATUS_LABELS[status].toLowerCase();
+      const left = `${skipped.length} could not be marked ${label} from where they are.`;
+
+      // The server moves the orders it can and names the rest, so "success"
+      // alone would hide an order that is still waiting.
+      if (updated === 0) {
+        toast.error('No orders updated', {
+          description: skipped.length ? left : `Already ${label}.`,
+        });
+      } else {
+        toast.success(`${updated} marked ${label}`, {
+          description: skipped.length ? left : undefined,
+        });
+      }
     },
     onError: (error: Error) => {
       toast.error('Failed to update orders', {

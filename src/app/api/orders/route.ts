@@ -5,10 +5,9 @@ import {
   SecurityHeaders,
   InputSanitizer,
 } from '@/lib/security';
-import { getAuthUser } from '@/lib/auth';
-import { forVendor } from '@/lib/db-scoped';
-import { withVendor } from '@/lib/request-context';
-import { getCurrentVendorId } from '@/lib/vendor-context';
+import { withVendor, type AuthedVendorContext } from '@/lib/request-context';
+import { sendData, type Sendable } from '@/lib/api-response';
+import type { Order, OrderPage, PlacedOrder } from '@/types';
 import { safeCurrency } from '@/lib/money';
 import {
   assertWithinPlan,
@@ -34,6 +33,7 @@ import { logger } from '@/lib/logger';
  * tampered body can change what is ordered but never what it costs.
  */
 const createOrderSchema = z.object({
+  checkoutKey: z.string().min(16).max(64).optional(),
   items: z
     .array(
       z.object({
@@ -103,31 +103,61 @@ const createOrderSchema = z.object({
 /** How many times to retry a colliding order number before giving up. */
 const ORDER_NUMBER_ATTEMPTS = 5;
 
+const orderInclude = {
+  items: {
+    include: {
+      menuItem: { select: { id: true, name: true, image: true } },
+    },
+  },
+  customer: {
+    select: { id: true, name: true, email: true, phone: true },
+  },
+  deliveryAddress: true,
+} as const;
+
 /**
  * True when a write failed because the generated order number was already
  * taken for this vendor (`@@unique([vendorId, orderNumber])`).
  */
 function isUniqueOrderNumberConflict(error: unknown): boolean {
-  const code = (error as { code?: string } | null)?.code;
-  if (code !== 'P2002') return false;
+  if (!isUniqueConflict(error)) return false;
 
   const target = (error as { meta?: { target?: unknown } }).meta?.target;
   const fields = Array.isArray(target) ? target.map(String) : [String(target)];
   return fields.some(field => field.toLowerCase().includes('ordernumber'));
 }
 
-export async function POST(request: NextRequest) {
+function isUniqueConflict(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === 'P2002';
+}
+
+/**
+ * Answer a repeated checkout with the order it made the first time. No second
+ * email, and nothing counted against the restaurant's plan.
+ */
+function alreadyPlaced(order: Omit<Sendable<PlacedOrder>, 'alreadyPlaced'>) {
+  return SecurityHeaders.applyHeaders(
+    sendData<PlacedOrder>(
+      { ...order, alreadyPlaced: true },
+      'This order was already placed'
+    )
+  );
+}
+
+async function placeOrderFor(
+  request: NextRequest,
+  { db, vendor, user }: AuthedVendorContext
+) {
   try {
     // Validate request with rate limiting and security checks
     const validation = await SecurityMiddleware.validateRequest(request, {
       rateLimit: { maxRequests: 20, windowMs: 15 * 60 * 1000 }, // 20 orders per 15 minutes
-      requireAuth: true,
     });
 
     if (!validation.valid) {
       const response = NextResponse.json(
         { error: validation.error },
-        { status: validation.error === 'Rate limit exceeded' ? 429 : 401 }
+        { status: validation.error === 'Rate limit exceeded' ? 429 : 400 }
       );
 
       if (validation.headers) {
@@ -139,35 +169,31 @@ export async function POST(request: NextRequest) {
       return SecurityHeaders.applyHeaders(response);
     }
 
-    const vendorId = await getCurrentVendorId();
-    if (!vendorId) {
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json({ error: 'Vendor not found' }, { status: 404 })
-      );
-    }
-    const db = forVendor(vendorId);
+    const vendorId = vendor.id;
 
     const body = await request.json();
 
     // Validate and sanitize input
     const validatedData = createOrderSchema.parse(body);
 
-    // Order creation requires authentication (fail closed). Checkout is an
-    // authenticated flow — the cart routes already require a logged-in user.
-    const authUser = await getAuthUser(request);
-    if (!authUser) {
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json(
-          { success: false, error: 'Authentication required' },
-          { status: 401 }
-        )
-      );
-    }
-
     // The order is always placed for the authenticated user. Taking the
     // customer from the session rather than the body removes the possibility
     // of ordering on someone else's account entirely.
-    const customerId = authUser.id;
+    const customerId = user.id;
+
+    // Before anything is validated again: a dish may have sold out since the
+    // first attempt, and that must not hide an order the kitchen already has.
+    const { checkoutKey } = validatedData;
+    const findPlaced = async () =>
+      checkoutKey
+        ? db.order.findFirst({
+            where: { customerId, checkoutKey },
+            include: orderInclude,
+          })
+        : null;
+
+    const placed = await findPlaced();
+    if (placed) return alreadyPlaced(placed);
 
     const customer = await db.user.findFirst({
       where: { id: customerId },
@@ -258,6 +284,7 @@ export async function POST(request: NextRequest) {
     const orderData = {
       vendorId,
       customerId,
+      checkoutKey,
       subtotal: fromCents(totals.subtotalCents),
       tax: fromCents(totals.taxCents),
       deliveryFee: fromCents(totals.deliveryFeeCents),
@@ -289,18 +316,6 @@ export async function POST(request: NextRequest) {
           menuItem: { connect: { id: line.menuItemId } },
         })),
       },
-    };
-
-    const orderInclude = {
-      items: {
-        include: {
-          menuItem: { select: { id: true, name: true, image: true } },
-        },
-      },
-      customer: {
-        select: { id: true, name: true, email: true, phone: true },
-      },
-      deliveryAddress: true,
     };
 
     if (vendorRecord) {
@@ -335,6 +350,11 @@ export async function POST(request: NextRequest) {
         order = await placeOrder();
         break;
       } catch (error) {
+        // Two clicks at once both get past the check above; the database lets
+        // only one of them in.
+        const winner = isUniqueConflict(error) ? await findPlaced() : null;
+        if (winner) return alreadyPlaced(winner);
+
         if (isUniqueOrderNumberConflict(error)) {
           continue;
         }
@@ -370,11 +390,10 @@ export async function POST(request: NextRequest) {
     }
 
     return SecurityHeaders.applyHeaders(
-      NextResponse.json({
-        success: true,
-        data: order,
-        message: 'Order created successfully',
-      })
+      sendData<PlacedOrder>(
+        { ...order, alreadyPlaced: false },
+        'Order created successfully'
+      )
     );
   } catch (error) {
     // The request described something the menu doesn't allow — an item that is
@@ -437,6 +456,9 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+/** POST /api/orders — place an order for the signed-in customer. */
+export const POST = withVendor({ auth: 'required' }, placeOrderFor);
 
 const ID_FORMAT = /^[a-zA-Z0-9_-]+$/;
 
@@ -504,7 +526,7 @@ export const GET = withVendor(
           return reply({ success: false, error: 'Order not found' }, 404);
         }
 
-        return reply({ success: true, data: order });
+        return SecurityHeaders.applyHeaders(sendData<Order>(order));
       }
 
       if (customerId) {
@@ -536,9 +558,8 @@ export const GET = withVendor(
           db.order.count({ where: { customerId } }),
         ]);
 
-        return reply({
-          success: true,
-          data: {
+        return SecurityHeaders.applyHeaders(
+          sendData<OrderPage>({
             orders,
             pagination: {
               page,
@@ -546,8 +567,8 @@ export const GET = withVendor(
               total,
               pages: Math.ceil(total / limit),
             },
-          },
-        });
+          })
+        );
       }
 
       return reply(

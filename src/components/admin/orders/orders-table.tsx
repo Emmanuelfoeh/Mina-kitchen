@@ -39,6 +39,8 @@ import Link from 'next/link';
 import { useAdminOrders } from '@/hooks/queries/use-admin-queries';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { ORDER_STATUSES } from '@/lib/order-filters';
+import { ORDER_STATUS_LABELS } from '@/lib/order-status';
+import type { OrderStatus } from '@/types';
 import { useCurrency } from '@/hooks/use-currency';
 import {
   useUpdateOrderStatus,
@@ -53,16 +55,6 @@ const statusColors: Record<string, string> = {
   OUT_FOR_DELIVERY: 'bg-indigo-100 text-indigo-700 border-indigo-200',
   DELIVERED: 'bg-green-100 text-green-700 border-green-200',
   CANCELLED: 'bg-red-100 text-red-700 border-red-200',
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: 'Pending',
-  CONFIRMED: 'Confirmed',
-  PREPARING: 'Preparing',
-  READY: 'Ready',
-  OUT_FOR_DELIVERY: 'Out for delivery',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
 };
 
 const statusIcons: Record<string, LucideIcon> = {
@@ -151,11 +143,11 @@ export function OrdersTable() {
   const orders = data?.orders || [];
   const pagination = data?.pagination || null;
 
-  function updateOrderStatus(orderId: string, newStatus: string) {
+  function updateOrderStatus(orderId: string, newStatus: OrderStatus) {
     updateStatusMutation.mutate({ orderId, status: newStatus });
   }
 
-  function bulkUpdateStatus(newStatus: string) {
+  function bulkUpdateStatus(newStatus: OrderStatus) {
     if (selectedOrders.length === 0) return;
 
     bulkUpdateMutation.mutate(
@@ -223,7 +215,7 @@ export function OrdersTable() {
             <SelectItem value="all">All statuses</SelectItem>
             {ORDER_STATUSES.map(value => (
               <SelectItem key={value} value={value}>
-                {STATUS_LABELS[value]}
+                {ORDER_STATUS_LABELS[value]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -433,6 +425,7 @@ export function OrdersTable() {
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0"
+                            aria-label={`Actions for ${order.orderNumber}`}
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
@@ -447,43 +440,43 @@ export function OrdersTable() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={() =>
-                              updateOrderStatus(order.id, 'confirmed')
+                              updateOrderStatus(order.id, 'CONFIRMED')
                             }
-                            disabled={order.status === 'confirmed'}
+                            disabled={order.status === 'CONFIRMED'}
                           >
                             <CheckCircle className="mr-2 h-4 w-4" />
                             Confirm Order
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() =>
-                              updateOrderStatus(order.id, 'preparing')
+                              updateOrderStatus(order.id, 'PREPARING')
                             }
-                            disabled={order.status === 'preparing'}
+                            disabled={order.status === 'PREPARING'}
                           >
                             <Package className="mr-2 h-4 w-4" />
                             Start Preparing
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onClick={() => updateOrderStatus(order.id, 'ready')}
-                            disabled={order.status === 'ready'}
+                            onClick={() => updateOrderStatus(order.id, 'READY')}
+                            disabled={order.status === 'READY'}
                           >
                             <CheckCircle className="mr-2 h-4 w-4" />
                             Mark Ready
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() =>
-                              updateOrderStatus(order.id, 'out_for_delivery')
+                              updateOrderStatus(order.id, 'OUT_FOR_DELIVERY')
                             }
-                            disabled={order.status === 'out_for_delivery'}
+                            disabled={order.status === 'OUT_FOR_DELIVERY'}
                           >
                             <Truck className="mr-2 h-4 w-4" />
                             Out for Delivery
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() =>
-                              updateOrderStatus(order.id, 'delivered')
+                              updateOrderStatus(order.id, 'DELIVERED')
                             }
-                            disabled={order.status === 'delivered'}
+                            disabled={order.status === 'DELIVERED'}
                           >
                             <CheckCircle className="mr-2 h-4 w-4" />
                             Mark Delivered
@@ -491,9 +484,9 @@ export function OrdersTable() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={() =>
-                              updateOrderStatus(order.id, 'cancelled')
+                              updateOrderStatus(order.id, 'CANCELLED')
                             }
-                            disabled={order.status === 'cancelled'}
+                            disabled={order.status === 'CANCELLED'}
                             className="text-red-600"
                           >
                             <XCircle className="mr-2 h-4 w-4" />

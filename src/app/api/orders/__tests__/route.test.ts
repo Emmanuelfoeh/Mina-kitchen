@@ -64,7 +64,8 @@ async function placeOrder(body: unknown, token: string | null = customerToken) {
         method: 'POST',
         body,
         token: token ?? undefined,
-      })
+      }),
+      undefined
     )
   );
 }
@@ -339,6 +340,67 @@ describe('POST /api/orders — order and cart consistency', () => {
     expect(results.every(r => r.status === 200)).toBe(true);
     const numbers = (await db.order.findMany()).map(o => o.orderNumber);
     expect(new Set(numbers).size).toBe(5);
+  });
+});
+
+describe('POST /api/orders — the same checkout sent twice', () => {
+  const KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  const checkout = (overrides = {}) =>
+    checkoutPayload(f, { checkoutKey: KEY, ...overrides });
+
+  it('answers a repeat with the first order', async () => {
+    const first = await placeOrder(checkout());
+    // The dish sells out in between, which must not hide the order.
+    await db.menuItem.update({
+      where: { id: f.jollof.id },
+      data: { status: 'SOLD_OUT' },
+    });
+    const second = await placeOrder(checkout());
+
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(first.body.data).toMatchObject({ alreadyPlaced: false });
+    expect(second.body.data).toMatchObject({
+      id: (first.body.data as { id: string }).id,
+      alreadyPlaced: true,
+    });
+    expect(await db.order.count()).toBe(1);
+    expect(await db.usageCounter.findFirstOrThrow()).toMatchObject({
+      count: 1,
+    });
+  });
+
+  it('makes one order when both arrive at once', async () => {
+    const answers = await Promise.all(
+      Array.from({ length: 5 }, () => placeOrder(checkout()))
+    );
+
+    expect(answers.map(answer => answer.status)).toEqual(Array(5).fill(200));
+    expect(
+      new Set(answers.map(({ body }) => (body.data as { id: string }).id)).size
+    ).toBe(1);
+    expect(await db.order.count()).toBe(1);
+    expect(await db.usageCounter.findFirstOrThrow()).toMatchObject({
+      count: 1,
+    });
+  });
+
+  it('takes a second order from a new checkout', async () => {
+    await placeOrder(checkout());
+    const { body } = await placeOrder(checkout({ checkoutKey: `${KEY}2` }));
+    expect(body.data).toMatchObject({ alreadyPlaced: false });
+    expect(await db.order.count()).toBe(2);
+  });
+
+  it('does not hand one customer another’s order', async () => {
+    await placeOrder(checkout());
+    const { body } = await placeOrder(
+      checkout({ deliveryType: 'PICKUP', deliveryAddressId: undefined }),
+      otherToken
+    );
+    expect(body.data).toMatchObject({
+      alreadyPlaced: false,
+      customerId: f.otherCustomer.id,
+    });
   });
 });
 

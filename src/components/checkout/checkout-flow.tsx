@@ -48,6 +48,16 @@ export function CheckoutFlow() {
     deliveryType: 'delivery',
   });
   const [isInitializing, setIsInitializing] = useState(true);
+  // One visit, one order: every attempt carries this key, and the next visit
+  // makes a new one. Not randomUUID, which plain-http addresses do not have.
+  const [checkoutKey] = useState(() =>
+    Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+      byte.toString(16).padStart(2, '0')
+    ).join('')
+  );
+  // Placing the order empties the cart. Without this the empty cart below would
+  // send the customer to the menu instead of their confirmation.
+  const [isPlaced, setIsPlaced] = useState(false);
 
   // Initialize cart sync when component mounts
   useEffect(() => {
@@ -85,22 +95,24 @@ export function CheckoutFlow() {
   // React warn about updating another component while rendering this one, and
   // can loop.
   useEffect(() => {
-    if (isInitializing) return;
+    if (isInitializing || isPlaced) return;
     if (!isAuthenticated) {
       router.replace('/auth/login?redirect=/checkout');
     } else if (cartIsEmpty) {
       router.replace('/menu');
     }
-  }, [isInitializing, isAuthenticated, cartIsEmpty, router]);
+  }, [isInitializing, isPlaced, isAuthenticated, cartIsEmpty, router]);
 
   // Show loading state during initialization, and while the redirect above is
   // in flight, so the empty checkout never flashes.
-  if (isInitializing || shouldLeave) {
+  if (isInitializing || isPlaced || shouldLeave) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <div className="text-center">
           <div className="border-primary mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-b-2"></div>
-          <p className="text-gray-600">Preparing your order...</p>
+          <p className="text-gray-600">
+            {isPlaced ? 'Opening your order...' : 'Preparing your order...'}
+          </p>
         </div>
       </div>
     );
@@ -206,7 +218,9 @@ export function CheckoutFlow() {
         return (
           <OrderSummary
             checkoutData={checkoutData}
+            checkoutKey={checkoutKey}
             onBack={handleBack}
+            onPlaced={() => setIsPlaced(true)}
             onSpecialInstructionsChange={instructions =>
               updateCheckoutData({ specialInstructions: instructions })
             }

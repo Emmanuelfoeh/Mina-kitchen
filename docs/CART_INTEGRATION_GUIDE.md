@@ -1,5 +1,7 @@
 # Cart & Auth Integration Guide
 
+> **Out of date.** `useIntegratedCart`, `useCartAuthSync` and the React Query cart hooks were never used and have been removed. Use `useCartStore`. See "Data layer on the client" in `CLAUDE.md`.
+
 ## Overview
 
 Phase 5 integrates TanStack Query with the existing Zustand cart store, providing seamless cart synchronization between guest and authenticated states while maintaining the robust guest→auth transition logic.

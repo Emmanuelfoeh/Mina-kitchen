@@ -9,6 +9,7 @@ import { Clock, MapPin, Package, ChevronRight, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useOrders } from '@/hooks/queries/use-order-queries';
 import { useCurrency } from '@/hooks/use-currency';
+import { ORDER_STATUS_LABELS } from '@/lib/order-status';
 
 export function OrderHistory() {
   const { formatIn } = useCurrency();
@@ -46,13 +47,6 @@ export function OrderHistory() {
       default:
         return 'bg-gray-100 text-gray-800 border-gray-200';
     }
-  };
-
-  const getStatusText = (status: string) => {
-    return status
-      .replace('_', ' ')
-      .toLowerCase()
-      .replace(/\b\w/g, l => l.toUpperCase());
   };
 
   if (!isAuthenticated) {
@@ -147,7 +141,7 @@ export function OrderHistory() {
                 </p>
               </div>
               <Badge variant="outline" className={getStatusColor(order.status)}>
-                {getStatusText(order.status)}
+                {ORDER_STATUS_LABELS[order.status]}
               </Badge>
             </div>
           </CardHeader>
@@ -160,8 +154,7 @@ export function OrderHistory() {
                   {order.items.slice(0, 3).map(item => (
                     <div key={item.id} className="flex justify-between text-sm">
                       <span className="text-gray-600">
-                        {item.quantity}x{' '}
-                        {item.menuItem?.name || `Menu Item #${item.menuItemId}`}
+                        {item.quantity}x {item.menuItem.name}
                       </span>
                       <span className="font-medium">
                         {formatIn(Number(item.totalPrice), order.currency)}
@@ -185,7 +178,7 @@ export function OrderHistory() {
                   <div className="flex items-center gap-2">
                     <Package className="h-4 w-4 text-gray-400" />
                     <span className="text-gray-600">
-                      {order.deliveryType === 'delivery'
+                      {order.deliveryType === 'DELIVERY'
                         ? 'Delivery'
                         : 'Pickup'}
                     </span>

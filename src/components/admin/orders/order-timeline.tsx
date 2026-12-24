@@ -1,6 +1,5 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
 import {
   Clock,
   CheckCircle,
@@ -10,18 +9,13 @@ import {
   User,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  useAdminOrder,
+  useAdminOrderTimeline,
+} from '@/hooks/queries/use-admin-queries';
 
 interface OrderTimelineProps {
   orderId: string;
-  currentStatus: string;
-}
-
-interface TimelineEvent {
-  id: string;
-  status: string;
-  timestamp: string;
-  description: string;
-  actor?: string;
 }
 
 const statusConfig = {
@@ -76,64 +70,9 @@ const statusConfig = {
   },
 };
 
-export function OrderTimeline({ orderId, currentStatus }: OrderTimelineProps) {
-  const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const generateBasicTimeline = useCallback(() => {
-    const now = new Date();
-    const events: TimelineEvent[] = [];
-
-    // Always start with order placed
-    events.push({
-      id: '1',
-      status: 'PENDING',
-      timestamp: new Date(now.getTime() - 60 * 60 * 1000).toISOString(),
-      description: 'Order placed by customer',
-      actor: 'Customer',
-    });
-
-    // Add current status if different from PENDING
-    if (currentStatus !== 'PENDING') {
-      events.push({
-        id: '2',
-        status: currentStatus,
-        timestamp: new Date(now.getTime() - 30 * 60 * 1000).toISOString(),
-        description:
-          statusConfig[currentStatus as keyof typeof statusConfig]
-            ?.description || 'Status updated',
-        actor: 'Admin',
-      });
-    }
-
-    setTimeline(events);
-  }, [currentStatus]);
-
-  const fetchOrderTimeline = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await fetch(`/api/admin/orders/${orderId}/timeline`);
-
-      if (response.ok) {
-        const result = await response.json();
-        setTimeline(result.data || []);
-      } else {
-        // If timeline API doesn't exist yet, generate basic timeline from current status
-        generateBasicTimeline();
-      }
-    } catch (error) {
-      console.error('Failed to fetch order timeline:', error);
-      // Fallback to basic timeline generation
-      generateBasicTimeline();
-    } finally {
-      setLoading(false);
-    }
-  }, [orderId, generateBasicTimeline]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch when the order changes
-    fetchOrderTimeline();
-  }, [fetchOrderTimeline]);
+export function OrderTimeline({ orderId }: OrderTimelineProps) {
+  const { data: order } = useAdminOrder(orderId);
+  const { data: timeline, isLoading, refetch } = useAdminOrderTimeline(orderId);
 
   const formatTime = (timestamp: string) => {
     return new Date(timestamp).toLocaleString('en-US', {
@@ -144,7 +83,7 @@ export function OrderTimeline({ orderId, currentStatus }: OrderTimelineProps) {
     });
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="space-y-4">
         {Array.from({ length: 3 }).map((_, index) => (
@@ -160,13 +99,25 @@ export function OrderTimeline({ orderId, currentStatus }: OrderTimelineProps) {
     );
   }
 
+  // Say so rather than fill in a history nobody recorded.
+  if (!timeline) {
+    return (
+      <div className="text-sm text-gray-600">
+        <p className="mb-2">The timeline could not be loaded.</p>
+        <button type="button" className="underline" onClick={() => refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {timeline.map((event, index) => {
-        const config = statusConfig[event.status as keyof typeof statusConfig];
+        const config = statusConfig[event.status];
         const Icon = config?.icon || Clock;
         const isLast = index === timeline.length - 1;
-        const isCurrent = event.status === currentStatus;
+        const isCurrent = event.status === order?.status;
 
         return (
           <div key={event.id} className="relative flex items-start gap-4">

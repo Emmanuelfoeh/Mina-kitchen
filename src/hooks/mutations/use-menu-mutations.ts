@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiPost, apiPatch, apiDelete } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { APIResponse } from '@/types';
 
 export interface MenuItemData {
   id?: string;
@@ -35,7 +34,7 @@ export function useCreateMenuItem() {
 
   return useMutation({
     mutationFn: async (data: MenuItemData) => {
-      return apiPost<APIResponse<MenuItemData>>('/api/admin/menu/items', data);
+      return apiPost<MenuItemData>('/api/admin/menu/items', data);
     },
     onSuccess: () => {
       // Invalidate menu queries to refetch
@@ -69,10 +68,7 @@ export function useUpdateMenuItem() {
       itemId: string;
       data: Partial<MenuItemData>;
     }) => {
-      return apiPatch<APIResponse<MenuItemData>>(
-        `/api/admin/menu/items/${itemId}`,
-        data
-      );
+      return apiPatch<MenuItemData>(`/api/admin/menu/items/${itemId}`, data);
     },
     onSuccess: (response, { itemId }) => {
       // Invalidate affected queries
@@ -110,10 +106,9 @@ export function useUpdateMenuItemStatus() {
       itemId: string;
       status: MenuItemData['status'];
     }) => {
-      return apiPatch<APIResponse<MenuItemData>>(
-        `/api/admin/menu/items/${itemId}`,
-        { status }
-      );
+      return apiPatch<MenuItemData>(`/api/admin/menu/items/${itemId}`, {
+        status,
+      });
     },
     onMutate: async ({ itemId, status }) => {
       // Cancel outgoing refetches
@@ -139,7 +134,7 @@ export function useUpdateMenuItemStatus() {
 
       return { previousData };
     },
-    onSuccess: (response, { itemId }) => {
+    onSuccess: (item, { itemId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.menu.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.menu.item(itemId),
@@ -147,7 +142,7 @@ export function useUpdateMenuItemStatus() {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.menu.stats() });
 
       toast.success('Status updated', {
-        description: `Menu item is now ${response.data.status}`,
+        description: `Menu item is now ${item.status}`,
       });
     },
     onError: (error: Error, variables, context) => {
@@ -177,9 +172,7 @@ export function useDeleteMenuItem() {
 
   return useMutation({
     mutationFn: async (itemId: string) => {
-      return apiDelete<APIResponse<{ success: boolean }>>(
-        `/api/admin/menu/items/${itemId}`
-      );
+      return apiDelete(`/api/admin/menu/items/${itemId}`);
     },
     onSuccess: (response, itemId) => {
       // Remove from cache immediately
@@ -212,7 +205,7 @@ export function useDuplicateMenuItem() {
 
   return useMutation({
     mutationFn: async (item: MenuItemData) => {
-      return apiPost<APIResponse<MenuItemData>>('/api/admin/menu/items', {
+      return apiPost<MenuItemData>('/api/admin/menu/items', {
         ...item,
         name: `${item.name} (Copy)`,
         status: 'INACTIVE',
@@ -243,10 +236,7 @@ export function useCreateCategory() {
 
   return useMutation({
     mutationFn: async (data: CategoryData) => {
-      return apiPost<APIResponse<CategoryData>>(
-        '/api/admin/menu/categories',
-        data
-      );
+      return apiPost<CategoryData>('/api/admin/menu/categories', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -282,7 +272,7 @@ export function useUpdateCategory() {
       categoryId: string;
       data: Partial<CategoryData>;
     }) => {
-      return apiPatch<APIResponse<CategoryData>>(
+      return apiPatch<CategoryData>(
         `/api/admin/menu/categories/${categoryId}`,
         data
       );
@@ -318,9 +308,7 @@ export function useDeleteCategory() {
 
   return useMutation({
     mutationFn: async (categoryId: string) => {
-      return apiDelete<APIResponse<{ success: boolean }>>(
-        `/api/admin/menu/categories/${categoryId}`
-      );
+      return apiDelete(`/api/admin/menu/categories/${categoryId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({

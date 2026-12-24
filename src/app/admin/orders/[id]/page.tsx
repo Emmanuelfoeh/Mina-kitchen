@@ -38,7 +38,7 @@ export default async function OrderDetailPage({ params }: OrderDetailsProps) {
             Print Receipt
           </Button>
           <Suspense fallback={<div>Loading...</div>}>
-            <OrderStatusUpdater orderId={id} currentStatus="PENDING" />
+            <OrderStatusUpdater orderId={id} />
           </Suspense>
         </div>
       </div>
@@ -61,7 +61,7 @@ export default async function OrderDetailPage({ params }: OrderDetailsProps) {
             </CardHeader>
             <CardContent>
               <Suspense fallback={<div>Loading timeline...</div>}>
-                <OrderTimeline orderId={id} currentStatus="PENDING" />
+                <OrderTimeline orderId={id} />
               </Suspense>
             </CardContent>
           </Card>

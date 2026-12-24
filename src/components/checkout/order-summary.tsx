@@ -23,13 +23,17 @@ interface CheckoutData {
 
 interface OrderSummaryProps {
   checkoutData: CheckoutData;
+  checkoutKey: string;
   onBack: () => void;
+  onPlaced: () => void;
   onSpecialInstructionsChange: (instructions: string) => void;
 }
 
 export function OrderSummary({
   checkoutData,
+  checkoutKey,
   onBack,
+  onPlaced,
   onSpecialInstructionsChange,
 }: Readonly<OrderSummaryProps>) {
   const { format } = useCurrency();
@@ -54,6 +58,7 @@ export function OrderSummary({
     }
 
     const orderData = {
+      checkoutKey,
       items: items.map(item => ({
         menuItemId: item.menuItemId,
         quantity: item.quantity,
@@ -73,7 +78,7 @@ export function OrderSummary({
 
     createOrderMutation.mutate(orderData, {
       onSuccess: () => {
-        // Clear cart after successful order
+        onPlaced();
         clearCart();
       },
     });

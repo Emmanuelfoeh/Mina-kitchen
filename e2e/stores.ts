@@ -31,5 +31,8 @@ export const STORES = {
   },
 } as const;
 
+/** An order waiting for Test Kitchen to confirm. */
+export const SEEDED_ORDER = 'E2E-0001';
+
 /** Sold by the rival only. */
 export const RIVAL_ONLY_SLUG = 'rival-special';

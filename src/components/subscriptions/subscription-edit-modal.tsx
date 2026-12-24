@@ -69,7 +69,7 @@ export function SubscriptionEditModal({
         updateDeliveryAddress(subscription.id, {
           id: selectedAddress.id,
           street: selectedAddress.street,
-          unit: selectedAddress.unit,
+          unit: selectedAddress.unit ?? undefined,
           city: selectedAddress.city,
           province: selectedAddress.province,
           postalCode: selectedAddress.postalCode,

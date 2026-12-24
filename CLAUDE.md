@@ -223,7 +223,7 @@ JWT-based, in `src/lib/auth.ts`, using `jose` (Edge-compatible) for verification
 
 - `withVendor(options, handler)` — **the default for anything vendor-scoped** (see above).
 - `requirePlatformAdmin(handler)` — `PLATFORM_ADMIN` only, for cross-vendor platform endpoints that must not be bound to one vendor.
-- `requireAuth` / `requireAdmin` remain for the few handlers that resolve the vendor themselves (e.g. `POST /api/orders`, which runs its own security middleware first).
+- `requireAdmin` remains on the two upload routes and `menu/test-data`. It skips the read-only rule for support sessions, so do not add to them.
 
 Auth is **vendor-bound**: the JWT carries `vendorId`, and `getAuthUser` rejects a token presented against a different vendor — and against a vendor closed on that role's surface, so suspension is enforced on every path into the app rather than only the ones that asked for a vendor id. `PLATFORM_ADMIN` is exempt (operates across vendors). `getJwtSecret()` throws if `JWT_SECRET` is missing/<32 chars — there is no insecure fallback. `AuthUser.role` is Prisma's `UserRole`, deliberately not a hand-written union — the two drifted apart the moment a fourth role was added.
 
@@ -357,7 +357,11 @@ State and server-cache are split:
 
 - **TanStack Query** is the source of truth for server data. Hooks live in `src/hooks/queries/` (reads) and `src/hooks/mutations/` (writes); query key factories in `src/lib/query-keys.ts`; client config in `src/lib/query-client.ts` and `src/components/providers/query-provider.tsx`.
 - **Zustand** stores in `src/stores/` hold UI/client state: `cart-store.ts` (persisted, with server sync), `user-store.ts`, `admin-store.ts`, `subscription-store.ts`.
-- The cart is the trickiest piece: `cart-store` persists to localStorage and syncs to the server for authenticated users (`use-cart-sync.ts`, `use-integrated-cart.ts`, `/api/cart`).
+- **Name the contents, not the envelope**: `apiGet<Order>`, never `apiGet<APIResponse<Order>>`. The client already returns `response.data`, and a second `.data` told customers that saved orders had failed. Routes answer with `sendData<Order>(order)` from `src/lib/api-response.ts`, which checks the record against the same type the hook reads.
+- **Enums come from Prisma** (`OrderStatus`, `DeliveryType`), uppercase. `OrderItem.customizations` is JSON text: read it with `describeCustomizations()`.
+- **A checkout sends one `checkoutKey` with every attempt**, unique per customer, so a retry returns the first order (`alreadyPlaced`) instead of making another.
+- **A guest cart is merged once, at sign-in.** `cart-storage-guest` in localStorage is the signal: `loadServerCart()` takes it, sends it and leaves no copy. On every other load the server's cart is used as it is.
+- The cart is the trickiest piece: `cart-store` persists to localStorage and syncs to the server for authenticated users (`use-cart-sync.ts`, `/api/cart`).
 
 ### Routing layout
 

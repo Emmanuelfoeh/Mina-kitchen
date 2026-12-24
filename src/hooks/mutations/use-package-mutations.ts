@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiPost, apiPatch, apiDelete } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { APIResponse } from '@/types';
 
 interface PackageData {
   id?: string;
@@ -28,7 +27,7 @@ export function useCreatePackage() {
 
   return useMutation({
     mutationFn: async (data: PackageData) => {
-      return apiPost<APIResponse<PackageData>>('/api/admin/packages', data);
+      return apiPost<PackageData>('/api/admin/packages', data);
     },
     onSuccess: () => {
       // Invalidate package queries
@@ -66,10 +65,7 @@ export function useUpdatePackage() {
       packageId: string;
       data: Partial<PackageData>;
     }) => {
-      return apiPatch<APIResponse<PackageData>>(
-        `/api/admin/packages/${packageId}`,
-        data
-      );
+      return apiPatch<PackageData>(`/api/admin/packages/${packageId}`, data);
     },
     onSuccess: (response, { packageId }) => {
       // Invalidate affected queries
@@ -111,10 +107,9 @@ export function useUpdatePackageStatus() {
       packageId: string;
       isActive: boolean;
     }) => {
-      return apiPatch<APIResponse<PackageData>>(
-        `/api/admin/packages/${packageId}`,
-        { isActive }
-      );
+      return apiPatch<PackageData>(`/api/admin/packages/${packageId}`, {
+        isActive,
+      });
     },
     onMutate: async ({ packageId, isActive }) => {
       // Cancel outgoing refetches
@@ -144,7 +139,7 @@ export function useUpdatePackageStatus() {
 
       return { previousData };
     },
-    onSuccess: (response, { packageId }) => {
+    onSuccess: (pkg, { packageId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.packages.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.packages.detail(packageId),
@@ -154,7 +149,7 @@ export function useUpdatePackageStatus() {
       });
 
       toast.success('Package status updated', {
-        description: `Package is now ${response.data.isActive ? 'active' : 'inactive'}`,
+        description: `Package is now ${pkg.isActive ? 'active' : 'inactive'}`,
       });
     },
     onError: (error: Error, variables, context) => {
@@ -186,9 +181,7 @@ export function useDeletePackage() {
 
   return useMutation({
     mutationFn: async (packageId: string) => {
-      return apiDelete<APIResponse<{ success: boolean }>>(
-        `/api/admin/packages/${packageId}`
-      );
+      return apiDelete(`/api/admin/packages/${packageId}`);
     },
     onSuccess: (response, packageId) => {
       // Remove from cache immediately

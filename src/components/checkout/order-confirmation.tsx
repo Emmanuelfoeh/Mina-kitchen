@@ -19,9 +19,24 @@ import {
 } from 'lucide-react';
 import { useOrder } from '@/hooks/queries/use-order-queries';
 import { useCurrency } from '@/hooks/use-currency';
+import { useVendorContext } from '@/components/vendor/vendor-provider';
+import { describeCustomizations } from '@/lib/order-customizations';
+import { ORDER_STATUS_LABELS } from '@/lib/order-status';
+import type { OrderStatus } from '@/types';
+
+const STATUS_COLORS: Record<OrderStatus, string> = {
+  PENDING: 'bg-yellow-100 text-yellow-800',
+  CONFIRMED: 'bg-blue-100 text-blue-800',
+  PREPARING: 'bg-orange-100 text-orange-800',
+  READY: 'bg-green-100 text-green-800',
+  OUT_FOR_DELIVERY: 'bg-purple-100 text-purple-800',
+  DELIVERED: 'bg-green-100 text-green-800',
+  CANCELLED: 'bg-red-100 text-red-800',
+};
 
 export function OrderConfirmation() {
   const { formatIn } = useCurrency();
+  const { vendor } = useVendorContext();
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams.get('orderId');
@@ -56,48 +71,6 @@ export function OrderConfirmation() {
     });
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'confirmed':
-        return 'bg-blue-100 text-blue-800';
-      case 'preparing':
-        return 'bg-orange-100 text-orange-800';
-      case 'ready':
-        return 'bg-green-100 text-green-800';
-      case 'out_for_delivery':
-        return 'bg-purple-100 text-purple-800';
-      case 'delivered':
-        return 'bg-green-100 text-green-800';
-      case 'cancelled':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'Order Received';
-      case 'confirmed':
-        return 'Order Confirmed';
-      case 'preparing':
-        return 'Preparing';
-      case 'ready':
-        return 'Ready';
-      case 'out_for_delivery':
-        return 'Out for Delivery';
-      case 'delivered':
-        return 'Delivered';
-      case 'cancelled':
-        return 'Cancelled';
-      default:
-        return status;
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
@@ -126,19 +99,26 @@ export function OrderConfirmation() {
     );
   }
 
+  const isDelivery = order.deliveryType === 'DELIVERY';
+  // Order history links here too, long after the thank-you has gone stale.
+  const isNew = order.status === 'PENDING';
+
   return (
     <div className="space-y-8">
       {/* Success Header */}
       <div className="text-center">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-          <CheckCircle className="h-8 w-8 text-green-600" />
-        </div>
+        {order.status !== 'CANCELLED' && (
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+            <CheckCircle className="h-8 w-8 text-green-600" />
+          </div>
+        )}
         <h1 className="mb-2 text-3xl font-bold text-gray-900">
-          Order Confirmed!
+          {isNew ? 'Order received!' : `Order ${order.orderNumber}`}
         </h1>
         <p className="text-lg text-gray-600">
-          Thank you for your order. We&apos;ve received it and will start
-          preparing it soon.
+          {isNew
+            ? `Thank you. ${vendor?.name ?? 'The restaurant'} has your order and will confirm it soon.`
+            : `Status: ${ORDER_STATUS_LABELS[order.status]}`}
         </p>
       </div>
 
@@ -158,8 +138,8 @@ export function OrderConfirmation() {
 
               <div className="flex items-center justify-between">
                 <span className="font-medium">Status</span>
-                <Badge className={getStatusColor(order.status)}>
-                  {getStatusText(order.status)}
+                <Badge className={STATUS_COLORS[order.status]}>
+                  {ORDER_STATUS_LABELS[order.status]}
                 </Badge>
               </div>
 
@@ -181,17 +161,16 @@ export function OrderConfirmation() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center">
-                {order.deliveryType === 'delivery' ? (
+                {isDelivery ? (
                   <Truck className="mr-2 h-5 w-5" />
                 ) : (
                   <Store className="mr-2 h-5 w-5" />
                 )}
-                {order.deliveryType === 'delivery' ? 'Delivery' : 'Pickup'}{' '}
-                Information
+                {isDelivery ? 'Delivery' : 'Pickup'} Information
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {order.deliveryType === 'delivery' ? (
+              {isDelivery ? (
                 <div>
                   <h4 className="mb-2 flex items-center font-medium">
                     <MapPin className="mr-1 h-4 w-4" />
@@ -216,17 +195,12 @@ export function OrderConfirmation() {
               ) : (
                 <div>
                   <h4 className="mb-2 flex items-center font-medium">
-                    <MapPin className="mr-1 h-4 w-4" />
-                    Pickup Location
+                    <Store className="mr-1 h-4 w-4" />
+                    Collect from
                   </h4>
-                  <div className="ml-5 text-gray-700">
-                    <p>123 Main Street</p>
-                    <p>Toronto, ON M5V 3A8</p>
-                    <p className="mt-1 flex items-center text-sm text-gray-600">
-                      <Phone className="mr-1 h-3 w-3" />
-                      (416) 555-0123
-                    </p>
-                  </div>
+                  <p className="ml-5 text-gray-700">
+                    {vendor?.name ?? 'The restaurant'}
+                  </p>
                 </div>
               )}
 
@@ -246,11 +220,7 @@ export function OrderConfirmation() {
                 <div className="mt-4">
                   <h4 className="mb-2 flex items-center font-medium">
                     <Clock className="mr-1 h-4 w-4" />
-                    Estimated{' '}
-                    {order.deliveryType === 'delivery'
-                      ? 'Delivery'
-                      : 'Ready'}{' '}
-                    Time
+                    Estimated {isDelivery ? 'Delivery' : 'Ready'} Time
                   </h4>
                   <p className="ml-5 text-gray-700">
                     {formatDateTime(order.estimatedDelivery)}
@@ -290,19 +260,20 @@ export function OrderConfirmation() {
                       <div className="mb-1 flex items-center space-x-2">
                         <Badge variant="secondary">{item.quantity}x</Badge>
                         <span className="font-medium">
-                          {item.menuItem?.name ||
-                            `Menu Item #${item.menuItemId}`}
+                          {item.menuItem.name}
                         </span>
                       </div>
 
-                      {item.customizations &&
-                        item.customizations.length > 0 && (
-                          <div className="ml-6 text-sm text-gray-600">
-                            <span className="font-medium">
-                              Customizations applied
-                            </span>
-                          </div>
-                        )}
+                      {describeCustomizations(item.customizations).map(
+                        choice => (
+                          <p
+                            key={choice}
+                            className="ml-6 text-sm text-gray-600"
+                          >
+                            {choice}
+                          </p>
+                        )
+                      )}
 
                       {item.specialInstructions && (
                         <div className="ml-6 text-sm text-gray-600">
@@ -339,16 +310,12 @@ export function OrderConfirmation() {
                 </div>
 
                 <div className="flex justify-between">
-                  <span>Tax (HST)</span>
+                  <span>Tax</span>
                   <span>{money(Number(order.tax))}</span>
                 </div>
 
                 <div className="flex justify-between">
-                  <span>
-                    {order.deliveryType === 'delivery'
-                      ? 'Delivery Fee'
-                      : 'Service Fee'}
-                  </span>
+                  <span>{isDelivery ? 'Delivery Fee' : 'Service Fee'}</span>
                   <span>{money(Number(order.deliveryFee))}</span>
                 </div>
 
@@ -370,24 +337,6 @@ export function OrderConfirmation() {
           </Card>
         </div>
       </div>
-
-      {/* Chef's Note */}
-      <Card className="border-orange-200 bg-orange-50">
-        <CardContent className="p-6">
-          <h3 className="mb-2 font-semibold text-orange-900">
-            A Personal Note from Chef Mina
-          </h3>
-          <p className="text-orange-800">
-            Thank you for choosing our authentic West African cuisine! Each dish
-            is prepared with love and traditional recipes passed down through
-            generations. We&apos;re excited to share the flavors of our heritage
-            with you. Enjoy your meal!
-          </p>
-          <p className="mt-2 text-sm text-orange-700 italic">
-            - Chef Mina & Team
-          </p>
-        </CardContent>
-      </Card>
 
       {/* Action Buttons */}
       <div className="flex flex-col justify-center gap-4 sm:flex-row">
@@ -414,25 +363,30 @@ export function OrderConfirmation() {
         </Button>
       </div>
 
-      {/* Contact Information */}
-      <Card className="border-blue-200 bg-blue-50">
-        <CardContent className="p-4">
-          <h4 className="mb-2 font-medium text-blue-900">Need Help?</h4>
-          <div className="space-y-1 text-sm text-blue-800">
-            <p className="flex items-center">
-              <Phone className="mr-2 h-4 w-4" />
-              Call us: (416) 555-0123
-            </p>
-            <p className="flex items-center">
-              <Mail className="mr-2 h-4 w-4" />
-              Email: support@minakitchen.com
-            </p>
-            <p className="mt-2 text-blue-700">
-              We&apos;re here to help with any questions about your order!
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      {/* The restaurant's own details, or nothing. */}
+      {(vendor?.businessPhone || vendor?.businessEmail) && (
+        <Card>
+          <CardContent className="p-4">
+            <h2 className="mb-2 font-medium text-gray-900">
+              Questions about your order?
+            </h2>
+            <div className="space-y-1 text-sm text-gray-700">
+              {vendor.businessPhone && (
+                <p className="flex items-center">
+                  <Phone className="mr-2 h-4 w-4" />
+                  {vendor.businessPhone}
+                </p>
+              )}
+              {vendor.businessEmail && (
+                <p className="flex items-center">
+                  <Mail className="mr-2 h-4 w-4" />
+                  {vendor.businessEmail}
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

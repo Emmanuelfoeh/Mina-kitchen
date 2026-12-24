@@ -16,6 +16,16 @@ export class ApiError extends Error {
 }
 
 /**
+ * What these functions may be asked for: the contents of the envelope, never the
+ * envelope itself.
+ *
+ * They return `response.data`. Asking for `APIResponse<Order>` compiled, and
+ * then `response.data.id` threw after the order had been saved, so the customer
+ * was told it failed. That request is now a type error.
+ */
+type Payload = (object & { success?: never }) | void;
+
+/**
  * Base fetch wrapper with standardized error handling
  */
 async function apiFetch<T>(
@@ -78,7 +88,7 @@ async function apiFetch<T>(
 /**
  * GET request
  */
-export async function apiGet<T>(
+export async function apiGet<T extends Payload>(
   url: string,
   options?: RequestInit
 ): Promise<T> {
@@ -92,7 +102,7 @@ export async function apiGet<T>(
 /**
  * POST request
  */
-export async function apiPost<T>(
+export async function apiPost<T extends Payload>(
   url: string,
   body?: unknown,
   options?: RequestInit
@@ -108,7 +118,7 @@ export async function apiPost<T>(
 /**
  * PATCH request
  */
-export async function apiPatch<T>(
+export async function apiPatch<T extends Payload>(
   url: string,
   body?: unknown,
   options?: RequestInit
@@ -124,7 +134,7 @@ export async function apiPatch<T>(
 /**
  * PUT request
  */
-export async function apiPut<T>(
+export async function apiPut<T extends Payload>(
   url: string,
   body?: unknown,
   options?: RequestInit
@@ -140,7 +150,7 @@ export async function apiPut<T>(
 /**
  * DELETE request
  */
-export async function apiDelete<T>(
+export async function apiDelete<T extends Payload = void>(
   url: string,
   options?: RequestInit
 ): Promise<T> {

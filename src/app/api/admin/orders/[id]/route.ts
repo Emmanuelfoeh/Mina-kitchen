@@ -2,22 +2,13 @@ import { withVendor } from '@/lib/request-context';
 import { AuditAction, changedFields, recordAudit } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { NotificationService } from '@/lib/notifications';
-
-type PaymentStatus =
-  | 'PENDING'
-  | 'PROCESSING'
-  | 'COMPLETED'
-  | 'FAILED'
-  | 'REFUNDED';
-
-type OrderStatus =
-  | 'PENDING'
-  | 'CONFIRMED'
-  | 'PREPARING'
-  | 'READY'
-  | 'OUT_FOR_DELIVERY'
-  | 'DELIVERED'
-  | 'CANCELLED';
+import { sendData } from '@/lib/api-response';
+import type {
+  AdminOrder,
+  OrderStatus,
+  OrderStatusChange,
+  PaymentStatus,
+} from '@/types';
 
 export const GET = withVendor(
   { capability: 'orders:read' },
@@ -71,10 +62,7 @@ export const GET = withVendor(
         );
       }
 
-      return NextResponse.json({
-        success: true,
-        data: order,
-      });
+      return sendData<AdminOrder>(order);
     } catch (error) {
       console.error('Admin order fetch error:', error);
       return NextResponse.json(
@@ -261,11 +249,10 @@ export const PATCH = withVendor(
         after: diff.after,
       });
 
-      return NextResponse.json({
-        success: true,
-        data: updatedOrder,
-        message: 'Order updated successfully',
-      });
+      return sendData<OrderStatusChange>(
+        updatedOrder,
+        'Order updated successfully'
+      );
     } catch (error) {
       console.error('Admin order update error:', error);
       return NextResponse.json(

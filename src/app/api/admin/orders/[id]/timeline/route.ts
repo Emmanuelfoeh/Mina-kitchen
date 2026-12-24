@@ -1,6 +1,9 @@
 import { withVendor } from '@/lib/request-context';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { sendData } from '@/lib/api-response';
+import type { OrderTimelineEvent } from '@/types';
+
 export const GET = withVendor(
   { capability: 'orders:read' },
   async (request: NextRequest, { db }) => {
@@ -38,7 +41,7 @@ export const GET = withVendor(
       }
 
       // Generate basic timeline events
-      const timeline = [
+      const timeline: OrderTimelineEvent[] = [
         {
           id: '1',
           status: 'PENDING',
@@ -69,10 +72,7 @@ export const GET = withVendor(
         });
       }
 
-      return NextResponse.json({
-        success: true,
-        data: timeline,
-      });
+      return sendData<OrderTimelineEvent[]>(timeline);
     } catch (error) {
       console.error('Order timeline fetch error:', error);
       return NextResponse.json(

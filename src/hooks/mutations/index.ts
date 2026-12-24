@@ -24,12 +24,3 @@ export {
   useUpdatePackageStatus,
   useDeletePackage,
 } from './use-package-mutations';
-
-// Cart mutations (optional - Zustand store handles most cart operations)
-export {
-  useAddToCart,
-  useUpdateCartItem,
-  useRemoveFromCart,
-  useClearCart,
-  useSyncLocalCart,
-} from './use-cart-mutations';

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { Order } from '@/types';
+import type { Order, OrderPage } from '@/types';
 
 /**
  * Hook to fetch orders for a customer
@@ -14,7 +14,7 @@ export function useOrders(customerId?: string) {
         throw new Error('Customer ID is required');
       }
 
-      const data = await apiGet<{ orders: Order[] }>(
+      const data = await apiGet<OrderPage>(
         `/api/orders?customerId=${customerId}`,
         { signal }
       );
@@ -37,11 +37,7 @@ export function useOrder(orderId?: string) {
         throw new Error('Order ID is required');
       }
 
-      const data = await apiGet<{ order: Order }>(
-        `/api/orders?orderId=${orderId}`,
-        { signal }
-      );
-      return data.order;
+      return apiGet<Order>(`/api/orders?orderId=${orderId}`, { signal });
     },
     enabled: !!orderId, // Only fetch if orderId is provided
     staleTime: 1 * 60 * 1000, // 1 minute - order details should be fresh

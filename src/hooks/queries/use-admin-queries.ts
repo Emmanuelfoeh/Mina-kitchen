@@ -1,7 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { Order, MenuItem, Package } from '@/types';
+import type {
+  AdminOrder,
+  MenuItem,
+  Order,
+  OrderTimelineEvent,
+  Package,
+} from '@/types';
 
 /** The timeframes the dashboard offers. */
 export type DashboardRange = 'week' | 'month' | 'year';
@@ -92,11 +98,7 @@ export function useAdminOrder(orderId: string) {
   return useQuery({
     queryKey: queryKeys.admin.orders.detail(orderId),
     queryFn: async ({ signal }) => {
-      const data = await apiGet<{ order: Order }>(
-        `/api/admin/orders/${orderId}`,
-        { signal }
-      );
-      return data.order;
+      return apiGet<AdminOrder>(`/api/admin/orders/${orderId}`, { signal });
     },
     enabled: !!orderId,
     staleTime: 30 * 1000, // 30 seconds - order details should be fresh
@@ -137,20 +139,10 @@ export function useAdminOrderTimeline(orderId: string) {
   return useQuery({
     queryKey: queryKeys.admin.orders.timeline(orderId),
     queryFn: async ({ signal }) => {
-      const data = await apiGet<{
-        timeline: Array<{
-          id: string;
-          status: string;
-          note?: string;
-          createdAt: string;
-          createdBy?: {
-            id: string;
-            name: string;
-            email: string;
-          };
-        }>;
-      }>(`/api/admin/orders/${orderId}/timeline`, { signal });
-      return data.timeline;
+      return apiGet<OrderTimelineEvent[]>(
+        `/api/admin/orders/${orderId}/timeline`,
+        { signal }
+      );
     },
     enabled: !!orderId,
     staleTime: 30 * 1000, // 30 seconds

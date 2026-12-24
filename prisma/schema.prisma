@@ -410,6 +410,11 @@ model Order {
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
+  /// Made up by the browser for one visit to the checkout and sent with every
+  /// attempt, so a retry finds the order the first attempt created. Null on
+  /// orders placed before this existed.
+  checkoutKey String?
+
   // Vendor relation
   vendorId String
   vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
@@ -423,6 +428,7 @@ model Order {
   items OrderItem[]
 
   @@unique([vendorId, orderNumber]) // Order number unique per vendor
+  @@unique([customerId, checkoutKey]) // One order per checkout, however often it is sent
   @@index([vendorId, createdAt]) // Admin order listing + stats (filter vendor, sort recent)
   @@index([customerId]) // Customer order history
   @@index([deliveryAddressId]) // FK lookup
