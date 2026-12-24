@@ -99,7 +99,6 @@ async function main() {
       passwordHash: adminPasswordHash,
       role: 'VENDOR_OWNER',
       emailVerifiedAt: new Date(),
-      isVerified: true,
       vendorId: defaultVendor.id,
     },
   });
@@ -121,7 +120,6 @@ async function main() {
       passwordHash: customerPasswordHash,
       role: 'CUSTOMER',
       emailVerifiedAt: new Date(),
-      isVerified: true,
       vendorId: defaultVendor.id,
     },
   });

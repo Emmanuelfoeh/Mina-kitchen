@@ -301,6 +301,25 @@ describe('a forged or stale session', () => {
     expect(user).toBeNull();
   });
 
+  it.each([
+    ['the account viewed is disabled', () => f.admin.id, 'disabledAt'],
+    ['the operator is disabled', () => platformAdmin.id, 'disabledAt'],
+    ['the operator no longer is one', () => platformAdmin.id, 'role'],
+  ])('ends when %s', async (_reason, id, field) => {
+    const { token } = await start(false);
+    const visit = () =>
+      getAuthUser(asImpersonator('/api/admin/menu/items', token));
+    expect(await visit()).not.toBeNull();
+
+    await db.user.update({
+      where: { id: id() },
+      data:
+        field === 'role' ? { role: 'CUSTOMER' } : { disabledAt: new Date() },
+    });
+
+    expect(await visit()).toBeNull();
+  });
+
   it('ends when the subject no longer belongs to that vendor', async () => {
     const token = await issueImpersonationToken({
       actorId: platformAdmin.id,

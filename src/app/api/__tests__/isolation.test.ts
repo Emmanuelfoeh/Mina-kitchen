@@ -671,7 +671,7 @@ describe('naming another restaurant’s record inside a request', () => {
     await call('admin/users', 'PATCH', {
       body: {
         userIds: [ours.customer.id, theirs.customer.id],
-        isVerified: true,
+        disabled: true,
         bulkAction: true,
       },
       token: tokens.owner,
@@ -691,7 +691,7 @@ describe('naming another restaurant’s record inside a request', () => {
       }),
     ]);
     expect(order.status).toBe('CONFIRMED');
-    expect(customer.isVerified).toBe(true);
+    expect(customer.disabledAt).not.toBeNull();
     expect(cart.map(line => line.menuItemId)).not.toContain(theirs.item.id);
   });
 });

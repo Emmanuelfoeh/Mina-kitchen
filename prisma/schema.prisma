@@ -156,9 +156,13 @@ model User {
   passwordHash String
   role         UserRole @default(CUSTOMER)
 
-  /// Whether the account is enabled. Despite the name this is NOT about email
-  /// — the admin's activate/deactivate control and the soft delete both write
-  /// it. Email confirmation is `emailVerifiedAt`.
+  /// When the account was switched off. Null means it may sign in. Checked at
+  /// sign-in and on every request.
+  disabledAt DateTime?
+
+  /// Not read by anything. It was the old on/off switch, and false both for a
+  /// disabled account and for everyone who registered. Kept for one release so
+  /// the previous version can still run while this one is deployed.
   isVerified Boolean @default(false)
 
   /// When this address was proved by following an emailed token.

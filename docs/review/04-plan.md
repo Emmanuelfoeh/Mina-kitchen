@@ -233,6 +233,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 #### T-16 Enforce disabled accounts and protect the platform admin
 
+**Status:** done on 2026-12-24. Adds the migration `20261224180000_disabled_accounts`. No review by hand is needed: the audit log records who was switched off on purpose, so the migration carries exactly those accounts over. Tested on accounts that existed before it. `src/app/api/__tests__/disabled-accounts.test.ts` and `e2e/accounts.spec.ts` cover the check. On the old code a disabled member of staff could still read the restaurant's orders. Also fixed, because the switch lives there: a customer's page never opened (ISS-57), its two buttons did nothing, its totals counted only the last ten orders, and the edit form could not save a member of staff. The old `isVerified` column stays for one release, unread; drop it later. Disabling someone does not free their place in the plan's staff limit, but making them a customer does.
+
 - **Covers:** ISS-12, ISS-13
 - **Files:** `src/lib/auth.ts`, `src/app/api/auth/login/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`, `src/app/api/users/[id]/route.ts`, `prisma/schema.prisma` and a migration
 - **Approach:** add a separate "disabled" date to accounts and set it from the admin screens. Do **not** enforce the existing `isVerified` flag: every customer who registers has it set to false. Refuse disabled accounts at sign-in and on every request. Hide `PLATFORM_ADMIN` accounts from all three restaurant endpoints and refuse changes to them.

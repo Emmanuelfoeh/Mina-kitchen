@@ -113,6 +113,7 @@ export async function getAuthUser(
         role: true,
         vendorId: true,
         passwordChangedAt: true,
+        disabledAt: true,
       },
     });
 
@@ -120,7 +121,13 @@ export async function getAuthUser(
       return null;
     }
 
-    const { passwordChangedAt, ...user } = record;
+    const { passwordChangedAt, disabledAt, ...user } = record;
+
+    // Read on every request, so switching an account off ends the sessions it
+    // already has instead of waiting for them to expire.
+    if (disabledAt) {
+      return null;
+    }
 
     // A token minted before the password changed is dead, so changing a
     // password ends other sessions instead of leaving them valid until expiry.
@@ -184,16 +191,25 @@ async function resolveImpersonation(
   );
   if (!claims) return null;
 
-  const subject = await db.user.findUnique({
-    where: { id: claims.subjectUserId },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      vendorId: true,
-    },
-  });
+  const [subject, actor] = await Promise.all([
+    db.user.findFirst({
+      where: { id: claims.subjectUserId, disabledAt: null },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        vendorId: true,
+      },
+    }),
+    db.user.findFirst({
+      where: { id: claims.actorId, role: 'PLATFORM_ADMIN', disabledAt: null },
+      select: { id: true },
+    }),
+  ]);
+
+  // The person really there must still be an operator.
+  if (!actor) return null;
 
   // The token names a vendor; the user must still belong to it. A vendor
   // deleted or a user moved since the token was minted ends the session.

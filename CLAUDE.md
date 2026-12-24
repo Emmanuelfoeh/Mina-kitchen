@@ -202,12 +202,19 @@ the component passed `search: ''` and `status: undefined` regardless — the API
 had implemented all three filters since it was written. Keep a control and the
 request it narrows in the same component.
 
-`src/lib/user-filters.ts` does the same for `/admin/customers`. Its status
-vocabulary is the thing to know: **`User.isVerified` is the account
-enabled/disabled flag, not an email check** — whether someone confirmed their
-address is `emailVerifiedAt`. The two were conflated, so "Inactive" and
-"Pending" ran the identical query and a disabled account was labelled as merely
-awaiting confirmation. They are separate filters and separate badges now.
+`src/lib/user-filters.ts` does the same for `/admin/customers`. Two questions,
+kept apart: whether an account may sign in is **`User.disabledAt`**; whether the
+person confirmed their address is `emailVerifiedAt`. `User.isVerified` is the
+old on/off switch and nothing reads it: it is false for everyone who registered.
+
+**A disabled account is refused at sign-in and on every request** (`getAuthUser`,
+support sessions included). `AuthProvider` re-checks the session on each
+navigation, so someone disabled while signed in is out at their next click.
+
+**Platform operators are not a restaurant's to manage.** Every account belongs to
+a restaurant, so theirs does too. Any restaurant endpoint that finds a user by
+id, or lists them, spreads `RESTAURANT_ACCOUNTS`
+(`src/lib/restaurant-accounts.ts`) into its `where`.
 
 `GET /api/admin/orders/export` and `/api/admin/users/export` return CSV via
 `src/lib/csv.ts`, which quotes per RFC 4180 and **defuses spreadsheet

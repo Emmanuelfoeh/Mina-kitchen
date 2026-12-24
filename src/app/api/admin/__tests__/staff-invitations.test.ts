@@ -34,6 +34,7 @@ import {
   GET as listInvitations,
   POST as invite,
 } from '@/app/api/admin/staff/invitations/route';
+import { PATCH as updateUser } from '@/app/api/admin/users/[id]/route';
 import { DELETE as revoke } from '@/app/api/admin/staff/invitations/[id]/route';
 import {
   GET as previewInvitation,
@@ -179,8 +180,75 @@ describe('accepting an invitation', () => {
       where: { email: 'chef@example.com', vendorId: f.vendor.id },
     });
     expect(user?.role).toBe('VENDOR_STAFF');
-    expect(user?.isVerified).toBe(true);
+    expect(user?.disabledAt).toBeNull();
     expect(await bcrypt.compare('ChefPass123', user!.passwordHash)).toBe(true);
+  });
+
+  describe('once the account is disabled', () => {
+    const acceptWith = async (token: string) =>
+      (
+        await accept(
+          makeRequest('/api/auth/accept-invitation', {
+            method: 'POST',
+            body: { token, name: 'Diner', password: 'ChefPass123' },
+          }),
+          undefined
+        )
+      ).status;
+    const customer = () =>
+      db.user.findUniqueOrThrow({ where: { id: f.customer.id } });
+    const disable = () =>
+      updateUser(
+        makeRequest(`/api/admin/users/${f.customer.id}`, {
+          method: 'PATCH',
+          body: { disabled: true },
+          token: ownerToken,
+        }),
+        undefined
+      );
+
+    it('refuses an invitation from before, so it cannot be undone', async () => {
+      const token = await sendInvite(f.customer.email);
+      await disable();
+
+      expect(await acceptWith(token)).toBe(404);
+      expect((await customer()).disabledAt).not.toBeNull();
+    });
+
+    it('lets them back with one sent afterwards', async () => {
+      await disable();
+      const token = await sendInvite(f.customer.email);
+
+      expect(await acceptWith(token)).toBe(200);
+      expect(await customer()).toMatchObject({
+        disabledAt: null,
+        role: 'VENDOR_STAFF',
+      });
+    });
+  });
+
+  it('cannot demote a platform operator', async () => {
+    const token = await sendInvite(f.customer.email);
+    await db.user.update({
+      where: { id: f.customer.id },
+      data: { role: 'PLATFORM_ADMIN' },
+    });
+
+    const { status } = await readJson(
+      await accept(
+        makeRequest('/api/auth/accept-invitation', {
+          method: 'POST',
+          body: { token },
+        }),
+        undefined
+      )
+    );
+
+    expect(status).toBe(404);
+    const { role } = await db.user.findUniqueOrThrow({
+      where: { id: f.customer.id },
+    });
+    expect(role).toBe('PLATFORM_ADMIN');
   });
 
   it('cannot be used twice', async () => {

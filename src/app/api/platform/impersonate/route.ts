@@ -60,12 +60,12 @@ export const POST = requirePlatformAdmin(
       // The owner's view is the one worth borrowing — it is the only role that
       // can see everything a support question might be about.
       const subject = vendor.ownerId
-        ? await db.user.findUnique({
-            where: { id: vendor.ownerId },
+        ? await db.user.findFirst({
+            where: { id: vendor.ownerId, disabledAt: null },
             select: { id: true, email: true, role: true },
           })
         : await db.user.findFirst({
-            where: { vendorId, role: 'VENDOR_OWNER' },
+            where: { vendorId, role: 'VENDOR_OWNER', disabledAt: null },
             select: { id: true, email: true, role: true },
           });
 
@@ -73,7 +73,7 @@ export const POST = requirePlatformAdmin(
         return NextResponse.json(
           {
             error:
-              'That vendor has no owner account to view as. Nothing to impersonate.',
+              'That vendor has no active owner account to view as. Nothing to impersonate.',
           },
           { status: 409 }
         );

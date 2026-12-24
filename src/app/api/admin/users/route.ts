@@ -5,6 +5,10 @@ import { userSchema } from '@/lib/validations';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { parsePagination, paginationMeta } from '@/lib/query-params';
+import {
+  RESTAURANT_ACCOUNTS,
+  revokeInvitations,
+} from '@/lib/restaurant-accounts';
 import { buildUserSort, buildUserWhere } from '@/lib/user-filters';
 
 /**
@@ -19,7 +23,7 @@ const createUserSchema = userSchema.extend({
 
 const bulkUpdateSchema = z.object({
   userIds: z.array(z.string()),
-  isVerified: z.boolean().optional(),
+  disabled: z.boolean().optional(),
   role: z.enum(['CUSTOMER', 'VENDOR_STAFF', 'VENDOR_OWNER']).optional(),
   bulkAction: z.boolean(),
 });
@@ -51,7 +55,7 @@ export const GET = withVendor(
             name: true,
             phone: true,
             role: true,
-            isVerified: true,
+            disabledAt: true,
             emailVerifiedAt: true,
             createdAt: true,
             updatedAt: true,
@@ -114,7 +118,6 @@ export const POST = withVendor(
           phone: validatedData.phone,
           role: validatedData.role,
           vendorId: vendor.id,
-          isVerified: validatedData.isVerified ?? true,
           passwordHash,
         },
         select: {
@@ -123,7 +126,6 @@ export const POST = withVendor(
           name: true,
           phone: true,
           role: true,
-          isVerified: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -139,7 +141,6 @@ export const POST = withVendor(
           email: newUser.email,
           name: newUser.name,
           role: newUser.role,
-          isVerified: newUser.isVerified,
         },
       });
 
@@ -185,23 +186,25 @@ export const PATCH = withVendor(
 
       // Prepare update data
       const updateData: {
-        isVerified?: boolean;
+        disabledAt?: Date | null;
         role?: 'CUSTOMER' | 'VENDOR_STAFF' | 'VENDOR_OWNER';
       } = {};
-      if (validatedData.isVerified !== undefined) {
-        updateData.isVerified = validatedData.isVerified;
+      if (validatedData.disabled !== undefined) {
+        updateData.disabledAt = validatedData.disabled ? new Date() : null;
       }
       if (validatedData.role !== undefined) {
         updateData.role = validatedData.role;
       }
 
-      // Prevent admin from deactivating themselves
+      // Doing either to yourself could leave the restaurant with no owner.
       if (
-        validatedData.isVerified === false &&
+        (validatedData.disabled || validatedData.role) &&
         validatedData.userIds.includes(authUser.id)
       ) {
         return NextResponse.json(
-          { error: 'Cannot deactivate your own account' },
+          {
+            error: 'You cannot disable or change the role of your own account',
+          },
           { status: 400 }
         );
       }
@@ -210,9 +213,14 @@ export const PATCH = withVendor(
       const updatedUsers = await db.user.updateMany({
         where: {
           id: { in: validatedData.userIds },
+          ...RESTAURANT_ACCOUNTS,
         },
         data: updateData,
       });
+
+      if (validatedData.disabled) {
+        await revokeInvitations(db, validatedData.userIds);
+      }
 
       await recordAudit({
         action:

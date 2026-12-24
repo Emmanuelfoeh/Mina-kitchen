@@ -157,6 +157,14 @@ export const POST = withVendor(
         where: { email: invitation.email },
       });
 
+      // Redeeming sets the role, which would demote an operator.
+      if (existingUser?.role === 'PLATFORM_ADMIN') {
+        return NextResponse.json(
+          { error: describe('unknown'), reason: 'unknown' },
+          { status: 404 }
+        );
+      }
+
       let userId: string;
       let promoted = false;
 
@@ -167,7 +175,9 @@ export const POST = withVendor(
         // an account that already exists at this vendor.
         const updated = await db.user.update({
           where: { id: existingUser.id },
-          data: { role: invitation.role, isVerified: true },
+          // Invited again after being disabled: they are wanted back. An
+          // invitation from before that was revoked when it happened.
+          data: { role: invitation.role, disabledAt: null },
         });
         userId = updated.id;
         promoted = true;
@@ -186,8 +196,6 @@ export const POST = withVendor(
             name: parsed.data.name,
             passwordHash: await bcrypt.hash(parsed.data.password, BCRYPT_COST),
             role: invitation.role,
-            // The token was delivered to this address, which is the proof.
-            isVerified: true,
             vendorId: vendor.id,
           },
         });

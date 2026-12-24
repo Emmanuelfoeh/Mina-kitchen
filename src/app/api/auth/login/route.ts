@@ -118,6 +118,18 @@ export async function POST(request: NextRequest) {
     // Clear failed attempts on successful login
     await clearFailures(accountKey);
 
+    // Only said to someone who knows the password.
+    if (user.disabledAt) {
+      return SecurityHeaders.applyHeaders(
+        NextResponse.json(
+          {
+            error: `This account has been disabled. Please contact ${vendor.name}.`,
+          },
+          { status: 403 }
+        )
+      );
+    }
+
     // Generate JWT token with shorter expiry for security using jose.
     // vendorId binds the token to the store it was issued for.
     const secret = getJwtSecret();

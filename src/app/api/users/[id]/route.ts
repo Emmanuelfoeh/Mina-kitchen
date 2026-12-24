@@ -1,13 +1,18 @@
 import { withVendor } from '@/lib/request-context';
+import { RESTAURANT_ACCOUNTS } from '@/lib/restaurant-accounts';
 import { NextRequest, NextResponse } from 'next/server';
 import { userSchema } from '@/lib/validations';
 import { z } from 'zod';
 
-// role and isVerified are server-controlled: a customer could otherwise
-// mark their own account verified by including the field.
-const updateUserSchema = userSchema
-  .partial()
-  .omit({ role: true, isVerified: true });
+// The role is server-controlled: a customer could otherwise promote themselves
+// by including the field.
+const updateUserSchema = userSchema.partial().omit({ role: true });
+
+/** Your own account, or one of the restaurant's. Never an operator's. */
+const openTo = (authUserId: string, userId: string) => ({
+  id: userId,
+  ...(authUserId !== userId && RESTAURANT_ACCOUNTS),
+});
 
 export const PATCH = withVendor(
   { auth: 'required' },
@@ -38,7 +43,7 @@ export const PATCH = withVendor(
       // Verify the target user exists within this vendor (this also enforces
       // that an admin override only applies to users in the same vendor).
       const targetUser = await db.user.findFirst({
-        where: { id: userId },
+        where: openTo(authUser.id, userId),
       });
 
       if (!targetUser) {
@@ -131,7 +136,7 @@ export const GET = withVendor(
       }
 
       const user = await db.user.findFirst({
-        where: { id: userId },
+        where: openTo(authUser.id, userId),
         include: {
           addresses: true,
         },

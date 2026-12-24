@@ -125,7 +125,6 @@ export async function POST(request: NextRequest) {
             name: input.ownerName,
             passwordHash: await bcrypt.hash(input.password, BCRYPT_COST),
             role: 'VENDOR_OWNER',
-            isVerified: true,
             vendorId: vendor.id,
           },
         });

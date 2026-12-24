@@ -134,9 +134,12 @@ test('another restaurant’s dish cannot be opened in the admin', async ({
 
   for (const store of [url, other.url]) {
     for (const view of ['view', 'edit']) {
-      const response = await page.goto(`${store}/admin/menu/${theirs}/${view}`);
-      expect(response?.status(), `${store} ${view}`).toBe(404);
-      expect(await page.content()).not.toContain(other.description);
+      // Asked directly: a browser would also sign them out and move on.
+      const response = await page.request.get(
+        `${store}/admin/menu/${theirs}/${view}`
+      );
+      expect(response.status(), `${store} ${view}`).toBe(404);
+      expect(await response.text()).not.toContain(other.description);
     }
   }
 });

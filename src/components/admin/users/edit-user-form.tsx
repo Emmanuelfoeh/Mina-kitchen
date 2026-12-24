@@ -1,6 +1,8 @@
 'use client';
 
 import type { UserRole } from '@prisma/client';
+import type { Account } from '@/lib/restaurant-accounts';
+import { ROLE_LABELS } from '@/lib/user-filters';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, Shield, ShieldOff, UserCheck, UserX } from 'lucide-react';
@@ -20,19 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 
 interface EditUserFormProps {
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    phone?: string;
-    role: UserRole;
-    isVerified: boolean;
-    createdAt: string;
-    _count: {
-      orders: number;
-      addresses: number;
-    };
-  };
+  user: Account;
 }
 
 interface UserFormData {
@@ -40,7 +30,7 @@ interface UserFormData {
   email: string;
   phone: string;
   role: UserRole;
-  isVerified: boolean;
+  disabled: boolean;
 }
 
 export function EditUserForm({ user }: EditUserFormProps) {
@@ -52,7 +42,7 @@ export function EditUserForm({ user }: EditUserFormProps) {
     email: user.email,
     phone: user.phone || '',
     role: user.role,
-    isVerified: user.isVerified,
+    disabled: !!user.disabledAt,
   });
 
   const handleInputChange = (
@@ -106,7 +96,7 @@ export function EditUserForm({ user }: EditUserFormProps) {
           email: formData.email.toLowerCase().trim(),
           phone: formData.phone.trim() || undefined,
           role: formData.role,
-          isVerified: formData.isVerified,
+          disabled: formData.disabled,
         }),
       });
 
@@ -137,7 +127,7 @@ export function EditUserForm({ user }: EditUserFormProps) {
       const updateData: Partial<UserFormData> = {};
 
       if (action === 'toggleStatus') {
-        updateData.isVerified = !formData.isVerified;
+        updateData.disabled = !formData.disabled;
       } else if (action === 'toggleRole') {
         updateData.role =
           formData.role === 'VENDOR_OWNER' ? 'CUSTOMER' : 'VENDOR_OWNER';
@@ -166,8 +156,8 @@ export function EditUserForm({ user }: EditUserFormProps) {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -178,12 +168,11 @@ export function EditUserForm({ user }: EditUserFormProps) {
     CUSTOMER: 'bg-blue-100 text-blue-700 border-blue-200',
     VENDOR_STAFF: 'bg-amber-100 text-amber-700 border-amber-200',
     VENDOR_OWNER: 'bg-purple-100 text-purple-700 border-purple-200',
-    PLATFORM_ADMIN: 'bg-slate-200 text-slate-800 border-slate-300',
   };
 
   const statusColors = {
-    verified: 'bg-green-100 text-green-700 border-green-200',
-    pending: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+    enabled: 'bg-success-subtle text-success-fg border-success-border',
+    disabled: 'bg-muted text-muted-foreground border-border',
   };
 
   return (
@@ -209,17 +198,15 @@ export function EditUserForm({ user }: EditUserFormProps) {
               {formData.role === 'VENDOR_OWNER' && (
                 <Shield className="mr-1 h-3 w-3" />
               )}
-              {formData.role}
+              {ROLE_LABELS[formData.role]}
             </Badge>
             <Badge
               variant="outline"
               className={
-                formData.isVerified
-                  ? statusColors.verified
-                  : statusColors.pending
+                formData.disabled ? statusColors.disabled : statusColors.enabled
               }
             >
-              {formData.isVerified ? 'Active' : 'Pending'}
+              {formData.disabled ? 'Disabled' : 'Enabled'}
             </Badge>
           </div>
 
@@ -249,15 +236,15 @@ export function EditUserForm({ user }: EditUserFormProps) {
               disabled={loading}
               className="gap-2"
             >
-              {formData.isVerified ? (
+              {formData.disabled ? (
                 <>
-                  <UserX className="h-4 w-4" />
-                  Deactivate User
+                  <UserCheck className="h-4 w-4" />
+                  Enable account
                 </>
               ) : (
                 <>
-                  <UserCheck className="h-4 w-4" />
-                  Activate User
+                  <UserX className="h-4 w-4" />
+                  Disable account
                 </>
               )}
             </Button>
@@ -270,12 +257,12 @@ export function EditUserForm({ user }: EditUserFormProps) {
               {formData.role === 'VENDOR_OWNER' ? (
                 <>
                   <ShieldOff className="h-4 w-4" />
-                  Remove Admin
+                  Remove owner access
                 </>
               ) : (
                 <>
                   <Shield className="h-4 w-4" />
-                  Make Admin
+                  Make owner
                 </>
               )}
             </Button>
@@ -364,21 +351,21 @@ export function EditUserForm({ user }: EditUserFormProps) {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-gray-500">
-                  Administrators have full access to the admin panel and can
-                  manage all aspects of the platform.
+                  Staff handle orders and mark dishes sold out. Owners can
+                  change everything, including staff and billing.
                 </p>
               </div>
 
               <div className="flex items-center space-x-2">
                 <Checkbox
-                  id="isVerified"
-                  checked={formData.isVerified}
+                  id="enabled"
+                  checked={!formData.disabled}
                   onCheckedChange={checked =>
-                    handleInputChange('isVerified', checked as boolean)
+                    handleInputChange('disabled', !checked)
                   }
                 />
-                <Label htmlFor="isVerified" className="text-sm">
-                  Account is active and verified
+                <Label htmlFor="enabled" className="text-sm">
+                  This person can sign in
                 </Label>
               </div>
             </div>

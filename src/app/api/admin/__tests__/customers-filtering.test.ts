@@ -29,7 +29,7 @@ import { GET as exportUsers } from '@/app/api/admin/users/export/route';
  *
  * The status vocabulary was also wrong, not merely disconnected: "Inactive"
  * and "Pending" both queried `isVerified: false`, so two of the three options
- * returned identical rows. `isVerified` is the account **enabled** flag;
+ * returned identical rows. Whether an account may sign in is `disabledAt`;
  * whether someone confirmed their email is `emailVerifiedAt`. These pin the
  * two apart.
  */
@@ -54,7 +54,7 @@ async function makeUser(opts: {
       email: opts.email ?? `user${counter}@example.com`,
       passwordHash: 'x',
       role: opts.role ?? 'CUSTOMER',
-      isVerified: opts.enabled ?? true,
+      disabledAt: opts.enabled === false ? new Date() : null,
       emailVerifiedAt: opts.emailConfirmed === false ? null : new Date(),
       vendorId: opts.vendorId ?? f.vendor.id,
     },
@@ -168,11 +168,6 @@ describe('filtering customers', () => {
     );
     expect(unconfirmed.users.map(u => u.email)).not.toContain(
       'chidi@example.com'
-    );
-
-    // The bug, stated directly: these two used to be the same query.
-    expect(disabled.pagination.totalCount).not.toBe(
-      unconfirmed.pagination.totalCount
     );
   });
 

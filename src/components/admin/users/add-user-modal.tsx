@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
 
 interface AddUserModalProps {
   children: React.ReactNode;
@@ -24,7 +23,6 @@ interface UserFormData {
   email: string;
   phone: string;
   role: 'CUSTOMER';
-  isVerified: boolean;
   password: string;
   confirmPassword: string;
 }
@@ -38,15 +36,11 @@ export function AddUserModal({ children }: AddUserModalProps) {
     email: '',
     phone: '',
     role: 'CUSTOMER',
-    isVerified: true,
     password: '',
     confirmPassword: '',
   });
 
-  const handleInputChange = (
-    field: keyof UserFormData,
-    value: string | boolean
-  ) => {
+  const handleInputChange = (field: keyof UserFormData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     // Clear error when user starts typing
     if (errors[field]) {
@@ -104,7 +98,6 @@ export function AddUserModal({ children }: AddUserModalProps) {
           email: formData.email.toLowerCase().trim(),
           phone: formData.phone.trim() || undefined,
           role: formData.role,
-          isVerified: formData.isVerified,
           password: formData.password,
         }),
       });
@@ -118,7 +111,6 @@ export function AddUserModal({ children }: AddUserModalProps) {
           email: '',
           phone: '',
           role: 'CUSTOMER',
-          isVerified: true,
           password: '',
           confirmPassword: '',
         });
@@ -148,7 +140,6 @@ export function AddUserModal({ children }: AddUserModalProps) {
       email: '',
       phone: '',
       role: 'CUSTOMER',
-      isVerified: true,
       password: '',
       confirmPassword: '',
     });
@@ -272,19 +263,6 @@ export function AddUserModal({ children }: AddUserModalProps) {
             </Link>
             .
           </p>
-
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="isVerified"
-              checked={formData.isVerified}
-              onCheckedChange={checked =>
-                handleInputChange('isVerified', checked as boolean)
-              }
-            />
-            <Label htmlFor="isVerified" className="text-sm">
-              Activate account immediately
-            </Label>
-          </div>
 
           <div className="flex justify-end gap-3 pt-4">
             <Button

@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { adminPage } from '@/lib/admin-page';
+import { findAccount } from '@/lib/restaurant-accounts';
 import { Button } from '@/components/ui/button';
 import { EditUserForm } from '@/components/admin/users/edit-user-form';
 
@@ -11,33 +13,10 @@ interface EditUserPageProps {
   }>;
 }
 
-async function getUserDetails(userId: string) {
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/api/admin/users/${userId}`,
-      {
-        cache: 'no-store',
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        return null;
-      }
-      throw new Error('Failed to fetch user details');
-    }
-
-    const data = await response.json();
-    return data.data;
-  } catch (error) {
-    console.error('Error fetching user details:', error);
-    return null;
-  }
-}
-
 export default async function EditUserPage({ params }: EditUserPageProps) {
+  const { db } = await adminPage('staff:manage');
   const { id } = await params;
-  const user = await getUserDetails(id);
+  const user = await findAccount(db, id);
 
   if (!user) {
     notFound();

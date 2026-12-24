@@ -1,5 +1,10 @@
 import { withVendor } from '@/lib/request-context';
 import { AuditAction, changedFields, recordAudit } from '@/lib/audit';
+import {
+  findAccount,
+  RESTAURANT_ACCOUNTS,
+  revokeInvitations,
+} from '@/lib/restaurant-accounts';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -7,8 +12,8 @@ const updateUserSchema = z.object({
   name: z.string().min(1).optional(),
   email: z.email().optional(),
   phone: z.string().optional(),
-  role: z.enum(['CUSTOMER', 'VENDOR_OWNER']).optional(),
-  isVerified: z.boolean().optional(),
+  role: z.enum(['CUSTOMER', 'VENDOR_STAFF', 'VENDOR_OWNER']).optional(),
+  disabled: z.boolean().optional(),
 });
 
 // GET /api/admin/users/[id] - Get user details
@@ -26,41 +31,15 @@ export const GET = withVendor(
         );
       }
 
-      const user = await db.user.findFirst({
-        where: { id: userId },
-        include: {
-          addresses: true,
-          orders: {
-            take: 10,
-            orderBy: { createdAt: 'desc' },
-            select: {
-              id: true,
-              orderNumber: true,
-              total: true,
-              status: true,
-              createdAt: true,
-            },
-          },
-          _count: {
-            select: {
-              orders: true,
-              addresses: true,
-            },
-          },
-        },
-      });
+      const user = await findAccount(db, userId);
 
       if (!user) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 });
       }
 
-      // Remove sensitive data
-      const userResponse = { ...user };
-      delete (userResponse as { passwordHash?: string }).passwordHash;
-
       return NextResponse.json({
         success: true,
-        data: userResponse,
+        data: user,
       });
     } catch (error) {
       console.error('Get user error:', error);
@@ -88,27 +67,31 @@ export const PATCH = withVendor(
       }
 
       const body = await request.json();
-      const validatedData = updateUserSchema.parse(body);
+      const { disabled, ...validatedData } = updateUserSchema.parse(body);
 
       // Check if user exists within this vendor
       const existingUser = await db.user.findFirst({
-        where: { id: userId },
+        where: { id: userId, ...RESTAURANT_ACCOUNTS },
       });
 
       if (!existingUser) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 });
       }
 
-      // Prevent admin from deactivating themselves
-      if (validatedData.isVerified === false && userId === authUser.id) {
+      // Prevent admin from disabling themselves
+      if (disabled && userId === authUser.id) {
         return NextResponse.json(
-          { error: 'Cannot deactivate your own account' },
+          { error: 'Cannot disable your own account' },
           { status: 400 }
         );
       }
 
       // Prevent admin from removing their own admin role
-      if (validatedData.role === 'CUSTOMER' && userId === authUser.id) {
+      if (
+        validatedData.role &&
+        validatedData.role !== existingUser.role &&
+        userId === authUser.id
+      ) {
         return NextResponse.json(
           { error: 'Cannot remove your own admin privileges' },
           { status: 400 }
@@ -138,6 +121,12 @@ export const PATCH = withVendor(
         data: {
           ...validatedData,
           email: validatedData.email?.toLowerCase(),
+          ...(disabled !== undefined && {
+            // Saving the form again keeps the date it first happened.
+            disabledAt: disabled
+              ? (existingUser.disabledAt ?? new Date())
+              : null,
+          }),
         },
         include: {
           addresses: true,
@@ -149,6 +138,8 @@ export const PATCH = withVendor(
           },
         },
       });
+
+      if (disabled) await revokeInvitations(db, [userId]);
 
       // Remove sensitive data
       const userResponse = { ...updatedUser };
@@ -197,7 +188,7 @@ export const PATCH = withVendor(
   }
 );
 
-// DELETE /api/admin/users/[id] - Delete user (soft delete by deactivating)
+// DELETE /api/admin/users/[id] - Disable the account. Its orders stay.
 export const DELETE = withVendor(
   { capability: 'staff:manage' },
   async (request: NextRequest, { db, vendor, user: authUser, actor }) => {
@@ -222,20 +213,16 @@ export const DELETE = withVendor(
 
       // Check if user exists within this vendor
       const existingUser = await db.user.findFirst({
-        where: { id: userId },
+        where: { id: userId, ...RESTAURANT_ACCOUNTS },
       });
 
       if (!existingUser) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 });
       }
 
-      // Soft delete by deactivating the user
-      await db.user.update({
-        where: { id: userId },
-        data: {
-          isVerified: false,
-        },
-      });
+      const disabledAt = existingUser.disabledAt ?? new Date();
+      await db.user.update({ where: { id: userId }, data: { disabledAt } });
+      await revokeInvitations(db, [userId]);
 
       await recordAudit({
         action: AuditAction.UserDeleted,
@@ -243,13 +230,13 @@ export const DELETE = withVendor(
         request,
         vendor: { id: vendor.id, subdomain: vendor.subdomain },
         target: { type: 'User', id: userId, label: existingUser.email },
-        before: { isVerified: existingUser.isVerified },
-        after: { isVerified: false },
+        before: { disabledAt: existingUser.disabledAt },
+        after: { disabledAt },
       });
 
       return NextResponse.json({
         success: true,
-        message: 'User deactivated successfully',
+        message: 'Account disabled',
       });
     } catch (error) {
       console.error('Delete user error:', error);

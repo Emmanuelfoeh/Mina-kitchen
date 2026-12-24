@@ -9,6 +9,10 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import Link from 'next/link';
+import { IfCan } from '@/components/admin/if-can';
+import { adminPage } from '@/lib/admin-page';
+import { findAccount } from '@/lib/restaurant-accounts';
+import { ROLE_LABELS } from '@/lib/user-filters';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,56 +24,34 @@ interface UserDetailsPageProps {
   }>;
 }
 
-async function getUserDetails(userId: string) {
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/api/admin/users/${userId}`,
-      {
-        cache: 'no-store',
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        return null;
-      }
-      throw new Error('Failed to fetch user details');
-    }
-
-    const data = await response.json();
-    return data.data;
-  } catch (error) {
-    console.error('Error fetching user details:', error);
-    return null;
-  }
-}
-
 export default async function UserDetailsPage({
   params,
 }: UserDetailsPageProps) {
+  const { db } = await adminPage('customers:read');
   const { id } = await params;
-  const user = await getUserDetails(id);
+  const user = await findAccount(db, id);
 
   if (!user) {
     notFound();
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
     });
   };
 
-  const roleColors = {
+  const roleColors: Record<string, string> = {
     CUSTOMER: 'bg-blue-100 text-blue-700 border-blue-200',
+    VENDOR_STAFF: 'bg-amber-100 text-amber-700 border-amber-200',
     VENDOR_OWNER: 'bg-purple-100 text-purple-700 border-purple-200',
   };
 
   const statusColors = {
-    verified: 'bg-green-100 text-green-700 border-green-200',
-    pending: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+    enabled: 'bg-success-subtle text-success-fg border-success-border',
+    disabled: 'bg-muted text-muted-foreground border-border',
   };
 
   return (
@@ -100,21 +82,18 @@ export default async function UserDetailsPage({
               </div>
               <CardTitle className="text-xl">{user.name}</CardTitle>
               <div className="mt-2 flex justify-center gap-2">
-                <Badge
-                  variant="outline"
-                  className={roleColors[user.role as keyof typeof roleColors]}
-                >
-                  {user.role}
+                <Badge variant="outline" className={roleColors[user.role]}>
+                  {ROLE_LABELS[user.role]}
                 </Badge>
                 <Badge
                   variant="outline"
                   className={
-                    user.isVerified
-                      ? statusColors.verified
-                      : statusColors.pending
+                    user.disabledAt
+                      ? statusColors.disabled
+                      : statusColors.enabled
                   }
                 >
-                  {user.isVerified ? 'Active' : 'Pending'}
+                  {user.disabledAt ? 'Disabled' : 'Enabled'}
                 </Badge>
               </div>
             </CardHeader>
@@ -147,39 +126,24 @@ export default async function UserDetailsPage({
             </CardContent>
           </Card>
 
-          {/* Quick Actions */}
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle className="text-lg">Quick Actions</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Link href={`/admin/customers/${user.id}/edit`}>
-                <Button variant="outline" className="w-full justify-start">
-                  Edit Profile
+          <IfCan capability="staff:manage">
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle className="text-lg">Quick Actions</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  asChild
+                >
+                  <Link href={`/admin/customers/${user.id}/edit`}>
+                    Edit, disable or change role
+                  </Link>
                 </Button>
-              </Link>
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => {
-                  // Toggle user status
-                  // This would be implemented with a proper API call
-                }}
-              >
-                {user.isVerified ? 'Deactivate User' : 'Activate User'}
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={() => {
-                  // Toggle user role
-                  // This would be implemented with a proper API call
-                }}
-              >
-                {user.role === 'VENDOR_OWNER' ? 'Remove Admin' : 'Make Admin'}
-              </Button>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </IfCan>
         </div>
 
         {/* Detailed Information */}

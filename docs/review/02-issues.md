@@ -56,6 +56,7 @@ This list judges the code against your stated goal: an open platform where any r
 | ISS-25 | High     | A package is charged as separate dishes, not at its own price           | CONFIRMED (code) |
 | ISS-53 | High     | Dishes cannot be switched off from the menu list, or sold out by staff  | CONFIRMED (run)  |
 | ISS-54 | High     | Delivery orders are shown to customers as pickup                        | CONFIRMED (code) |
+| ISS-57 | High     | A customer's page in the admin never opens                              | CONFIRMED (run)  |
 | ISS-26 | Medium   | Support sessions cannot open the vendor admin, or be ended              | CONFIRMED (run)  |
 | ISS-27 | Medium   | Login sends users to any address in the link                            | CONFIRMED (run)  |
 | ISS-28 | Medium   | Vendor text can inject script into the storefront                       | CONFIRMED (run)  |
@@ -86,7 +87,7 @@ This list judges the code against your stated goal: an open platform where any r
 | ISS-52 | Low      | An old database file and stale guides are in the repository             | CONFIRMED (code) |
 | ISS-56 | Low      | The order list is wider than a laptop screen                            | CONFIRMED (run)  |
 
-Totals: 10 Blocker, 17 High, 23 Medium, 6 Low. ISS-53 to ISS-55 were added during the final check and ISS-56 during T-13, so their numbers are out of order.
+Totals: 10 Blocker, 18 High, 23 Medium, 6 Low. ISS-53 to ISS-55 were added during the final check ISS-56 during T-13 and ISS-57 during T-15, so their numbers are out of order.
 
 ---
 
@@ -331,6 +332,13 @@ Totals: 10 Blocker, 17 High, 23 Medium, 6 Low. ISS-53 to ISS-55 were added durin
 ---
 
 ## Medium
+
+### ISS-57 A customer's page in the admin never opens
+
+- **Status:** fixed in T-16. It was CONFIRMED (run), found during T-15: the owner got "not found" for the page and for its edit form, at every restaurant.
+- **Evidence:** both pages asked their own API at one fixed address and did not send the sign-in (`src/app/admin/customers/[id]/page.tsx`, `edit/page.tsx`).
+- **Impact:** an owner could not see a customer's orders or edit an account.
+- **Fix:** read the database directly through `adminPage()`.
 
 ### ISS-26 Support sessions cannot open the vendor admin, or be ended
 

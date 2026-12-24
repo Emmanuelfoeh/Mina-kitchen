@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import Link from 'next/link';
+import type { Account } from '@/lib/restaurant-accounts';
 import { useCurrency } from '@/hooks/use-currency';
 import {
   MapPin,
@@ -18,36 +20,7 @@ import {
 } from 'lucide-react';
 
 interface UserProfileDetailsProps {
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    phone?: string;
-    role: string;
-    isVerified: boolean;
-    createdAt: string;
-    updatedAt: string;
-    addresses: Array<{
-      id: string;
-      street: string;
-      unit?: string;
-      city: string;
-      province: string;
-      postalCode: string;
-      isDefault: boolean;
-    }>;
-    orders: Array<{
-      id: string;
-      orderNumber: string;
-      total: number;
-      status: string;
-      createdAt: string;
-    }>;
-    _count: {
-      orders: number;
-      addresses: number;
-    };
-  };
+  user: Account;
 }
 
 const statusColors: Record<string, string> = {
@@ -74,8 +47,8 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
   const { format } = useCurrency();
   const [activeTab, setActiveTab] = useState('overview');
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -87,10 +60,6 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
   const formatAddress = (address: (typeof user.addresses)[0]) => {
     return `${address.street}${address.unit ? `, ${address.unit}` : ''}, ${address.city}, ${address.province} ${address.postalCode}`;
   };
-
-  const totalSpent = user.orders.reduce((sum, order) => sum + order.total, 0);
-  const averageOrderValue =
-    user.orders.length > 0 ? totalSpent / user.orders.length : 0;
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
@@ -107,15 +76,13 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <Card>
             <CardContent className="p-6">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col items-start gap-3">
                 <div className="rounded-lg bg-green-100 p-3">
                   <DollarSign className="h-6 w-6 text-green-600" />
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Total Spent</p>
-                  <p className="text-2xl font-bold">
-                    {format(Number(totalSpent))}
-                  </p>
+                  <p className="text-xl font-bold">{format(user.totalSpent)}</p>
                 </div>
               </div>
             </CardContent>
@@ -123,13 +90,13 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
 
           <Card>
             <CardContent className="p-6">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col items-start gap-3">
                 <div className="rounded-lg bg-blue-100 p-3">
                   <ShoppingBag className="h-6 w-6 text-blue-600" />
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Total Orders</p>
-                  <p className="text-2xl font-bold">{user._count.orders}</p>
+                  <p className="text-xl font-bold">{user._count.orders}</p>
                 </div>
               </div>
             </CardContent>
@@ -137,14 +104,14 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
 
           <Card>
             <CardContent className="p-6">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col items-start gap-3">
                 <div className="rounded-lg bg-purple-100 p-3">
                   <Package className="h-6 w-6 text-purple-600" />
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Avg Order Value</p>
-                  <p className="text-2xl font-bold">
-                    {format(Number(averageOrderValue))}
+                  <p className="text-xl font-bold">
+                    {format(user.averageOrder)}
                   </p>
                 </div>
               </div>
@@ -186,7 +153,9 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
                   Account Status
                 </label>
                 <p className="text-sm text-gray-900">
-                  {user.isVerified ? 'Active' : 'Pending Verification'}
+                  {user.disabledAt
+                    ? `Disabled on ${formatDate(user.disabledAt)}`
+                    : 'Enabled'}
                 </p>
               </div>
             </div>
@@ -230,13 +199,15 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
                             'bg-gray-100 text-gray-700'
                           }
                         >
-                          {order.status.replace('_', ' ')}
+                          {order.status.replaceAll('_', ' ')}
                         </Badge>
                         <p className="font-bold text-gray-900">
-                          {format(Number(order.total))}
+                          {format(order.total)}
                         </p>
-                        <Button variant="outline" size="sm">
-                          View Details
+                        <Button variant="outline" size="sm" asChild>
+                          <Link href={`/admin/orders/${order.id}`}>
+                            View order
+                          </Link>
                         </Button>
                       </div>
                     </div>
@@ -284,9 +255,6 @@ export function UserProfileDetails({ user }: UserProfileDetailsProps) {
                         )}
                       </div>
                     </div>
-                    <Button variant="outline" size="sm">
-                      Edit
-                    </Button>
                   </div>
                 ))}
               </div>

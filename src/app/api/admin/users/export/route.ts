@@ -50,7 +50,7 @@ export const GET = withVendor(
         email: true,
         phone: true,
         role: true,
-        isVerified: true,
+        disabledAt: true,
         emailVerifiedAt: true,
         createdAt: true,
         _count: { select: { orders: true } },
@@ -62,9 +62,7 @@ export const GET = withVendor(
       user.email,
       user.phone ?? '',
       user.role,
-      // `isVerified` is the enabled flag, whatever its name says. Spelling it
-      // out here stops the export repeating the confusion the UI had.
-      user.isVerified ? 'Enabled' : 'Disabled',
+      user.disabledAt ? 'Disabled' : 'Enabled',
       user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : 'No',
       user._count.orders,
       user.createdAt.toISOString(),

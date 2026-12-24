@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(password, BCRYPT_COST);
 
-    // Create user scoped to the vendor. role/isVerified are server-controlled.
+    // Create user scoped to the vendor. The role is server-controlled.
     const user = await db.user.create({
       data: {
         email: normalizedEmail,

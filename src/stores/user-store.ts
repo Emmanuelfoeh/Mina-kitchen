@@ -21,6 +21,22 @@ interface UserStore {
   setDefaultAddress: (addressId: string) => Promise<void>;
   setLoading: (loading: boolean) => void;
   initializeAuth: () => Promise<void>;
+  /** Asks whether the server still accepts this session. */
+  checkSession: () => Promise<void>;
+}
+
+/**
+ * Out of the admin once the session has ended, because it expired or the
+ * account was disabled. Middleware only reads the cookie, so it would go on
+ * showing the admin with nothing in it: the cookie has to go as well.
+ */
+async function leaveAdmin() {
+  const { pathname } = window.location;
+  if (!pathname.startsWith('/admin') || pathname === '/admin/login') return;
+
+  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load, so nothing read under the old session stays on screen
+  window.location.assign('/auth/login?redirect=/admin');
 }
 
 export const useUserStore = create<UserStore>()(
@@ -324,6 +340,8 @@ export const useUserStore = create<UserStore>()(
             const cartStore = useCartStore.getState();
             cartStore.setAuthenticated(false);
             cartStore.setCurrentUserId(null);
+
+            if (response.status === 401) await leaveAdmin();
           }
         } catch (error) {
           console.error('Auth initialization error:', error);
@@ -338,6 +356,14 @@ export const useUserStore = create<UserStore>()(
         } finally {
           set({ isLoading: false });
         }
+      },
+
+      checkSession: async () => {
+        const inAdmin = window.location.pathname.startsWith('/admin');
+        if (!get().isAuthenticated && !inAdmin) return;
+
+        const response = await fetch('/api/auth/me').catch(() => null);
+        if (response?.status === 401) await get().initializeAuth();
       },
     }),
     {

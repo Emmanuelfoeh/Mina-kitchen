@@ -57,5 +57,11 @@ export const PACKAGE = {
   price: { default: '40.00', rival: '9,000.00' },
 };
 
+/** Works at the rival until `accounts.spec.ts` disables them. */
+export const FORMER_STAFF = {
+  name: 'Femi Former',
+  email: 'former@rival.example.com',
+};
+
 /** Sold by the rival only. */
 export const RIVAL_ONLY_SLUG = 'rival-special';

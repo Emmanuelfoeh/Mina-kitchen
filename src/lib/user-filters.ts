@@ -1,6 +1,7 @@
-import type { UserRole } from '@prisma/client';
+import type { Prisma, UserRole } from '@prisma/client';
 
 import { parseSort } from '@/lib/query-params';
+import { RESTAURANT_ACCOUNTS } from '@/lib/restaurant-accounts';
 
 /**
  * How the admin's customer list is narrowed.
@@ -9,16 +10,10 @@ import { parseSort } from '@/lib/query-params';
  * same reason the order list has one: an export whose rows quietly differ from
  * the screen they were taken from is worse than no export.
  *
- * **The status vocabulary is the interesting part.** `User.isVerified` does not
- * mean what it says — it is the account **enabled/disabled** flag that the
- * admin's activate toggle writes. Whether someone confirmed their email address
- * is `User.emailVerifiedAt`. The two had been conflated: the table rendered
- * `isVerified ? 'Active' : 'Pending'`, and the filter offered "Active",
- * "Inactive" and "Pending" while the query was `isVerified = (status ===
- * 'active')` — so *Inactive* and *Pending* returned byte-identical results and
- * a disabled account was labelled as merely awaiting confirmation.
- *
- * They are separate questions and are now asked separately.
+ * **Two questions, asked separately.** Whether an account may sign in is
+ * `User.disabledAt`. Whether the person confirmed their email address is
+ * `User.emailVerifiedAt`. One flag used to stand for both, so a disabled
+ * account was shown as merely awaiting confirmation.
  */
 
 export const USER_SORTABLE_FIELDS = [
@@ -26,7 +21,6 @@ export const USER_SORTABLE_FIELDS = [
   'name',
   'email',
   'role',
-  'isVerified',
 ] as const;
 
 /** Roles a vendor's own user list can contain. */
@@ -34,8 +28,14 @@ export const USER_ROLES: UserRole[] = [
   'CUSTOMER',
   'VENDOR_STAFF',
   'VENDOR_OWNER',
-  'PLATFORM_ADMIN',
 ];
+
+/** What the admin calls each of them. */
+export const ROLE_LABELS: Record<string, string> = {
+  CUSTOMER: 'Customer',
+  VENDOR_STAFF: 'Staff',
+  VENDOR_OWNER: 'Owner',
+};
 
 export const USER_STATUS_FILTERS = {
   all: 'Any status',
@@ -45,17 +45,6 @@ export const USER_STATUS_FILTERS = {
 } as const;
 
 export type UserStatusFilter = keyof typeof USER_STATUS_FILTERS;
-
-export interface UserWhere {
-  OR?: Array<{
-    name?: { contains: string; mode: 'insensitive' };
-    email?: { contains: string; mode: 'insensitive' };
-    id?: { contains: string; mode: 'insensitive' };
-  }>;
-  role?: UserRole;
-  isVerified?: boolean;
-  emailVerifiedAt?: null;
-}
 
 function isUserRole(value: string): value is UserRole {
   return (USER_ROLES as string[]).includes(value);
@@ -71,8 +60,10 @@ function isStatusFilter(value: string): value is UserStatusFilter {
  * No `vendorId`: callers run on a client already bound to one vendor by
  * `withVendor`, and naming it again throws `VendorScopeError`.
  */
-export function buildUserWhere(searchParams: URLSearchParams): UserWhere {
-  const where: UserWhere = {};
+export function buildUserWhere(
+  searchParams: URLSearchParams
+): Prisma.UserWhereInput {
+  const where: Prisma.UserWhereInput = { ...RESTAURANT_ACCOUNTS };
 
   const search = (searchParams.get('search') || '').trim();
   if (search) {
@@ -92,8 +83,8 @@ export function buildUserWhere(searchParams: URLSearchParams): UserWhere {
 
   const status = searchParams.get('status') || 'all';
   if (isStatusFilter(status) && status !== 'all') {
-    if (status === 'enabled') where.isVerified = true;
-    if (status === 'disabled') where.isVerified = false;
+    if (status === 'enabled') where.disabledAt = null;
+    if (status === 'disabled') where.disabledAt = { not: null };
     // Orthogonal to enabled/disabled: an account can be perfectly usable and
     // still have an address nobody has clicked the link in.
     if (status === 'unconfirmed') where.emailVerifiedAt = null;

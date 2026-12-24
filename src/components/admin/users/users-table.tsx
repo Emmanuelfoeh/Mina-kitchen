@@ -38,12 +38,14 @@ import {
 } from '@/components/ui/select';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import {
+  ROLE_LABELS,
   USER_ROLES,
   USER_STATUS_FILTERS,
   type UserStatusFilter,
 } from '@/lib/user-filters';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { toast } from 'sonner';
 
 interface UserItem {
   id: string;
@@ -51,8 +53,8 @@ interface UserItem {
   name: string;
   phone?: string;
   role: UserRole;
-  /** The enabled flag. Badly named; see `user-filters.ts`. */
-  isVerified: boolean;
+  /** When the account was switched off, if it is. */
+  disabledAt: string | null;
   /** When they confirmed their email address, if they have. */
   emailVerifiedAt: string | null;
   createdAt: string;
@@ -74,14 +76,6 @@ interface UsersResponse {
     hasPrev: boolean;
   };
 }
-
-/** Human labels for the roles a vendor's user list can contain. */
-const ROLE_LABELS: Record<string, string> = {
-  CUSTOMER: 'Customer',
-  VENDOR_STAFF: 'Staff',
-  VENDOR_OWNER: 'Owner',
-  PLATFORM_ADMIN: 'Platform admin',
-};
 
 const roleColors: Record<string, string> = {
   CUSTOMER: 'bg-blue-100 text-blue-700 border-blue-200',
@@ -204,67 +198,35 @@ export function UsersTable() {
     }
   }
 
-  async function updateUserStatus(userId: string, isVerified: boolean) {
-    try {
-      const response = await fetch(`/api/admin/users/${userId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ isVerified }),
-      });
+  /** Send a change, then show the list as it now is, or why it was refused. */
+  async function change(url: string, body: object): Promise<boolean> {
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => null);
 
-      if (response.ok) {
-        // Refresh users list
-        fetchUsers();
-      }
-    } catch (error) {
-      console.error('Failed to update user status:', error);
+    if (!response?.ok) {
+      const answer = await response?.json().catch(() => null);
+      toast.error(answer?.error ?? 'Could not save the change');
+      return false;
     }
+    await fetchUsers();
+    return true;
   }
 
-  async function updateUserRole(userId: string, role: UserRole) {
-    try {
-      const response = await fetch(`/api/admin/users/${userId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ role }),
-      });
+  const changeUser = (
+    userId: string,
+    body: { disabled: boolean } | { role: UserRole }
+  ) => change(`/api/admin/users/${userId}`, body);
 
-      if (response.ok) {
-        // Refresh users list
-        fetchUsers();
-      }
-    } catch (error) {
-      console.error('Failed to update user role:', error);
-    }
-  }
-
-  async function bulkUpdateStatus(isVerified: boolean) {
-    if (selectedUsers.length === 0) return;
-
-    try {
-      const response = await fetch('/api/admin/users', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          userIds: selectedUsers,
-          isVerified,
-          bulkAction: true,
-        }),
-      });
-
-      if (response.ok) {
-        setSelectedUsers([]);
-        fetchUsers();
-      }
-    } catch (error) {
-      console.error('Failed to bulk update users:', error);
-    }
+  async function bulkUpdateStatus(disabled: boolean) {
+    const saved = await change('/api/admin/users', {
+      userIds: selectedUsers,
+      disabled,
+      bulkAction: true,
+    });
+    if (saved) setSelectedUsers([]);
   }
 
   const formatDate = (dateString: string) => {
@@ -442,20 +404,20 @@ export function UsersTable() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => bulkUpdateStatus(true)}
+              onClick={() => bulkUpdateStatus(false)}
               className="bg-white"
             >
               <UserCheck className="mr-2 h-4 w-4" />
-              Activate Selected
+              Enable selected
             </Button>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => bulkUpdateStatus(false)}
+              onClick={() => bulkUpdateStatus(true)}
               className="bg-white"
             >
               <UserX className="mr-2 h-4 w-4" />
-              Deactivate Selected
+              Disable selected
             </Button>
             <Button
               variant="outline"
@@ -474,7 +436,7 @@ export function UsersTable() {
         <table className="w-full text-left">
           <thead className="bg-gray-50 text-xs font-semibold tracking-wider text-gray-500 uppercase">
             <tr>
-              <th className="px-6 py-4">
+              <th className="px-3 py-4">
                 <Checkbox
                   checked={
                     selectedUsers.length === users.length && users.length > 0
@@ -482,13 +444,13 @@ export function UsersTable() {
                   onCheckedChange={handleSelectAll}
                 />
               </th>
-              <th className="px-6 py-4">User</th>
-              <th className="px-6 py-4">Contact</th>
-              <th className="px-6 py-4">Role</th>
-              <th className="px-6 py-4">Status</th>
-              <th className="px-6 py-4">Orders</th>
-              <th className="px-6 py-4">Joined</th>
-              <th className="px-6 py-4 text-right">Actions</th>
+              <th className="px-3 py-4">User</th>
+              <th className="px-3 py-4">Contact</th>
+              <th className="px-3 py-4">Role</th>
+              <th className="px-3 py-4">Status</th>
+              <th className="px-3 py-4">Orders</th>
+              <th className="px-3 py-4">Joined</th>
+              <th className="px-3 py-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -499,7 +461,7 @@ export function UsersTable() {
                     key={user.id}
                     className="transition-colors hover:bg-gray-50/50"
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4">
                       <Checkbox
                         checked={selectedUsers.includes(user.id)}
                         onCheckedChange={checked =>
@@ -507,7 +469,7 @@ export function UsersTable() {
                         }
                       />
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-semibold text-orange-600">
                           {user.name.charAt(0).toUpperCase()}
@@ -522,7 +484,7 @@ export function UsersTable() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 text-sm text-gray-600">
                           <Mail className="h-3 w-3" />
@@ -536,7 +498,7 @@ export function UsersTable() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4">
                       <Badge
                         variant="outline"
                         className={cn(
@@ -547,26 +509,21 @@ export function UsersTable() {
                         {user.role === 'VENDOR_OWNER' && (
                           <Shield className="mr-1 h-3 w-3" />
                         )}
-                        {user.role}
+                        {ROLE_LABELS[user.role]}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4">
-                      {/* `isVerified` is the enabled flag despite its name;
-                          whether the person confirmed their address is
-                          `emailVerifiedAt`. Rendering one as the other told an
-                          owner that a disabled account was merely awaiting
-                          confirmation. */}
+                    <td className="px-3 py-4">
                       <div className="flex flex-col items-start gap-1">
                         <Badge
                           variant="outline"
                           className={cn(
                             'text-xs font-medium',
-                            user.isVerified
-                              ? statusColors.enabled
-                              : statusColors.disabled
+                            user.disabledAt
+                              ? statusColors.disabled
+                              : statusColors.enabled
                           )}
                         >
-                          {user.isVerified ? 'Enabled' : 'Disabled'}
+                          {user.disabledAt ? 'Disabled' : 'Enabled'}
                         </Badge>
                         {!user.emailVerifiedAt && (
                           <span className="text-warning-fg text-[11px] font-medium">
@@ -575,23 +532,24 @@ export function UsersTable() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-600">
+                    <td className="px-3 py-4 text-sm text-gray-600">
                       <div className="font-medium">{user._count.orders}</div>
                       <div className="text-xs text-gray-500">
                         {user._count.addresses} address
                         {user._count.addresses !== 1 ? 'es' : ''}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-600">
+                    <td className="px-3 py-4 text-sm text-gray-600">
                       {formatDate(user.createdAt)}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-3 py-4 text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0"
+                            aria-label={`Actions for ${user.name}`}
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
@@ -612,18 +570,20 @@ export function UsersTable() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             onClick={() =>
-                              updateUserStatus(user.id, !user.isVerified)
+                              changeUser(user.id, {
+                                disabled: !user.disabledAt,
+                              })
                             }
                           >
-                            {user.isVerified ? (
+                            {user.disabledAt ? (
                               <>
-                                <UserX className="mr-2 h-4 w-4" />
-                                Deactivate User
+                                <UserCheck className="mr-2 h-4 w-4" />
+                                Enable account
                               </>
                             ) : (
                               <>
-                                <UserCheck className="mr-2 h-4 w-4" />
-                                Activate User
+                                <UserX className="mr-2 h-4 w-4" />
+                                Disable account
                               </>
                             )}
                           </DropdownMenuItem>
@@ -642,7 +602,7 @@ export function UsersTable() {
                             .map(role => (
                               <DropdownMenuItem
                                 key={role}
-                                onClick={() => updateUserRole(user.id, role)}
+                                onClick={() => changeUser(user.id, { role })}
                               >
                                 {role === 'CUSTOMER' ? (
                                   <ShieldOff className="mr-2 h-4 w-4" />
