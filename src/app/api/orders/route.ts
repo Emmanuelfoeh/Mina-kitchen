@@ -6,7 +6,8 @@ import {
   InputSanitizer,
 } from '@/lib/security';
 import { getAuthUser } from '@/lib/auth';
-import { db } from '@/lib/db';
+import { forVendor } from '@/lib/db-scoped';
+import { withVendor } from '@/lib/request-context';
 import { getCurrentVendorId } from '@/lib/vendor-context';
 import { safeCurrency } from '@/lib/money';
 import {
@@ -144,6 +145,7 @@ export async function POST(request: NextRequest) {
         NextResponse.json({ error: 'Vendor not found' }, { status: 404 })
       );
     }
+    const db = forVendor(vendorId);
 
     const body = await request.json();
 
@@ -436,211 +438,125 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
-  try {
-    // Validate request with rate limiting
-    const validation = await SecurityMiddleware.validateRequest(request, {
-      rateLimit: { maxRequests: 100, windowMs: 15 * 60 * 1000 },
-    });
+const ID_FORMAT = /^[a-zA-Z0-9_-]+$/;
 
-    if (!validation.valid) {
-      const response = NextResponse.json(
-        { error: validation.error },
-        { status: validation.error === 'Rate limit exceeded' ? 429 : 400 }
-      );
+const orderLines = {
+  include: {
+    menuItem: { select: { id: true, name: true, image: true } },
+  },
+} as const;
 
-      if (validation.headers) {
-        Object.entries(validation.headers).forEach(([key, value]) => {
-          response.headers.set(key, value);
-        });
-      }
+/**
+ * GET /api/orders?orderId=… or ?customerId=…
+ *
+ * An order carries a customer's name, email, phone and address. A customer may
+ * read their own; anyone who works the order queue may read this restaurant's.
+ * `db` is bound to that restaurant, so another one's order is simply not there.
+ */
+export const GET = withVendor(
+  { auth: 'required' },
+  async (request: NextRequest, { db, user, can }) => {
+    const reply = (body: unknown, status = 200) =>
+      SecurityHeaders.applyHeaders(NextResponse.json(body, { status }));
 
-      return SecurityHeaders.applyHeaders(response);
-    }
-
-    const vendorId = await getCurrentVendorId();
-    if (!vendorId) {
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json({ error: 'Vendor not found' }, { status: 404 })
-      );
-    }
-
-    const { searchParams } = new URL(request.url);
-    const customerId = searchParams.get('customerId');
-    const orderId = searchParams.get('orderId');
-
-    // Validate input parameters
-    if (orderId) {
-      // Validate orderId format
-      if (!/^[a-zA-Z0-9_-]+$/.test(orderId)) {
-        return SecurityHeaders.applyHeaders(
-          NextResponse.json(
-            { success: false, error: 'Invalid order ID format' },
-            { status: 400 }
-          )
-        );
-      }
-
-      // An order carries the customer's name, email, phone and delivery
-      // address, so reading one requires being that customer or an admin.
-      const authUser = await getAuthUser(request);
-      if (!authUser) {
-        return SecurityHeaders.applyHeaders(
-          NextResponse.json(
-            { success: false, error: 'Unauthorized' },
-            { status: 401 }
-          )
-        );
-      }
-
-      // Get specific order
-      const order = await db.order.findFirst({
-        where: { id: orderId },
-        include: {
-          items: {
-            include: {
-              menuItem: {
-                select: {
-                  id: true,
-                  name: true,
-                  image: true,
-                },
-              },
-            },
-          },
-          customer: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              phone: true,
-            },
-          },
-          deliveryAddress: true,
-        },
+    try {
+      const validation = await SecurityMiddleware.validateRequest(request, {
+        rateLimit: { maxRequests: 100, windowMs: 15 * 60 * 1000 },
       });
 
-      // Answer 404 rather than 403 for someone else's order, so the endpoint
-      // can't be used to confirm which order ids exist.
-      const isOrderAdmin =
-        authUser.role === 'VENDOR_OWNER' || authUser.role === 'PLATFORM_ADMIN';
-      if (!order || (!isOrderAdmin && order.customerId !== authUser.id)) {
-        return SecurityHeaders.applyHeaders(
-          NextResponse.json(
-            { success: false, error: 'Order not found' },
-            { status: 404 }
-          )
+      if (!validation.valid) {
+        const response = reply(
+          { error: validation.error },
+          validation.error === 'Rate limit exceeded' ? 429 : 400
         );
+        for (const [key, value] of Object.entries(validation.headers ?? {})) {
+          response.headers.set(key, value);
+        }
+        return response;
       }
 
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json({
-          success: true,
-          data: order,
-        })
-      );
-    }
+      const { searchParams } = new URL(request.url);
+      const orderId = searchParams.get('orderId');
+      const customerId = searchParams.get('customerId');
 
-    if (customerId) {
-      // Validate customerId format
-      if (!/^[a-zA-Z0-9_-]+$/.test(customerId)) {
-        return SecurityHeaders.applyHeaders(
-          NextResponse.json(
-            { success: false, error: 'Invalid customer ID format' },
-            { status: 400 }
-          )
-        );
-      }
+      if (orderId) {
+        if (!ID_FORMAT.test(orderId)) {
+          return reply(
+            { success: false, error: 'Invalid order ID format' },
+            400
+          );
+        }
 
-      // Prevent enumerating arbitrary customers: require authenticated user
-      // who either owns the customer record or is an admin.
-      const authUser = await getAuthUser(request);
-      if (!authUser) {
-        return SecurityHeaders.applyHeaders(
-          NextResponse.json(
-            { success: false, error: 'Unauthorized' },
-            { status: 401 }
-          )
-        );
-      }
-      const isAdmin =
-        authUser.role === 'VENDOR_OWNER' || authUser.role === 'PLATFORM_ADMIN';
-      if (!isAdmin && authUser.id !== customerId) {
-        return SecurityHeaders.applyHeaders(
-          NextResponse.json(
-            { success: false, error: 'Forbidden' },
-            { status: 403 }
-          )
-        );
-      }
-
-      // Get customer orders with pagination
-      const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
-      const limit = Math.min(
-        50,
-        Math.max(1, parseInt(searchParams.get('limit') || '10'))
-      );
-      const skip = (page - 1) * limit;
-
-      const [orders, totalCount] = await Promise.all([
-        db.order.findMany({
-          where: { customerId },
+        const order = await db.order.findFirst({
+          where: { id: orderId },
           include: {
-            items: {
-              include: {
-                menuItem: {
-                  select: {
-                    id: true,
-                    name: true,
-                    image: true,
-                  },
-                },
-              },
+            items: orderLines,
+            customer: {
+              select: { id: true, name: true, email: true, phone: true },
             },
             deliveryAddress: true,
           },
-          orderBy: { createdAt: 'desc' },
-          skip,
-          take: limit,
-        }),
-        db.order.count({
-          where: { customerId },
-        }),
-      ]);
+        });
 
-      return SecurityHeaders.applyHeaders(
-        NextResponse.json({
+        // 404 rather than 403 for someone else's order, so the endpoint can't
+        // be used to confirm which order ids exist.
+        if (!order || (order.customerId !== user.id && !can('orders:read'))) {
+          return reply({ success: false, error: 'Order not found' }, 404);
+        }
+
+        return reply({ success: true, data: order });
+      }
+
+      if (customerId) {
+        if (!ID_FORMAT.test(customerId)) {
+          return reply(
+            { success: false, error: 'Invalid customer ID format' },
+            400
+          );
+        }
+
+        if (customerId !== user.id && !can('orders:read')) {
+          return reply({ success: false, error: 'Forbidden' }, 403);
+        }
+
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
+        const limit = Math.min(
+          50,
+          Math.max(1, parseInt(searchParams.get('limit') || '10'))
+        );
+
+        const [orders, total] = await Promise.all([
+          db.order.findMany({
+            where: { customerId },
+            include: { items: orderLines, deliveryAddress: true },
+            orderBy: { createdAt: 'desc' },
+            skip: (page - 1) * limit,
+            take: limit,
+          }),
+          db.order.count({ where: { customerId } }),
+        ]);
+
+        return reply({
           success: true,
           data: {
             orders,
             pagination: {
               page,
               limit,
-              total: totalCount,
-              pages: Math.ceil(totalCount / limit),
+              total,
+              pages: Math.ceil(total / limit),
             },
           },
-        })
-      );
-    }
+        });
+      }
 
-    return SecurityHeaders.applyHeaders(
-      NextResponse.json(
+      return reply(
         { success: false, error: 'Missing required parameters' },
-        { status: 400 }
-      )
-    );
-  } catch (error) {
-    console.error('Order fetch error:', error);
-
-    return SecurityHeaders.applyHeaders(
-      NextResponse.json(
-        {
-          success: false,
-          error: 'Failed to fetch orders',
-        },
-        { status: 500 }
-      )
-    );
+        400
+      );
+    } catch (error) {
+      console.error('Order fetch error:', error);
+      return reply({ success: false, error: 'Failed to fetch orders' }, 500);
+    }
   }
-}
+);

@@ -1,4 +1,5 @@
 import { withVendor } from '@/lib/request-context';
+import { areOwnDishes, NOT_OWN_DISH } from '@/lib/package-dishes';
 import { assertWithinPlan, PlanLimitError } from '@/lib/plan-limits';
 import type { ScopedDb } from '@/lib/db-scoped';
 import { NextRequest, NextResponse } from 'next/server';
@@ -160,6 +161,10 @@ export const POST = withVendor(
 
       const body = await request.json();
       const validatedData = packageSchema.parse(body);
+
+      if (!(await areOwnDishes(db, validatedData.includedItems))) {
+        return NextResponse.json({ error: NOT_OWN_DISH }, { status: 400 });
+      }
 
       // Generate unique slug for this vendor
       const slug = await generateUniqueSlug(db, validatedData.name);

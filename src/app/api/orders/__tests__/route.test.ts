@@ -351,7 +351,8 @@ describe('GET /api/orders', () => {
   async function fetchOrder(orderId: string, token?: string) {
     return readJson(
       await GET(
-        makeRequest('/api/orders', { searchParams: { orderId }, token })
+        makeRequest('/api/orders', { searchParams: { orderId }, token }),
+        undefined
       )
     );
   }
@@ -376,6 +377,12 @@ describe('GET /api/orders', () => {
   it('lets an admin read any order', async () => {
     const order = await anOrder();
     expect((await fetchOrder(order.id, adminToken)).status).toBe(200);
+  });
+
+  it('lets floor staff read any order, as the admin queue does', async () => {
+    const order = await anOrder();
+    const staffToken = await signTestToken(f.staff);
+    expect((await fetchOrder(order.id, staffToken)).status).toBe(200);
   });
 
   it('does not distinguish a missing order from a forbidden one', async () => {

@@ -23,6 +23,7 @@ pnpm test:watch          # Jest watch mode
 pnpm test:coverage       # Jest with coverage
 pnpm test -- path/to/file.test.ts          # Run a single test file
 pnpm test -- -t "name of test"             # Run tests matching a name
+pnpm test:e2e            # Playwright: builds, then tests the production build
 
 pnpm db:seed             # Seed DB (tsx prisma/seed.ts)
 pnpm db:push             # prisma db push (no migration)
@@ -162,7 +163,7 @@ export const GET = withVendor(
 
 In a Server Component, call `forVendor(vendorId)` directly after `getCurrentVendorId()`.
 
-**Do not write `where: { vendorId }` by hand on a scoped client** — the extension adds it, and naming a _different_ vendor throws `VendorScopeError` rather than being silently overridden. Two things it deliberately does not scope, both documented in `db-scoped.ts`: nested relation filters (reach the scope through the parent, e.g. `where: { order: { vendorId: vendor.id } }` on `OrderItem`) and raw SQL. Creates still pass `vendorId: vendor.id` explicitly because Prisma's generated input types require it; the extension verifies it matches.
+**Do not write `where: { vendorId }` by hand on a scoped client** — the extension adds it, and naming a _different_ vendor throws `VendorScopeError` rather than being silently overridden. Two things it deliberately does not scope, both documented in `db-scoped.ts`: nested relation filters (reach the scope through the parent, e.g. `where: { order: { vendorId: vendor.id } }` on `OrderItem`) and raw SQL. It also cannot scope a table with no `vendorId` (`Address`, `CartItem`, `OrderItem`, `PackageItem`, customizations): reach those through a parent that has one, and check any id a request names, as `src/lib/package-dishes.ts` does. Creates still pass `vendorId: vendor.id` explicitly because Prisma's generated input types require it; the extension verifies it matches.
 
 Cross-vendor work uses the unscoped `db` from `@/lib/db` explicitly, which is what makes it visible in review. `PLATFORM_ADMIN` is the platform-level role that manages all vendors (see `src/app/admin/super-admin/`, `src/app/api/admin/vendors/`); those endpoints stay on `requirePlatformAdmin` + unscoped `db`.
 
@@ -222,7 +223,7 @@ JWT-based, in `src/lib/auth.ts`, using `jose` (Edge-compatible) for verification
 
 - `withVendor(options, handler)` — **the default for anything vendor-scoped** (see above).
 - `requirePlatformAdmin(handler)` — `PLATFORM_ADMIN` only, for cross-vendor platform endpoints that must not be bound to one vendor.
-- `requireAuth` / `requireAdmin` remain for the few handlers that resolve the vendor themselves (e.g. `/api/orders`, which runs its own security middleware first).
+- `requireAuth` / `requireAdmin` remain for the few handlers that resolve the vendor themselves (e.g. `POST /api/orders`, which runs its own security middleware first).
 
 Auth is **vendor-bound**: the JWT carries `vendorId`, and `getAuthUser` rejects a token presented against a different vendor — and against a vendor closed on that role's surface, so suspension is enforced on every path into the app rather than only the ones that asked for a vendor id. `PLATFORM_ADMIN` is exempt (operates across vendors). `getJwtSecret()` throws if `JWT_SECRET` is missing/<32 chars — there is no insecure fallback. `AuthUser.role` is Prisma's `UserRole`, deliberately not a hand-written union — the two drifted apart the moment a fourth role was added.
 
@@ -372,6 +373,14 @@ Request bodies are validated with **Zod** schemas defined inline in route files 
 - React Compiler is enabled (`reactCompiler: true` in `next.config.ts`).
 - Testing: Jest + React Testing Library (jsdom). Tests live in `__tests__/` dirs or `*.test.ts(x)`. `jest.setup.js` mocks the router and polyfills `fetch`/`TextEncoder`; `@/` is mapped in `jest.config.js`. Focused auth/vendor tests live in `src/lib/__tests__/`. (`fast-check` is a dependency but not currently used.)
 - `prisma/seed.ts` is excluded from `tsconfig` and run via `tsx`.
+- `src/app/api/__tests__/isolation.test.ts` asks every `[id]` endpoint for
+  another restaurant's record. It reads the routes from disk, so a new one fails
+  the suite until it is added to `ENDPOINTS`.
+- Browser tests live in `e2e/` and run against `next start`, never `next dev`:
+  development hid dish pages that answered 500 once built. They use the Jest
+  test database, two restaurants (`e2e/stores.ts`), and an environment with
+  every value from your `.env` files blanked. First run needs
+  `pnpm exec playwright install chromium`.
 
 ## Reference docs
 

@@ -1,4 +1,5 @@
 import { withVendor } from '@/lib/request-context';
+import { areOwnDishes, NOT_OWN_DISH } from '@/lib/package-dishes';
 import type { ScopedDb } from '@/lib/db-scoped';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -155,6 +156,10 @@ export const PUT = withVendor<{ params: Promise<{ id: string }> }>(
           { error: 'Package not found' },
           { status: 404 }
         );
+      }
+
+      if (!(await areOwnDishes(db, validatedData.includedItems ?? []))) {
+        return NextResponse.json({ error: NOT_OWN_DISH }, { status: 400 });
       }
 
       // Update package in transaction
