@@ -142,16 +142,16 @@ export function VendorDashboardFeatures() {
 
       {/* Conditional Rendering Example */}
       {hasMarketingTools && (
-        <div className="rounded-lg bg-green-50 p-4 dark:bg-green-900/10">
-          <p className="text-sm text-green-800 dark:text-green-200">
+        <div className="bg-success-subtle rounded-lg p-4">
+          <p className="text-success-fg text-sm">
             🎉 Marketing tools are enabled for your account!
           </p>
         </div>
       )}
 
       {!hasAdvancedReports && (
-        <div className="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/10">
-          <p className="text-sm text-blue-800 dark:text-blue-200">
+        <div className="bg-info-subtle rounded-lg p-4">
+          <p className="text-info-fg text-sm">
             📊 Upgrade to Professional or Enterprise to unlock advanced
             reporting features.
           </p>

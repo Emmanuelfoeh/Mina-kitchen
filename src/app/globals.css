@@ -1,8 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:is(.dark *));
-
 /* ==========================================================================
    The design system
    --------------------------------------------------------------------------
@@ -17,16 +15,20 @@
        the whole platform and never vendor-tinted, because a restaurant whose
        brand is red must not make every success read as a failure.
 
-   This replaces four overlapping colour systems that had accumulated here: a
-   neutral shadcn set, a warm "custom design system" set, the `--vendor-*`
-   variables nothing read, and ~1800 hardcoded `gray-*`/`orange-*` literals
-   scattered through the components.
+   This replaced four overlapping colour systems that had accumulated here: a
+   neutral shadcn set, a warm "custom design system" set (`accent-gold`,
+   `earth-tone`, `surface-light`…), the `--vendor-*` variables nothing read,
+   and ~1800 hardcoded `gray-*`/`orange-*` literals scattered through the
+   components. The warm set was kept as aliases while the pages migrated and
+   has now been deleted — nothing referenced any of it.
 
    The literals are handled by re-pointing Tailwind's `gray` ramp below rather
    than by editing every file, so `text-gray-600` in an unmigrated component
    already resolves to this system's ink. `slate-*` is deliberately left alone
    — it is the platform console's own palette, and the two planes are supposed
    to look different.
+
+   There is no dark theme. See the note in CLAUDE.md.
    ========================================================================== */
 
 @theme {
@@ -88,21 +90,6 @@
   --color-info-fg: var(--info-fg);
   --color-info-subtle: var(--info-subtle);
   --color-info-border: var(--info-border);
-
-  /* --- Legacy names, re-pointed at the ramp ------------------------------- */
-  /* `/`, `/contact` and a few components still spend these. They keep
-     resolving, but they now resolve to this system rather than to a fifth
-     palette of their own. Delete a line once nothing references it. */
-  --color-accent-gold: var(--warning);
-  --color-earth-tone: #57534e;
-  --color-background-light: #fdfcfb;
-  --color-background-dark: #1c1917;
-  --color-text-dark: #1c1917;
-  --color-text-muted: #78716c;
-  --color-surface-light: #ffffff;
-  --color-surface-dark: #292524;
-  --color-neutral-light: #e7e5e4;
-  --color-neutral-dark: #44403c;
 
   /* --- Type --------------------------------------------------------------- */
   --font-sans: var(--font-geist-sans);
@@ -264,63 +251,6 @@
   --sidebar-ring: var(--brand);
 }
 
-/* Dark mode is fully defined but nothing currently sets `.dark` — there is no
-   toggle and no system-preference listener in the app. The tokens are kept
-   coherent with the ramp so turning it on is a decision rather than a rewrite;
-   see the note in the UI audit. */
-.dark {
-  --background: #0c0a09;
-  --foreground: #fafaf9;
-  --card: #1c1917;
-  --card-foreground: #fafaf9;
-  --popover: #1c1917;
-  --popover-foreground: #fafaf9;
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
-  --secondary: #292524;
-  --secondary-foreground: #fafaf9;
-  --muted: #292524;
-  --muted-foreground: #a8a29e;
-  --accent: var(--brand-muted);
-  --accent-foreground: #fafaf9;
-  --destructive: #e06158;
-  --border: rgba(250, 250, 249, 0.12);
-  --input: rgba(250, 250, 249, 0.18);
-  --ring: var(--brand);
-
-  --success: #34c759;
-  --success-fg: #6ee7a0;
-  --success-subtle: rgba(52, 199, 89, 0.14);
-  --success-border: rgba(52, 199, 89, 0.3);
-  --warning: #e0a53a;
-  --warning-fg: #f0c674;
-  --warning-subtle: rgba(224, 165, 58, 0.14);
-  --warning-border: rgba(224, 165, 58, 0.3);
-  --danger: #e06158;
-  --danger-fg: #f09a93;
-  --danger-subtle: rgba(224, 97, 88, 0.14);
-  --danger-border: rgba(224, 97, 88, 0.3);
-  --info: #5598e7;
-  --info-fg: #8db8ef;
-  --info-subtle: rgba(85, 152, 231, 0.14);
-  --info-border: rgba(85, 152, 231, 0.3);
-
-  --chart-1: #d6d3d1;
-  --chart-2: #3987e5;
-  --chart-3: #199e70;
-  --chart-4: #c98500;
-  --chart-5: #9085e9;
-
-  --sidebar: #1c1917;
-  --sidebar-foreground: #fafaf9;
-  --sidebar-primary: var(--brand);
-  --sidebar-primary-foreground: var(--brand-ink);
-  --sidebar-accent: var(--brand-muted);
-  --sidebar-accent-foreground: #fafaf9;
-  --sidebar-border: rgba(250, 250, 249, 0.12);
-  --sidebar-ring: var(--brand);
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -355,15 +285,6 @@
       --secondary-foreground: #000000;
       --border: #000000;
       --ring: #0066cc;
-    }
-
-    .dark {
-      --primary: #ffffff;
-      --primary-foreground: #000000;
-      --secondary: #000000;
-      --secondary-foreground: #ffffff;
-      --border: #ffffff;
-      --ring: #66ccff;
     }
   }
 

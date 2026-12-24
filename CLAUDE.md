@@ -84,8 +84,8 @@ platform-wide. Everything lives in `src/app/globals.css`.
   every storefront.
 - Controls are **44px and tighten to 36px from `md`** — a phone behind a
   service counter is where the admin is actually used.
-- Dark mode tokens are defined and coherent, but **nothing sets `.dark`**;
-  turning it on is still a decision.
+- **There is no dark theme.** Its tokens were removed because nothing ever set
+  `.dark`. Do not write `dark:` classes.
 
 ### Public vendor vs. full vendor
 

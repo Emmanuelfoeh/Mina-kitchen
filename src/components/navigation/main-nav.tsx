@@ -142,7 +142,7 @@ export function MainNav() {
               'hover:text-primary rounded-md px-3 py-2 text-sm font-medium transition-colors',
               isActive
                 ? 'text-primary bg-primary/5 font-bold'
-                : 'text-gray-700 hover:bg-neutral-100 dark:text-gray-300 dark:hover:bg-neutral-800'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             )}
           >
             {link.label}
