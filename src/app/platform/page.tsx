@@ -12,40 +12,21 @@ import { ImpersonateDialog } from '@/components/platform/impersonate-dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useUserStore } from '@/stores/user-store';
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 
+/**
+ * No check of its own on who is looking. Middleware lets only an operator's
+ * session reach it, every endpoint it calls checks again, and `AuthProvider`
+ * leaves the console once the session has ended. A check here ran before the
+ * browser had read who was signed in, so opening the console by its address
+ * always ended at the login page.
+ */
 export default function SuperAdminPage() {
-  const { user, isAuthenticated } = useUserStore();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
   const [formDialogOpen, setFormDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [impersonateOpen, setImpersonateOpen] = useState(false);
-
-  // Protection: Only PLATFORM_ADMIN can access
-  useEffect(() => {
-    if (!isAuthenticated) {
-      router.push('/platform/login?redirect=/platform');
-      return;
-    }
-    if (user?.role !== 'PLATFORM_ADMIN') {
-      router.push('/admin');
-      return;
-    }
-  }, [isAuthenticated, user, router]);
-
-  // Don't render anything if not authorized
-  if (!isAuthenticated || user?.role !== 'PLATFORM_ADMIN') {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="border-primary h-8 w-8 animate-spin rounded-full border-4 border-t-transparent" />
-      </div>
-    );
-  }
 
   const handleSuccess = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.vendor.all });

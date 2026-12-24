@@ -16,7 +16,7 @@ export default function PlatformLoginPage() {
       <p className="mb-6 text-sm text-slate-600">
         For platform operators. Vendors sign in on their own store’s address.
       </p>
-      <LoginForm />
+      <LoginForm console />
     </div>
   );
 }

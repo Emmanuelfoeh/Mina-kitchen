@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { SignJWT } from 'jose';
 import { db } from '@/lib/db';
 import { getJwtSecret } from '@/lib/auth';
+import { isPlatformHost } from '@/lib/platform-host';
 import { getVendorFromHostname } from '@/lib/vendor';
 import { SecurityMiddleware, SecurityHeaders } from '@/lib/security';
 import {
@@ -59,14 +60,16 @@ export async function POST(request: NextRequest) {
     const { email, password } = loginSchema.parse(body);
     const normalizedEmail = email.toLowerCase();
 
-    // Resolve the vendor (store) this login is being made against.
+    // Two doors. On a restaurant's address its own people sign in. The
+    // console's address belongs to no restaurant and admits only operators.
     const hostname =
       request.headers.get('x-vendor-hostname') ||
       request.headers.get('host') ||
       '';
-    const vendor = await getVendorFromHostname(hostname);
+    const atConsole = isPlatformHost(hostname);
+    const vendor = atConsole ? null : await getVendorFromHostname(hostname);
 
-    if (!vendor) {
+    if (!vendor && !atConsole) {
       return SecurityHeaders.applyHeaders(
         NextResponse.json({ error: 'Store not found' }, { status: 404 })
       );
@@ -75,7 +78,7 @@ export async function POST(request: NextRequest) {
     // Lock out per account, not per IP. The IP limit above throttles a single
     // source; this stops credential stuffing against one account from a
     // rotating pool of addresses.
-    const accountKey = `login:${vendor.id}:${normalizedEmail}`;
+    const accountKey = `login:${vendor?.id ?? 'platform'}:${normalizedEmail}`;
     const failures = await getFailureCount(accountKey);
 
     if (failures >= MAX_ACCOUNT_FAILURES) {
@@ -89,9 +92,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Find user scoped to this vendor (email is unique per vendor).
+    // An email is unique per restaurant, not across the platform. Anyone else at
+    // the console is answered exactly as if the account did not exist.
     const user = await db.user.findFirst({
-      where: { vendorId: vendor.id, email: normalizedEmail },
+      where: {
+        email: normalizedEmail,
+        ...(vendor ? { vendorId: vendor.id } : { role: 'PLATFORM_ADMIN' }),
+      },
       include: {
         addresses: true,
       },
@@ -123,7 +130,9 @@ export async function POST(request: NextRequest) {
       return SecurityHeaders.applyHeaders(
         NextResponse.json(
           {
-            error: `This account has been disabled. Please contact ${vendor.name}.`,
+            error: vendor
+              ? `This account has been disabled. Please contact ${vendor.name}.`
+              : 'This account has been disabled.',
           },
           { status: 403 }
         )

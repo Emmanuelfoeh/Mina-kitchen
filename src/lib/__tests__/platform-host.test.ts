@@ -71,6 +71,8 @@ describe('the platform URL space', () => {
     expect(platformHostAllows('/platform')).toBe(true);
     expect(platformHostAllows('/api/platform/metrics')).toBe(true);
     expect(platformHostAllows('/api/auth/login')).toBe(true);
+    expect(platformHostAllows('/api/auth/logout')).toBe(true);
+    expect(platformHostAllows('/api/auth/me')).toBe(true);
 
     // A storefront or a vendor admin does not merely fail authorization on
     // `admin.` — it does not exist there.
@@ -78,6 +80,8 @@ describe('the platform URL space', () => {
     expect(platformHostAllows('/admin')).toBe(false);
     expect(platformHostAllows('/api/admin/menu/items')).toBe(false);
     expect(platformHostAllows('/checkout')).toBe(false);
+    expect(platformHostAllows('/api/auth/register')).toBe(false);
+    expect(platformHostAllows('/api/auth/accept-invitation')).toBe(false);
   });
 });
 

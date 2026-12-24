@@ -1,3 +1,4 @@
+import { isPlatformPath } from '@/lib/platform-host';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, Address } from '@/types';
@@ -25,18 +26,29 @@ interface UserStore {
   checkSession: () => Promise<void>;
 }
 
-/**
- * Out of the admin once the session has ended, because it expired or the
- * account was disabled. Middleware only reads the cookie, so it would go on
- * showing the admin with nothing in it: the cookie has to go as well.
- */
-async function leaveAdmin() {
+/** Where to sign in again, on the pages that are nothing without a session. */
+function signInPage(): string | null {
   const { pathname } = window.location;
-  if (!pathname.startsWith('/admin') || pathname === '/admin/login') return;
+  if (pathname === '/admin/login' || pathname === '/platform/login') {
+    return null;
+  }
+  if (pathname.startsWith('/admin')) return '/auth/login?redirect=/admin';
+  if (isPlatformPath(pathname)) return '/platform/login';
+  return null;
+}
+
+/**
+ * Out of the admin or the console once the session has ended, because it
+ * expired or the account was disabled. Middleware only reads the cookie, so it
+ * would go on showing them with nothing in them: the cookie has to go as well.
+ */
+async function leavePrivatePages() {
+  const destination = signInPage();
+  if (!destination) return;
 
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load, so nothing read under the old session stays on screen
-  window.location.assign('/auth/login?redirect=/admin');
+  // A full load, so nothing read under the old session stays on screen.
+  window.location.assign(destination);
 }
 
 export const useUserStore = create<UserStore>()(
@@ -341,7 +353,7 @@ export const useUserStore = create<UserStore>()(
             cartStore.setAuthenticated(false);
             cartStore.setCurrentUserId(null);
 
-            if (response.status === 401) await leaveAdmin();
+            if (response.status === 401) await leavePrivatePages();
           }
         } catch (error) {
           console.error('Auth initialization error:', error);
@@ -359,8 +371,7 @@ export const useUserStore = create<UserStore>()(
       },
 
       checkSession: async () => {
-        const inAdmin = window.location.pathname.startsWith('/admin');
-        if (!get().isAuthenticated && !inAdmin) return;
+        if (!get().isAuthenticated && !signInPage()) return;
 
         const response = await fetch('/api/auth/me').catch(() => null);
         if (response?.status === 401) await get().initializeAuth();

@@ -94,13 +94,14 @@ openssl rand -hex 32
 
 ## Creating the First Super Admin
 
-The platform-management area at `/admin/super-admin` — vendor CRUD, plan and
-status changes, cross-vendor statistics — requires the `PLATFORM_ADMIN` role.
+The operator console — every vendor, their plans and status, cross-vendor
+statistics — requires the `PLATFORM_ADMIN` role. It answers only on
+`PLATFORM_ADMIN_HOST`; see [The platform plane](#the-platform-plane).
 
 **Nothing in the application can grant that role.** The user schema restricts
 `role` to `CUSTOMER` and `VENDOR_OWNER` specifically so the privilege cannot be
 self-assigned over HTTP, and the seed creates neither. On a fresh install the
-super-admin area is therefore unreachable until you bootstrap it:
+console is therefore unreachable until you bootstrap it:
 
 ```bash
 # Create a new super admin (a strong password is generated and printed once)
@@ -484,7 +485,8 @@ In development, `admin.localhost:3000` works without any configuration.
 pnpm platform-admin:create you@example.com
 ```
 
-Then sign in at `https://admin.yourplatform.com/platform/login`.
+Then sign in at `https://admin.yourplatform.com/platform/login`. Only operators
+can: a restaurant's owner is refused there as if the account did not exist.
 
 ### Custom domains
 

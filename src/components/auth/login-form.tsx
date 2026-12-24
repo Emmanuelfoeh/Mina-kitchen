@@ -15,6 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { cn } from '@/lib/utils';
 import { z } from 'zod';
 
 const loginSchema = z.object({
@@ -24,7 +25,12 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
-function LoginFormContent() {
+interface LoginFormProps {
+  /** On the operator console, where nobody registers. */
+  console?: boolean;
+}
+
+function LoginFormContent({ console: atConsole = false }: LoginFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [generalError, setGeneralError] = useState('');
 
@@ -64,7 +70,11 @@ function LoginFormContent() {
         const redirectTo = searchParams.get('redirect');
         const user = result.data.user;
 
-        if (user.role === 'VENDOR_OWNER') {
+        if (atConsole) {
+          router.push(
+            redirectTo?.startsWith('/platform') ? redirectTo : '/platform'
+          );
+        } else if (user.role === 'VENDOR_OWNER') {
           // Admin users go to admin dashboard
           router.push(redirectTo || '/admin');
         } else {
@@ -84,12 +94,14 @@ function LoginFormContent() {
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <div className="mb-6 text-center">
-        <h2 className="text-2xl font-bold">Sign In</h2>
-        <p className="mt-2 text-sm text-gray-600">
-          Welcome back! Please sign in to your account.
-        </p>
-      </div>
+      {!atConsole && (
+        <div className="mb-6 text-center">
+          <h2 className="text-2xl font-bold">Sign In</h2>
+          <p className="mt-2 text-sm text-gray-600">
+            Welcome back! Please sign in to your account.
+          </p>
+        </div>
+      )}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -138,33 +150,40 @@ function LoginFormContent() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-orange-600 text-white hover:bg-orange-700"
+            className={cn(
+              'w-full text-white',
+              atConsole
+                ? 'bg-slate-900 hover:bg-slate-800'
+                : 'bg-orange-600 hover:bg-orange-700'
+            )}
           >
             {isLoading ? 'Signing In...' : 'Sign In'}
           </Button>
 
-          <div className="text-center">
-            <p className="text-sm text-gray-600">
-              Don&apos;t have an account?{' '}
-              <button
-                type="button"
-                onClick={() => router.push('/auth/register')}
-                className="font-medium text-orange-600 hover:text-orange-700"
-              >
-                Sign up here
-              </button>
-            </p>
-          </div>
+          {!atConsole && (
+            <div className="text-center">
+              <p className="text-sm text-gray-600">
+                Don&apos;t have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => router.push('/auth/register')}
+                  className="font-medium text-orange-600 hover:text-orange-700"
+                >
+                  Sign up here
+                </button>
+              </p>
+            </div>
+          )}
         </form>
       </Form>
     </div>
   );
 }
 
-export function LoginForm() {
+export function LoginForm(props: LoginFormProps) {
   return (
     <Suspense fallback={<div className="text-center">Loading...</div>}>
-      <LoginFormContent />
+      <LoginFormContent {...props} />
     </Suspense>
   );
 }

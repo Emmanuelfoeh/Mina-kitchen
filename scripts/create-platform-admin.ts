@@ -22,6 +22,7 @@ import bcrypt from 'bcryptjs';
 
 import { db, closeDb } from '../src/lib/db';
 import { BCRYPT_COST } from '../src/lib/auth';
+import { platformHost } from '../src/lib/platform-host';
 import { passwordSchema } from '../src/lib/validations';
 
 /** A password that satisfies passwordSchema, for when none is supplied. */
@@ -67,10 +68,18 @@ async function main(): Promise<void> {
     );
   }
 
-  const existing = await db.user.findFirst({
-    where: { vendorId: vendor.id, email },
-    select: { id: true, role: true },
-  });
+  // The console looks an operator up by email alone, so there must never be two
+  // with the same one.
+  const select = { id: true, role: true } as const;
+  const existing =
+    (await db.user.findFirst({
+      where: { email, role: 'PLATFORM_ADMIN' },
+      select,
+    })) ??
+    (await db.user.findFirst({
+      where: { email, vendorId: vendor.id },
+      select,
+    }));
 
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
 
@@ -79,6 +88,7 @@ async function main(): Promise<void> {
       where: { id: existing.id },
       data: {
         role: 'PLATFORM_ADMIN',
+        disabledAt: null,
         // Only reset the password when one was explicitly supplied; a bare
         // promotion should not lock the person out of their existing password.
         ...(generated ? {} : { passwordHash, passwordChangedAt: new Date() }),
@@ -100,7 +110,6 @@ async function main(): Promise<void> {
         name: email.split('@')[0],
         passwordHash,
         role: 'PLATFORM_ADMIN',
-        isVerified: true,
         vendorId: vendor.id,
       },
     });
@@ -113,7 +122,13 @@ async function main(): Promise<void> {
   }
 
   console.log(`Vendor: ${vendor.name} (${vendor.subdomain})`);
-  console.log('Sign in, then open /admin/super-admin');
+  const host = platformHost();
+  console.log(
+    host
+      ? `Sign in at https://${host}/platform/login`
+      : 'In development, sign in at http://admin.localhost:3000/platform/login.\n' +
+          'Anywhere else, set PLATFORM_ADMIN_HOST first.'
+  );
 }
 
 main()

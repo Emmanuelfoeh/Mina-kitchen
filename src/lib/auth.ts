@@ -8,6 +8,7 @@ import {
   IMPERSONATION_COOKIE,
   readImpersonationToken,
 } from '@/lib/impersonation';
+import { isPlatformHost } from '@/lib/platform-host';
 import { getVendorFromHostname } from '@/lib/vendor';
 import { canServe, surfaceForRole } from '@/lib/vendor-access';
 
@@ -71,7 +72,9 @@ export async function resolveRequestVendor(
     request.headers.get('x-vendor-hostname') ||
     request.headers.get('host') ||
     '';
-  if (!hostname) return null;
+  // The console belongs to no restaurant. Read as an ordinary address, one like
+  // `ouradmin.com` would resolve to the default store.
+  if (!hostname || isPlatformHost(hostname)) return null;
   return getVendorFromHostname(hostname);
 }
 

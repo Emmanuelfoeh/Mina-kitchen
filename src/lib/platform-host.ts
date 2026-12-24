@@ -136,9 +136,10 @@ export function platformHostAllows(pathname: string): boolean {
   return (
     isPlatformPath(pathname) ||
     pathname.startsWith('/api/platform/') ||
-    // Signing in has to be reachable before there is a session.
-    pathname === '/platform/login' ||
-    pathname.startsWith('/api/auth/') ||
+    // Not the rest of `/api/auth/`: nobody registers or joins a restaurant here.
+    ['/api/auth/login', '/api/auth/logout', '/api/auth/me'].includes(
+      pathname
+    ) ||
     pathname.startsWith('/_next') ||
     pathname === '/favicon.ico'
   );

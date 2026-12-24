@@ -33,6 +33,13 @@ export async function isMarketingRequest(): Promise<boolean> {
   }
 }
 
+/** The platform's own two hosts: the one that sells it and the console. */
+function servesNoRestaurant(headersList: Headers): boolean {
+  return ['x-platform-marketing', 'x-platform-host'].some(
+    name => headersList.get(name) === '1'
+  );
+}
+
 /**
  * The current vendor, or null if there is none for this host or it is closed on
  * `surface`.
@@ -46,7 +53,7 @@ export async function getCurrentVendor(
 ): Promise<Vendor | null> {
   try {
     const headersList = await headers();
-    if (headersList.get('x-platform-marketing') === '1') return null;
+    if (servesNoRestaurant(headersList)) return null;
 
     const hostname = headersList.get('x-vendor-hostname') || 'localhost';
 
@@ -120,7 +127,7 @@ export async function getVendorSubdomain(): Promise<string> {
 export async function getBrandVendor(): Promise<Vendor | null> {
   try {
     const headersList = await headers();
-    if (headersList.get('x-platform-marketing') === '1') return null;
+    if (servesNoRestaurant(headersList)) return null;
 
     const hostname = headersList.get('x-vendor-hostname') || 'localhost';
     return await getVendorFromHostname(hostname);

@@ -167,7 +167,7 @@ In a public Server Component, call `forVendor(vendorId)` directly after `getCurr
 
 **Do not write `where: { vendorId }` by hand on a scoped client** — the extension adds it, and naming a _different_ vendor throws `VendorScopeError` rather than being silently overridden. Two things it deliberately does not scope, both documented in `db-scoped.ts`: nested relation filters (reach the scope through the parent, e.g. `where: { order: { vendorId: vendor.id } }` on `OrderItem`) and raw SQL. It also cannot scope a table with no `vendorId` (`Address`, `CartItem`, `OrderItem`, `PackageItem`, customizations): reach those through a parent that has one, and check any id a request names, as `src/lib/package-dishes.ts` does. Creates still pass `vendorId: vendor.id` explicitly because Prisma's generated input types require it; the extension verifies it matches.
 
-Cross-vendor work uses the unscoped `db` from `@/lib/db` explicitly, which is what makes it visible in review. `PLATFORM_ADMIN` is the platform-level role that manages all vendors (see `src/app/admin/super-admin/`, `src/app/api/admin/vendors/`); those endpoints stay on `requirePlatformAdmin` + unscoped `db`.
+Cross-vendor work uses the unscoped `db` from `@/lib/db` explicitly, which is what makes it visible in review. `PLATFORM_ADMIN` is the platform-level role that manages all vendors (see `src/app/platform/`, `src/app/api/platform/`, `src/app/api/admin/vendors/`); those endpoints stay on `requirePlatformAdmin` + unscoped `db`.
 
 ### The vendor admin shell
 
@@ -293,6 +293,13 @@ was served from.
 
 The operator and the vendors are **separate hosts**, not separate sections. `PLATFORM_ADMIN_HOST` (e.g. `admin.minakitchen.ca`; `admin.localhost` in dev) serves `/platform/*` and `/api/platform/*` and nothing else; on a vendor host those paths 404 whoever holds the session. `src/lib/platform-host.ts` is the boundary and is Edge-safe. Unset in production means the platform plane is unreachable — the safe way to be misconfigured.
 
+**Signing in there admits `PLATFORM_ADMIN` accounts only**, looked up by email
+across every restaurant, and anyone else is answered as if the account did not
+exist. It is the same `/api/auth/login`, which decides by host. No restaurant
+resolves on this host (`resolveRequestVendor` and `getCurrentVendor` answer
+null), so a restaurant's session is worth nothing here. Create an operator with
+`pnpm platform-admin:create`; nothing over HTTP can.
+
 Cross-vendor endpoints stay on `requirePlatformAdmin` + the unscoped `db`. There are deliberately **no links** between the planes; a relative href would 404 and a cross-host one would put them back in one navigation.
 
 - **Custom domains** (`src/lib/domains.ts`, `DomainVerification`): claim → TXT record → verify → _platform_ activates. `Vendor.customDomain` — what middleware resolves — is only ever written by activation, which **re-checks DNS immediately beforehand**. Before this, the field was free text, so a vendor could claim a domain they did not own.
@@ -395,7 +402,7 @@ State and server-cache are split:
 
 ### Routing layout
 
-`src/app/` (App Router). Public storefront routes (`/menu`, `/packages`, `/checkout`, etc.), customer auth under `/auth`, admin dashboard under `/admin` (with `/admin/super-admin` for platform admins), and API routes under `/app/api/**` (`route.ts` handlers). Branding/metadata is vendor-aware (`src/lib/vendor-metadata.ts`).
+`src/app/` (App Router). Public storefront routes (`/menu`, `/packages`, `/checkout`, etc.), customer auth under `/auth`, admin dashboard under `/admin`, the operator console under `/platform`, and API routes under `/app/api/**` (`route.ts` handlers). Branding/metadata is vendor-aware (`src/lib/vendor-metadata.ts`).
 
 ### Validation
 

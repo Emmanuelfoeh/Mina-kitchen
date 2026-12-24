@@ -245,6 +245,8 @@ The plan covers every Blocker and High issue in `02-issues.md` and every launch-
 
 #### T-17 Let the platform admin sign in
 
+**Status:** done on 2026-12-24. `src/app/api/auth/__tests__/console-login.test.ts` and `e2e/console.spec.ts` cover the check, and the browser tests fail on the old code. The login route was only half of it: the console's home page sent everyone back to the login page whenever it was opened by its address, even with a valid session. Also added: a sign-out button, leaving the console when the account is disabled, and a correct address from `pnpm platform-admin:create`. Before using it, set `PLATFORM_ADMIN_HOST` and point that hostname at the deployment. Two things for T-18: the vendor list is still empty there (ISS-10), and "through vendor storefronts" on the home page adds different currencies together (`src/app/api/platform/metrics/route.ts`). An operator can still also sign in at the restaurant their account belongs to; consider refusing that once the console can do everything.
+
 - **Covers:** ISS-09
 - **Files:** `src/app/api/auth/login/route.ts`, `src/app/platform/login/page.tsx`
 - **Approach:** on the platform host, look up `PLATFORM_ADMIN` accounts only. Keep the same lockout and rate limits.

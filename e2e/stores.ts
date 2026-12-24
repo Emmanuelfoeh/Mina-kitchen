@@ -19,6 +19,15 @@ export function storeUrl(
   return `http://${subdomain}.e2e.localhost:${port}`;
 }
 
+/** The operator console, on a host of its own. */
+export const CONSOLE_URL = `http://admin.e2e.localhost:${PORT}`;
+
+/** Runs the platform. Like everyone, they belong to a restaurant on paper. */
+export const OPERATOR = {
+  name: 'Ola Operator',
+  email: 'operator@platform.example.com',
+};
+
 /** A dish both restaurants sell, under one slug, as different dishes. */
 export const SHARED_SLUG = 'smokey-jollof-rice';
 

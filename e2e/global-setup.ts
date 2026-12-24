@@ -6,6 +6,7 @@ import { disconnect, resetDatabase, seedFixtures } from '@/test/db';
 import {
   DAILY,
   FORMER_STAFF,
+  OPERATOR,
   ORDERED,
   PACKAGE,
   RIVAL_ONLY_SLUG,
@@ -147,6 +148,14 @@ export default async function globalSetup(): Promise<void> {
   await rivalUser('owner@rival.example.com', 'VENDOR_OWNER');
   await rivalUser('staff@rival.example.com', 'VENDOR_STAFF');
   await rivalUser(FORMER_STAFF.email, 'VENDOR_STAFF', FORMER_STAFF.name);
+  await db.user.create({
+    data: {
+      ...OPERATOR,
+      role: 'PLATFORM_ADMIN',
+      passwordHash,
+      vendorId: vendor.id,
+    },
+  });
   const diner = await rivalUser('diner@rival.example.com', 'CUSTOMER');
   const special = await db.menuItem.findFirstOrThrow({
     where: { vendorId: otherVendor.id, slug: RIVAL_ONLY_SLUG },
