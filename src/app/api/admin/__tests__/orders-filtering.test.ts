@@ -80,7 +80,7 @@ async function list(params: Record<string, string> = {}) {
       orders: Array<{ orderNumber: string; total: number; status: string }>;
       pagination: { totalCount: number };
     };
-  }>(await listOrders(makeRequest(query(params), { token })));
+  }>(await listOrders(makeRequest(query(params), { token }), undefined));
 
   expect(status).toBe(200);
   return body.data;
@@ -91,7 +91,8 @@ async function exportCsv(params: Record<string, string> = {}) {
     makeRequest(
       `/api/admin/orders/export?${new URLSearchParams(params).toString()}`,
       { token }
-    )
+    ),
+    undefined
   );
   expect(response.status).toBe(200);
   return { response, text: await response.text() };

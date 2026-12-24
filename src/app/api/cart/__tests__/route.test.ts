@@ -46,7 +46,8 @@ async function add(body: unknown, authToken: string | null = token) {
         method: 'POST',
         body,
         token: authToken ?? undefined,
-      })
+      }),
+      undefined
     )
   );
 }
@@ -58,7 +59,8 @@ async function sync(items: unknown[], authToken: string | null = token) {
         method: 'POST',
         body: { items },
         token: authToken ?? undefined,
-      })
+      }),
+      undefined
     )
   );
 }
@@ -283,7 +285,7 @@ describe('POST /api/cart/sync', () => {
 describe('GET and DELETE /api/cart', () => {
   it('returns an empty cart for a new customer', async () => {
     const { status, body } = await readJson(
-      await getCart(makeRequest('/api/cart', { token }))
+      await getCart(makeRequest('/api/cart', { token }), undefined)
     );
     expect(status).toBe(200);
     expect(body.data).toMatchObject({ items: [], totalItems: 0, subtotal: 0 });
@@ -297,7 +299,7 @@ describe('GET and DELETE /api/cart', () => {
     });
 
     const { body } = await readJson(
-      await getCart(makeRequest('/api/cart', { token }))
+      await getCart(makeRequest('/api/cart', { token }), undefined)
     );
     expect(body.data).toMatchObject({ totalItems: 2, subtotal: 36 });
   });
@@ -311,7 +313,7 @@ describe('GET and DELETE /api/cart', () => {
 
     const otherToken = await signTestToken(f.otherCustomer);
     const { body } = await readJson(
-      await getCart(makeRequest('/api/cart', { token: otherToken }))
+      await getCart(makeRequest('/api/cart', { token: otherToken }), undefined)
     );
     expect((body.data as { items: unknown[] }).items).toHaveLength(0);
   });
@@ -324,7 +326,10 @@ describe('GET and DELETE /api/cart', () => {
     });
 
     const { status } = await readJson(
-      await clearCart(makeRequest('/api/cart', { method: 'DELETE', token }))
+      await clearCart(
+        makeRequest('/api/cart', { method: 'DELETE', token }),
+        undefined
+      )
     );
     expect(status).toBe(200);
     expect(await db.cartItem.count()).toBe(0);

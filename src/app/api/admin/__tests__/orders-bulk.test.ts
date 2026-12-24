@@ -89,7 +89,8 @@ async function bulk(body: unknown, token: string | null = adminToken) {
         method: 'PATCH',
         body,
         token: token ?? undefined,
-      })
+      }),
+      undefined
     )
   );
 }

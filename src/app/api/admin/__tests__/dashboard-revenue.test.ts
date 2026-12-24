@@ -77,7 +77,7 @@ async function fetchStats(range?: string) {
   const { status, body } = await readJson<{
     dailyRevenue: Array<{ date: string; revenue: number; orders: number }>;
     range: string;
-  }>(await stats(makeRequest(url, { token })));
+  }>(await stats(makeRequest(url, { token }), undefined));
 
   expect(status).toBe(200);
   return body;

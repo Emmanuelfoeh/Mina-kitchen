@@ -9,7 +9,11 @@ jest.mock('next/headers', () => ({
 }));
 
 import { AuditAction } from '@/lib/audit';
-import { FakeBillingProvider, setBillingProvider } from '@/lib/billing';
+import {
+  FakeBillingProvider,
+  setBillingProvider,
+  type BillingProvider,
+} from '@/lib/billing';
 import { GRACE_DAYS } from '@/lib/billing/service';
 import { runBillingSweep } from '@/lib/billing/sweep';
 import { db } from '@/lib/db';
@@ -176,7 +180,7 @@ describe('a payment that succeeds', () => {
   it('will not grant value the provider does not confirm', async () => {
     // The webhook says paid; the API says otherwise. The API wins.
     jest
-      .spyOn(provider, 'verifyTransaction')
+      .spyOn(provider as BillingProvider, 'verifyTransaction')
       .mockResolvedValue({ status: 'failed', amount: 0, currency: 'NGN' });
 
     await setVendor({ status: 'PAST_DUE' });

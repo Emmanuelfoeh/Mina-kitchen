@@ -33,7 +33,9 @@ beforeEach(async () => {
 afterAll(disconnect);
 
 async function fetchItem(slug: string) {
-  return readJson(await getItem(makeRequest(`/api/menu/items/${slug}`)));
+  return readJson(
+    await getItem(makeRequest(`/api/menu/items/${slug}`), undefined)
+  );
 }
 
 describe('GET /api/menu/items/[slug]', () => {
@@ -116,7 +118,7 @@ describe('GET /api/menu/items/[slug]', () => {
 describe('GET /api/menu/items', () => {
   it('returns the stored slug for every item', async () => {
     const { body } = await readJson(
-      await listItems(makeRequest('/api/menu/items'))
+      await listItems(makeRequest('/api/menu/items'), undefined)
     );
     const items = body.data as Array<{ name: string; slug: string }>;
 
@@ -131,7 +133,7 @@ describe('GET /api/menu/items', () => {
 
   it('every listed item is reachable at its own slug', async () => {
     const { body } = await readJson(
-      await listItems(makeRequest('/api/menu/items'))
+      await listItems(makeRequest('/api/menu/items'), undefined)
     );
     const items = body.data as Array<{ slug: string }>;
 

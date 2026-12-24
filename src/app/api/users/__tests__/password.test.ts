@@ -52,7 +52,8 @@ async function change(
         method: 'PATCH',
         body,
         token: authToken ?? undefined,
-      })
+      }),
+      undefined
     )
   );
 }
@@ -160,7 +161,8 @@ describe('PATCH /api/users/[id]/password', () => {
         method: 'PATCH',
         body: valid,
         token,
-      })
+      }),
+      undefined
     );
 
     expect(response.status).toBe(200);
@@ -232,7 +234,8 @@ describe('password change revokes existing sessions', () => {
         method: 'PATCH',
         body: valid,
         token,
-      })
+      }),
+      undefined
     );
     expect(response.status).toBe(200);
 

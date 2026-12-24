@@ -72,7 +72,8 @@ async function list(params: Record<string, string> = {}) {
       makeRequest(
         `/api/admin/users?${new URLSearchParams(params).toString()}`,
         { token }
-      )
+      ),
+      undefined
     )
   );
 
@@ -85,7 +86,8 @@ async function exportCsv(params: Record<string, string> = {}) {
     makeRequest(
       `/api/admin/users/export?${new URLSearchParams(params).toString()}`,
       { token }
-    )
+    ),
+    undefined
   );
   expect(response.status).toBe(200);
   return { response, text: await response.text() };

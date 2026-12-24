@@ -41,7 +41,7 @@ describe('which plane a request is on', () => {
   it('is unreachable in production when unconfigured', () => {
     // Being misconfigured should close the platform plane, not open it.
     delete process.env.PLATFORM_ADMIN_HOST;
-    process.env.NODE_ENV = 'production';
+    Object.assign(process.env, { NODE_ENV: 'production' });
 
     expect(isPlatformHost('admin.localhost')).toBe(false);
     expect(isPlatformHost('anything.com')).toBe(false);
@@ -49,7 +49,7 @@ describe('which plane a request is on', () => {
 
   it('accepts admin.localhost in development only', () => {
     delete process.env.PLATFORM_ADMIN_HOST;
-    process.env.NODE_ENV = 'development';
+    Object.assign(process.env, { NODE_ENV: 'development' });
 
     expect(isPlatformHost('admin.localhost')).toBe(true);
     expect(isPlatformHost('admin.localhost:3000')).toBe(true);
